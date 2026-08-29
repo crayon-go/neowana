@@ -1,0 +1,102 @@
+name: neowana
+description: 너와 나의 운세 - 나와 주변 사람들의 사주 인연 지도, 오늘의 운세, 타로
+publish_to: "none"
+
+# versionCode는 + 뒤 숫자. Play Console 업로드마다 반드시 올려야 한다.
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # 날짜 선택기·기본 버튼 문구를 한국어로 만든다.
+  # 없으면 Material 위젯이 앱 언어와 무관하게 영어로 표시된다.
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+
+  # 광고
+  google_mobile_ads: ^9.1.0
+
+  # 로컬 저장 (서버 없음 = 운영비 0)
+  shared_preferences: ^2.5.5
+
+  # 매일 아침 알림 — 리텐션의 핵심 엔진
+  flutter_local_notifications: ^22.3.0
+  timezone: ^0.11.1
+
+  # 상태 관리 / 포맷
+  provider: ^6.1.5+1
+  intl: ^0.20.3
+
+  # 사주 계산 — 절기(節氣) 경계가 필요해 직접 구현하지 않는다.
+  # 순수 Dart · 의존성 0 · 약 10개 언어 포팅본이 같은 테스트 코퍼스로 상호 검증된다.
+  # 정확성은 test/saju_test.dart가 기준일 표로 직접 검증한다.
+  lunar: ^1.7.8
+  # 궁합 결과 이미지 공유. 캐시 디렉터리 + FileProvider를 share_plus가 처리하므로
+  # 안드로이드에 새 권한을 선언하지 않는다.
+  share_plus: ^13.3.0
+  path_provider: ^2.1.6
+
+  # 인연 지도(소셜) — 계정·친구 연결·초대만 서버를 쓴다.
+  # 운세·타로·사주·기록은 계속 로컬이므로 Firebase가 죽어도 동작해야 한다.
+  firebase_core: ^4.14.0
+  cloud_firestore: ^6.9.0
+  firebase_auth: ^6.6.1
+  google_sign_in: ^7.2.0
+  sign_in_with_apple: ^8.2.0
+  # Apple 로그인 nonce 해싱용
+  crypto: ^3.0.7
+  # 초대코드 QR 표시(스캔 아님 — 카메라 권한을 늘리지 않는다)
+  qr_flutter: ^4.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
+
+flutter:
+  uses-material-design: true
+
+  # Pretendard (SIL Open Font License 1.1 — 상업적 사용 가능, 라이선스 파일 동봉)
+  # 앱에서 쓰는 굵기만 넣는다. 굵기 하나가 1.5MB이므로 전부 넣으면 앱이 커진다.
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
+
+# ── 아이콘 생성 설정 ────────────────────────────────────────────
+# 변경 후: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: assets/icon/icon.png
+  android: true
+  ios: true
+  remove_alpha_ios: true # iOS 아이콘에 투명도가 있으면 심사에서 반려된다
+  # 안드로이드 어댑티브 아이콘 — 기기 모양(원형/스퀴클)에 맞춰 잘린다
+  adaptive_icon_background: "#12132B"
+  adaptive_icon_foreground: assets/icon/icon_foreground.png
+  # Play Console에 올리는 512x512 아이콘도 같이 뽑아준다
+  web:
+    generate: false
+
+# ── 스플래시 생성 설정 ──────────────────────────────────────────
+# 변경 후: dart run flutter_native_splash:create
+flutter_native_splash:
+  color: "#12132B"
+  image: assets/icon/splash.png
+  android_12:
+    # Android 12+는 스플래시 규격이 달라 별도 지정이 필요하다
+    color: "#12132B"
+    image: assets/icon/splash.png
+    icon_background_color: "#12132B"
+  android: true
+  ios: true

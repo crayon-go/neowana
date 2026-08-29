@@ -1,0 +1,103 @@
+rules_version = '2';
+
+// 너와 나의 운세 — Firestore 보안 규칙.
+//
+// 데이터 모델 (왜 이렇게 갈랐는지):
+//
+//   users/{uid}                       프로필 원본. 생년월일은 여기'에만' 있다.
+//   users/{uid}/contacts/{id}         수동 연락처(미가입 지인). 완전 비공개.
+//   users/{uid}/links/{otherUid}      내 연결 목록 미러. {name, card, createdAt}
+//   inviteCodes/{CODE}                초대코드 → 주인의 이름/사주카드.
+//   connections/{minUid_maxUid}       연결의 원본(존재 = 상호 동의). 카드는 없다.
+//
+// 지도는 전부 links에서 읽는다. connections의 read에 "구성원과 연결된
+// 사람도 허용" 같은 OR을 걸면 단건 get은 되지만 **리스트 쿼리에서 증명
+// 불가라 거부된다**. links는 경로(소유자 uid)만으로 권한이 결정되므로
+// 리스트가 된다 — 친구의 친구 지도(1-depth)는 이 구조가 만든다.
+//
+// 생년월일 노출 범위: users 본인뿐. links/inviteCodes에는 사주 요약
+// 카드(일간·년지·오행분포)만 실린다. 카드 필드를 늘릴 때는 "연결된
+// 남이 봐도 되는 값인가"를 먼저 물을 것.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // 연결 문서 id 규칙: uid 사전순 정렬. 클라이언트와 반드시 일치해야 한다.
+    function connId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    // 내가 uid와 연결돼 있는가. 경로가 auth와 인자만으로 정해지므로
+    // 리스트 쿼리에서도 평가 가능하다.
+    function connectedTo(uid) {
+      return exists(/databases/$(database)/documents/connections/$(connId(request.auth.uid, uid)));
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+
+      match /contacts/{contactId} {
+        allow read, write: if signedIn() && request.auth.uid == uid;
+      }
+
+      match /links/{otherUid} {
+        // 내 목록이거나, 그 사람과 연결된 사람의 목록(친구 지도, 1-depth).
+        allow read: if signedIn()
+          && (request.auth.uid == uid || connectedTo(uid));
+
+        // 연결 성립 배치에서 양쪽 미러를 만든다. 어느 쪽이 쓰든
+        // 같은 배치의 connections 문서가 있어야 한다(existsAfter).
+        allow create: if signedIn()
+          && (request.auth.uid == uid || request.auth.uid == otherUid)
+          && existsAfter(/databases/$(database)/documents/connections/$(connId(uid, otherUid)))
+          && request.resource.data.keys().hasOnly(['name', 'card', 'createdAt']);
+
+        // 프로필을 고치면 내가 상대 목록의 내 항목을 갱신한다.
+        allow update: if signedIn()
+          && (request.auth.uid == uid || request.auth.uid == otherUid)
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'card']);
+
+        // 연결 끊기·계정 삭제 — 양쪽 다 지울 수 있어야 한다.
+        allow delete: if signedIn()
+          && (request.auth.uid == uid || request.auth.uid == otherUid);
+      }
+    }
+
+    match /inviteCodes/{code} {
+      // 코드 문자열 자체가 비밀이다. get만 열고 list는 막아
+      // 코드를 나열해 수집하는 길을 없앤다.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.keys()
+            .hasOnly(['ownerUid', 'ownerName', 'ownerCard', 'createdAt']);
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /connections/{id} {
+      // 리스트는 where('uids', array-contains, 내 uid)만 통과한다.
+      allow read: if signedIn() && request.auth.uid in resource.data.uids;
+
+      // 초대코드를 받은 쪽이 만든다. 코드 주인이 상대방인지 검증해
+      // 아무 두 uid나 엮는 위조를 막고, 자기 코드 사용도 막는다.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uids', 'inviteCode', 'createdAt'])
+        && request.resource.data.uids.size() == 2
+        && request.auth.uid in request.resource.data.uids
+        && request.resource.data.uids[0] != request.resource.data.uids[1]
+        && id == connId(request.resource.data.uids[0], request.resource.data.uids[1])
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode))
+            .data.ownerUid in request.resource.data.uids
+        && get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.inviteCode))
+            .data.ownerUid != request.auth.uid;
+
+      allow update: if false;
+      allow delete: if signedIn() && request.auth.uid in resource.data.uids;
+    }
+  }
+}

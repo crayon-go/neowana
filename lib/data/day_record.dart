@@ -1,0 +1,76 @@
+import '../core/day_key.dart';
+
+/// 어제 운세가 맞았는지에 대한 사용자의 답.
+///
+/// 3단계로 둔 이유: 맞았다/틀렸다 둘만 두면 대부분이 답을 고르지 못하고
+/// 그냥 지나간다. 운세는 애초에 딱 맞거나 딱 틀리는 종류의 글이 아니다.
+enum Hit {
+  yes('맞았어요', 1.0),
+  so('비슷했어요', 0.5),
+  no('아니에요', 0.0);
+
+  const Hit(this.label, this.weight);
+
+  final String label;
+
+  /// 적중률 계산에서 이 답이 갖는 값.
+  final double weight;
+
+  static Hit? byName(String? name) {
+    for (final h in values) {
+      if (h.name == name) return h;
+    }
+    return null;
+  }
+}
+
+/// 하루치 사용자 기록. **사용자가 직접 남긴 것만** 담는다.
+///
+/// 운세 본문은 저장하지 않는다. `FortuneEngine.generate`가 순수 함수라
+/// 날짜만 있으면 그날 운세가 그대로 재생성된다.
+class DayRecord {
+  const DayRecord({
+    required this.key,
+    this.hit,
+    this.diary,
+    this.total,
+  });
+
+  /// `dayKey()` 형식의 날짜
+  final String key;
+
+  final Hit? hit;
+  final String? diary;
+
+  /// 그날 총운 점수 스냅샷.
+  ///
+  /// 재생성할 수 있는데도 저장하는 이유가 둘 있다. 사용자가 나중에
+  /// 생년월일을 고치면 과거 점수가 전부 달라져 기록이 어긋나고, 목록에
+  /// 그래프를 그릴 때 365일치 운세를 다시 만들지 않아도 된다.
+  final int? total;
+
+  DateTime? get date => parseDayKey(key);
+
+  bool get isEmpty => hit == null && (diary == null || diary!.isEmpty);
+
+  DayRecord copyWith({Hit? hit, String? diary, int? total}) => DayRecord(
+        key: key,
+        hit: hit ?? this.hit,
+        diary: diary ?? this.diary,
+        total: total ?? this.total,
+      );
+
+  /// 날짜는 저장 맵의 키이므로 값에 중복해 넣지 않는다.
+  Map<String, dynamic> toJson() => {
+        if (hit != null) 'h': hit!.name,
+        if (diary != null && diary!.isNotEmpty) 'd': diary,
+        if (total != null) 't': total,
+      };
+
+  factory DayRecord.fromJson(String key, Map<String, dynamic> json) => DayRecord(
+        key: key,
+        hit: Hit.byName(json['h'] as String?),
+        diary: json['d'] as String?,
+        total: json['t'] is int ? json['t'] as int : null,
+      );
+}

@@ -1,0 +1,194 @@
+import 'dart:math' as math;
+
+import '../core/seed.dart';
+import 'content/copy_pool.dart';
+import 'content/lucky_pool.dart';
+import 'fortune.dart';
+import 'profile.dart';
+
+/// 운세 생성기.
+///
+/// 순수 함수다. 같은 (profile, date)를 넣으면 언제 어디서 실행해도 같은 결과가
+/// 나오므로 캐시도, 서버도, 동기화도 필요 없다. 테스트하기도 쉽다.
+class FortuneEngine {
+  const FortuneEngine();
+
+  /// 프로필에 담긴 모든 요소(생년월일 + 태어난 시진)를 시드에 반영한다.
+  /// 태어난 시간을 입력했으면 결과가 실제로 달라져야 한다. 받아만 두고
+  /// 쓰지 않으면 사용자를 속이는 셈이다.
+  static math.Random _rng(Profile profile, DateTime date, String category) =>
+      Seed.rng(
+        birth: profile.birth,
+        date: date,
+        category: category,
+        hourBlock: profile.sajuHour?.index,
+      );
+
+  DailyFortune generate(Profile profile, DateTime date) {
+    // 카테고리마다 독립 시드를 쓴다. 한 시드에서 순차적으로 뽑으면
+    // 총운이 높은 날은 모든 카테고리가 높아지는 상관관계가 생겨 티가 난다.
+    final totalRng = _rng(profile, date, 'total');
+    final total = totalRng.rollScore();
+    final totalTier = FortuneTier.of(total);
+
+    final categories = [
+      _category(CategoryKind.love, loveCopy, profile, date),
+      _category(CategoryKind.money, moneyCopy, profile, date),
+      _category(CategoryKind.work, workCopy, profile, date),
+      _category(CategoryKind.health, healthCopy, profile, date),
+    ];
+
+    final general = generalCopy[totalTier]!;
+    final summary = '${totalRng.pick(general.open)} ${totalRng.pick(general.tip)}';
+
+    return DailyFortune(
+      date: date,
+      total: total,
+      headline: _headline(totalTier, totalRng),
+      summary: summary,
+      categories: categories,
+      lucky: _lucky(profile, date),
+      detail: _detail(profile, date, totalTier, categories),
+    );
+  }
+
+  CategoryFortune _category(
+    CategoryKind kind,
+    CopyByTier pool,
+    Profile profile,
+    DateTime date,
+  ) {
+    final rng = _rng(profile, date, kind.name);
+    final score = rng.rollScore();
+    final copy = pool[FortuneTier.of(score)]!;
+    return CategoryFortune(
+      kind: kind,
+      score: score,
+      text: '${rng.pick(copy.open)} ${rng.pick(copy.tip)}',
+    );
+  }
+
+  static const _headlines = {
+    FortuneTier.great: [
+      '흐름을 타는 날',
+      '기다린 만큼 열리는 날',
+      '무엇을 해도 순조로운 날',
+      '먼저 움직이면 얻는 날',
+    ],
+    FortuneTier.good: [
+      '차곡차곡 쌓이는 날',
+      '무리 없이 흘러가는 날',
+      '노력이 정직하게 돌아오는 날',
+      '한 걸음 나아가는 날',
+    ],
+    FortuneTier.fair: [
+      '한 박자 쉬어가는 날',
+      '방향을 점검하는 날',
+      '조용히 정리되는 날',
+      '속도를 줄여야 하는 날',
+    ],
+    FortuneTier.caution: [
+      '지키는 것이 이기는 날',
+      '한 번 더 확인해야 하는 날',
+      '서두르면 손해 보는 날',
+      '일찍 마무리하면 좋은 날',
+    ],
+  };
+
+  String _headline(FortuneTier tier, math.Random rng) => rng.pick(_headlines[tier]!);
+
+  LuckySet _lucky(Profile profile, DateTime date) {
+    final rng = _rng(profile, date, 'lucky');
+    return LuckySet(
+      color: rng.pick(luckyColors),
+      number: rng.nextInt(45) + 1, // 1~45 — 로또 번호 범위와 맞춰 공유 욕구를 노린다
+      direction: rng.pick(luckyDirections),
+      item: rng.pick(luckyItems),
+      food: rng.pick(luckyFoods),
+    );
+  }
+
+  DetailFortune _detail(
+    Profile profile,
+    DateTime date,
+    FortuneTier totalTier,
+    List<CategoryFortune> categories,
+  ) {
+    final rng = _rng(profile, date, 'detail');
+
+    // 심층 해설은 무료 영역의 문장을 반복하지 않고,
+    // 가장 높은/낮은 카테고리를 짚어주는 방식으로 "개인화된 느낌"을 만든다.
+    final sorted = [...categories]..sort((a, b) => b.score.compareTo(a.score));
+    final best = sorted.first;
+    final worst = sorted.last;
+
+    // 태어난 시진을 입력한 사용자에게는 해설에 드러내준다.
+    // 입력한 값이 결과에 보이지 않으면 다음부터 아무도 입력하지 않는다.
+    final saju = profile.sajuHour;
+
+    final deepDive = [
+      '${profile.zodiacAnimal}띠 ${profile.starSign}'
+          '${saju == null ? '' : ' ${saju.label} 생'}에게 '
+          '오늘은 ${totalTier.label}의 기운이 흐릅니다.',
+      '네 가지 흐름 가운데 ${best.kind.label}이 ${best.score}점으로 가장 강하게 열려 있습니다.',
+      '반대로 ${worst.kind.label}은 ${worst.score}점으로 힘이 약합니다. 이쪽에 큰 기대를 걸지 않는 편이 좋습니다.',
+      _closing(totalTier, rng),
+    ].join(' ');
+
+    // 시간대 문구는 비복원 추출로 뽑는다.
+    // 슬롯마다 독립적으로 뽑으면 9개 풀에서 3번 뽑는 셈이라 약 28% 확률로
+    // 같은 문장이 두 시간대에 나타난다. 그러면 "대충 만든 앱"으로 보인다.
+    final copyOrder = List.generate(timeSlotCopy.length, (i) => i)
+      ..shuffle(_rng(profile, date, 'slotcopy'));
+
+    final timeline = <TimeSlotFortune>[];
+    for (var i = 0; i < timeSlots.length; i++) {
+      final slotRng = _rng(profile, date, 'slot$i');
+      timeline.add(TimeSlotFortune(
+        slot: timeSlots[i],
+        score: slotRng.rollScore(),
+        text: timeSlotCopy[copyOrder[i]],
+      ));
+    }
+
+    return DetailFortune(
+      deepDive: deepDive,
+      timeline: timeline,
+      advice: rng.pick(dailyAdvice),
+      caution: rng.pick(_cautions),
+    );
+  }
+
+  static const _cautions = [
+    '급하게 답장한 메시지',
+    '확인 없이 누른 결제',
+    '피곤할 때 꺼낸 진심',
+    '남과 비교하는 마음',
+    '오늘 안에 끝내겠다는 무리한 약속',
+    '술자리에서의 약속',
+    '읽지 않고 서명한 서류',
+    '괜찮다는 말로 삼킨 감정',
+  ];
+
+  String _closing(FortuneTier tier, math.Random rng) {
+    const closings = {
+      FortuneTier.great: [
+        '전체적으로 밀어붙여도 좋은 하루입니다.',
+        '오늘 시작한 일은 오래 이어질 가능성이 큽니다.',
+      ],
+      FortuneTier.good: [
+        '무리하지 않는 선에서 꾸준히 가면 충분합니다.',
+        '큰 욕심 없이 하나만 챙기면 만족스러운 하루가 됩니다.',
+      ],
+      FortuneTier.fair: [
+        '오늘은 확장보다 정리에 힘을 쓰는 편이 낫습니다.',
+        '결정을 미루는 것도 하나의 전략입니다.',
+      ],
+      FortuneTier.caution: [
+        '오늘의 목표는 성취가 아니라 무사히 마치는 것입니다.',
+        '기운이 약할 때는 새로 벌이지 않는 것이 최선입니다.',
+      ],
+    };
+    return rng.pick(closings[tier]!);
+  }
+}
