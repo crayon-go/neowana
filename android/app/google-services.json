@@ -1,0 +1,62 @@
+{
+  "project_info": {
+    "project_number": "823986284991",
+    "project_id": "neowana-2b09b",
+    "storage_bucket": "neowana-2b09b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:823986284991:android:42bcbd97535670c5d3990a",
+        "android_client_info": {
+          "package_name": "com.mintchoco.neowana"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "823986284991-nij2i67e0fpm2qfq9p5uv068d96p6i67.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mintchoco.neowana",
+            "certificate_hash": "a309f22550c3d3c4f14efc3621d5965ee4e2f05b"
+          }
+        },
+        {
+          "client_id": "823986284991-tc9shk3g055thcmfngtdrhtisgj3uslf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mintchoco.neowana",
+            "certificate_hash": "064959d0640cd63cacee0a8cebfcb8bd450005bd"
+          }
+        },
+        {
+          "client_id": "823986284991-9gtiesse69ummu7jdfa5jcnqiu7p3tgj.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAaSULG5EWpQ9JkU4OhTIN5LW8keH4NFMk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "823986284991-9gtiesse69ummu7jdfa5jcnqiu7p3tgj.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "823986284991-b2gbo7qckdecjnq51qlql9kob555joj5.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.mintchoco.neowana"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

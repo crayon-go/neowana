@@ -90,10 +90,16 @@ class InviteRepo {
       throw const InviteException('자신의 초대코드는 쓸 수 없습니다.');
     }
 
-    final connRef = _db.collection('connections').doc(connIdOf(_uid, ownerUid));
-    if ((await connRef.get()).exists) {
+    // 중복 연결 확인은 connections가 아니라 내 links 미러로 한다.
+    // connections의 get 규칙은 문서 데이터(uids)를 봐야 하는데, 문서가
+    // 없으면 평가 자체가 실패해 PERMISSION_DENIED가 난다. 내 서브컬렉션은
+    // 항상 읽을 수 있고, 미러는 연결과 한 배치로 생기고 지워지므로 동치다.
+    final myLink =
+        _db.collection('users').doc(_uid).collection('links').doc(ownerUid);
+    if ((await myLink.get()).exists) {
       throw InviteException('${invite['ownerName']}님과는 이미 연결되어 있습니다.');
     }
+    final connRef = _db.collection('connections').doc(connIdOf(_uid, ownerUid));
 
     final owner = LinkPerson(
       uid: ownerUid,

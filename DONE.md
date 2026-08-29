@@ -8,7 +8,7 @@
 ```
 flutter analyze   → No issues found!
 flutter test      → 137개 전부 통과
-Firestore 규칙 테스트 → 27개 전부 통과 (에뮬레이터)
+Firestore 규칙 테스트 → 30개 전부 통과 (에뮬레이터) + 프로덕션 배포됨
 flutter build apk --debug → 성공
 ```
 
@@ -25,7 +25,7 @@ flutter build apk --debug → 성공
 | Firebase 부트스트랩 (실패해도 앱 동작) | `lib/core/firebase_boot.dart`, `lib/firebase_options.dart`(자리표시자) |
 | 로그인 (Google·Apple·이메일 / 카카오 OIDC는 플래그) | `lib/core/auth_service.dart`, `lib/screens/login_screen.dart` |
 | 데이터 모델 + 보안 규칙 (1-depth, Functions 없음) | `firestore.rules`, `lib/data/remote/*.dart` |
-| 규칙 테스트 27개 | `tool/rules_test/` |
+| 규칙 테스트 30개 | `tool/rules_test/` |
 | 사주 요약 카드 (생년월일 비공개 장치) | `lib/data/saju_card.dart` |
 | 궁합 점수 코어 추출 (기존 출력과 동일 보장) | `lib/data/compatibility.dart` `compatScoreOf` |
 | 일일 역할 엔진 (섹터 불변 · 역할 매일 변화) | `lib/data/relation_role.dart`, `lib/data/content/relation_text.dart` |

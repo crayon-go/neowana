@@ -28,7 +28,7 @@ class FriendMapScreen extends StatelessWidget {
     final myUid = FirebaseAuth.instance.currentUser?.uid;
 
     return Scaffold(
-      appBar: AppBar(title: Text('${friend.name}님의 인연 지도')),
+      appBar: AppBar(title: Text('${friend.displayName}님의 인연 지도')),
       body: SafeArea(
         child: StreamBuilder<List<LinkPerson>>(
           stream: ConnectionRepo.instance.watchLinks(friend.uid),
@@ -67,7 +67,7 @@ class FriendMapScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
                 Text(
-                  '방향과 역할은 ${friend.name}님 기준이에요',
+                  '방향과 역할은 ${friend.displayName}님 기준이에요',
                   textAlign: TextAlign.center,
                   style: t.labelSmall,
                 ),
@@ -108,7 +108,7 @@ class FriendMapScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(node.isMe ? '나' : node.name, style: t.titleLarge),
+            Text(node.isMe ? '나' : node.displayName, style: t.titleLarge),
             const SizedBox(height: 6),
             Text(
               '${node.card.gan.label}${node.card.gan.ohaeng.label}'
@@ -124,7 +124,7 @@ class FriendMapScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                '오늘 ${friend.name}님에게 「${node.relation.roleLabel}」',
+                '오늘 ${friend.displayName}님에게 「${node.relation.roleLabel}」',
                 style: const TextStyle(
                     color: AppTheme.goldSoft, fontSize: 14.5, height: 1.5),
               ),

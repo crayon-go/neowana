@@ -22,6 +22,9 @@ class LinkPerson {
   final String name;
   final SajuCard card;
 
+  /// 이름은 온보딩에서 선택 입력이라 빈 값이 실제로 온다.
+  String get displayName => name.trim().isEmpty ? '이름 미설정' : name;
+
   static LinkPerson? fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
     if (data == null) return null;
@@ -70,11 +73,27 @@ class ConnectionRepo {
     return batch.commit();
   }
 
-  /// 프로필이 바뀌면 내 카드가 실린 모든 곳(친구들의 links)에 전파한다.
-  /// 규칙이 name·card 외 필드 변경을 막으므로 update를 쓴다.
+  /// 프로필이 바뀌면 내 카드가 실린 모든 곳 — 친구들의 links와 내
+  /// 초대장(inviteCodes) — 에 전파한다. 초대장을 빼먹으면 옛 이름이
+  /// 박제된 초대장으로 새 연결이 만들어진다(실기기 테스트에서 발견).
+  /// 규칙이 두 필드 외 변경을 막으므로 update를 쓴다.
   Future<void> syncMyCard(Profile me) async {
     final myUid = _uid;
     final card = SajuCard.of(me).toJson();
+
+    final code = (await _db.collection('users').doc(myUid).get())
+        .data()?['inviteCode'] as String?;
+    if (code != null) {
+      try {
+        await _db.collection('inviteCodes').doc(code).update({
+          'ownerName': me.name,
+          'ownerCard': card,
+        });
+      } catch (_) {
+        // 초대장 갱신 실패가 links 전파를 막으면 안 된다.
+      }
+    }
+
     final friends = await fetchLinks(myUid);
     for (final friend in friends) {
       try {

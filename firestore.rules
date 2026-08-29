@@ -76,7 +76,12 @@ service cloud.firestore {
         && request.resource.data.keys()
             .hasOnly(['ownerUid', 'ownerName', 'ownerCard', 'createdAt']);
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
-      allow update: if false;
+      // 프로필(이름·카드)을 고치면 초대장도 갱신돼야 한다. 안 그러면
+      // 옛 이름이 박제된 초대장으로 연결이 만들어진다. 주인만, 두 필드만.
+      allow update: if signedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['ownerName', 'ownerCard']);
     }
 
     match /connections/{id} {

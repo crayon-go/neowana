@@ -39,6 +39,9 @@ class MapNode {
 
   final LinkPerson? link;
   final ManualContact? contact;
+
+  /// 이름을 안 정한 회원이 실제로 있다 — 화면 곳곳에서 빈 제목이 되지 않게.
+  String get displayName => name.trim().isEmpty ? '이름 미설정' : name;
 }
 
 /// 360도 인연 지도.

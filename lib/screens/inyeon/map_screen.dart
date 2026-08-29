@@ -47,6 +47,9 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
     try {
       await UserRepo.instance.upsertProfile(profile);
       await InviteRepo.instance.ensureMyCode(profile);
+      // 재설치·재로그인 복구 경로 — 그 사이 로컬에서 바뀐 이름·카드를
+      // 초대장과 친구들 지도에 다시 맞춘다.
+      await ConnectionRepo.instance.syncMyCard(profile);
     } catch (_) {
       // 네트워크 문제 — 다음 진입 때 다시 시도된다.
     }
@@ -379,7 +382,7 @@ class _NodeTile extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          node.name,
+                          node.displayName,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AppTheme.text,

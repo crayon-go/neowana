@@ -18,7 +18,8 @@ class AuthService {
   /// **웹** 클라이언트 ID가 필요하다(Android 클라이언트 ID가 아니다).
   /// Firebase 콘솔 → 인증 → Google → 웹 SDK 구성에서 복사해 넣는다.
   /// 비워 두면 iOS(plist 구성)에서만 동작한다.
-  static const googleServerClientId = '';
+  static const googleServerClientId =
+      '823986284991-9gtiesse69ummu7jdfa5jcnqiu7p3tgj.apps.googleusercontent.com';
 
   /// 카카오 OIDC 버튼 노출 여부. Firebase Identity Platform 업그레이드와
   /// 카카오 개발자 콘솔 설정(RELEASE.md)이 끝나기 전에는 켜면 안 된다.

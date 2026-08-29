@@ -85,7 +85,7 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
         backgroundColor: AppTheme.inkSoft,
         title: const Text('연결을 끊을까요?', style: TextStyle(color: AppTheme.text)),
         content: Text(
-          '${node.name}님과의 연결이 양쪽 지도에서 사라져요. '
+          '${node.displayName}님과의 연결이 양쪽 지도에서 사라져요. '
           '다시 연결하려면 초대코드가 필요해요.',
           style: const TextStyle(color: AppTheme.textDim, height: 1.5),
         ),
@@ -136,7 +136,7 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
     final relation = node.relation;
 
     return Scaffold(
-      appBar: AppBar(title: Text(node.name)),
+      appBar: AppBar(title: Text(node.displayName)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
@@ -297,7 +297,7 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
                   ),
                 ),
                 icon: const Icon(Icons.explore_outlined, size: 19),
-                label: Text('${node.name}님의 인연 지도 보기'),
+                label: Text('${node.displayName}님의 인연 지도 보기'),
               ),
               const SizedBox(height: 8),
               TextButton(

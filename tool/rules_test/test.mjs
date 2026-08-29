@@ -93,6 +93,14 @@ await check('로그인 사용자의 코드 단건 조회 허용',
   assertSucceeds(getDoc(doc(db(B), 'inviteCodes', 'AAAAAA'))));
 await check('코드 목록 나열 거부',
   assertFails(getDocs(collection(db(B), 'inviteCodes'))));
+await check('주인의 초대장 이름·카드 갱신 허용',
+  assertSucceeds(updateDoc(doc(db(A), 'inviteCodes', 'AAAAAA'), {
+    ownerName: '새이름', ownerCard: card,
+  })));
+await check('주인이라도 ownerUid 변경 거부',
+  assertFails(updateDoc(doc(db(A), 'inviteCodes', 'AAAAAA'), { ownerUid: B })));
+await check('남의 초대장 갱신 거부',
+  assertFails(updateDoc(doc(db(B), 'inviteCodes', 'AAAAAA'), { ownerName: 'x' })));
 
 console.log('connections 생성 (초대 수령)');
 {
