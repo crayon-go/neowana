@@ -102,8 +102,12 @@ class RelationMap extends StatelessWidget {
   Widget _sectorTitle(RelationSector sector, Offset center, double rim) {
     final angle = sectorAngle(sector);
     final pos = center + Offset.fromDirection(angle, rim * 0.99);
+    // 좌우 섹터 제목은 원 밖으로 44 나가서 화면 가장자리에서 잘렸다.
+    // 부모 여백(20) 안에서만 넘치도록 묶어둔다.
+    const bleed = 16.0;
+    final left = (pos.dx - 44).clamp(-bleed, rim * 2 - 88 + bleed);
     return Positioned(
-      left: pos.dx - 44,
+      left: left,
       top: pos.dy - 8,
       child: SizedBox(
         width: 88,

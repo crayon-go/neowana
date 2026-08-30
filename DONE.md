@@ -17,7 +17,8 @@ flutter build apk --debug → 성공
 ## 인연 지도 피벗 (2026-08-29 완료)
 
 앱이 '하루운세' → **'너와 나의 운세'**(`com.mintchoco.neowana`)로 피벗됐다.
-코드·규칙·문서·테스트 전부 완료. **Firebase 콘솔 설정(RELEASE.md I단계)만 하면 켜진다.**
+코드·규칙·문서·테스트 전부 완료. **Firebase 설정도 끝나서 실제 서버로 동작한다**
+(프로젝트 `neowana-2b09b`, 규칙 프로덕션 배포, SHA 4개 등록, 계정 2개로 E2E 확인).
 
 | 작업 | 파일 |
 |---|---|
@@ -29,7 +30,7 @@ flutter build apk --debug → 성공
 | 사주 요약 카드 (생년월일 비공개 장치) | `lib/data/saju_card.dart` |
 | 궁합 점수 코어 추출 (기존 출력과 동일 보장) | `lib/data/compatibility.dart` `compatScoreOf` |
 | 일일 역할 엔진 (섹터 불변 · 역할 매일 변화) | `lib/data/relation_role.dart`, `lib/data/content/relation_text.dart` |
-| 360도 관계도 위젯 | `lib/widgets/relation_map.dart` |
+| 360도 관계도 위젯 (좌우 섹터 제목이 화면 밖으로 잘리던 것 2026-08-30 수정) | `lib/widgets/relation_map.dart` |
 | 하단 3탭 (오늘·인연·기록) | `lib/screens/root_shell.dart` |
 | 인연 탭 (지도·초대·수동 등록·관계 상세·친구 지도) | `lib/screens/inyeon/*.dart` |
 | 계정 섹션 (로그아웃·계정 삭제) | `lib/screens/settings_screen.dart` |
@@ -100,6 +101,8 @@ flutter build apk --debug → 성공
   debug 빌드는 자동으로 테스트 ID를 쓰고, release 빌드에서만 실 광고가 나간다.
   iOS 단위는 아직 없어서 iOS에서는 테스트 ID로 되돌아간다.
 - `lib/core/consent.dart` — 유럽(EEA) 사용자 동의 처리. 없으면 유럽 수익이 0이 된다.
+  AdMob 콘솔의 동의 메시지도 **유럽(GDPR)·미국 주법 둘 다 게시 완료 (2026-08-30)** —
+  앱 코드와 콘솔 설정이 둘 다 있어야 동의창이 실제로 뜬다.
 - 광고가 안 뜰 때는 콘텐츠를 그냥 열어준다. 광고 때문에 앱을 못 쓰게 만들면
   이탈이 광고 수익보다 크다.
 
@@ -109,7 +112,7 @@ flutter build apk --debug → 성공
 
 | 항목 | 파일 | 내용 |
 |---|---|---|
-| 서명 키 | `~/haru-upload-key.jks` + `android/key.properties` | 생성 완료, 빌드 통과 확인 (**백업은 직접 하셔야 함**) |
+| 서명 키 | `~/haru-upload-key.jks` + `android/key.properties` | 생성 완료, 빌드 통과 확인. **클라우드 백업 완료 (2026-08-30)** |
 | 서명 설정 | `android/app/build.gradle.kts` | `key.properties`가 있으면 자동으로 릴리스 서명 |
 | 코드 축소 | 같은 파일 | R8 활성화 (`isMinifyEnabled`, `isShrinkResources`) |
 | ProGuard 예외 | `android/app/proguard-rules.pro` | 광고·알림·Flutter·androidx.work/Room 클래스 보존 |
@@ -145,16 +148,36 @@ flutter build apk --debug → 성공
 | Play Console 입력값 전체 | `store/listing.md` |
 | 앱 아이콘 512×512 | `store/app_icon_512.png` |
 | 그래픽 이미지 1024×500 | `store/feature_graphic_1024x500.png` |
-| 스크린샷 1080×2400 × 8장 | `store/screenshots/01~08.png` |
+| 스크린샷 1080×2400 × 8장 | `store/screenshots/01~08.png` (**피벗 반영해 2026-08-30 재촬영**) |
+| 업로드할 앱 번들 | `build/app/outputs/bundle/release/app-release.aab` (68.7MB) |
 
 `store/listing.md`에는 앱 이름·설명뿐 아니라 **데이터 보안 설문, 콘텐츠 등급 설문,
 타겟 연령의 정답**까지 이 앱 기준으로 정리돼 있다. 그대로 답하면 된다.
 
-> 스크린샷은 광고가 안 뜨는 상태에서 촬영했다. 스토어 이미지에 광고가
-> 찍혀 있으면 설치율이 떨어진다. 재촬영이 필요하면 `tool/make_screenshots.py`.
+**스크린샷 순서 (2026-08-30 재촬영):**
+
+| # | 화면 | 문구 |
+|---|---|---|
+| 01 | **인연 지도** (5개 섹터에 지인 6명) | 매일 새로 그려지는 나의 인연 지도 |
+| 02 | **관계 상세** (점수 + 근거 표) | 오늘 이 사람과 나는 어떤 사이일까요 |
+| 03 | 초대 화면 | 초대코드 하나로 연결 |
+| 04 | 홈 (총운) | 매일 아침, 오늘의 운세를 확인하세요 |
+| 05 | 세부 운세 + 행운 | 총운부터 애정·금전·직장·건강까지 |
+| 06 | 사주 원국 | 내 사주 원국을 직접 계산해드립니다 |
+| 07 | 타로 | 매일 새로 뽑는 타로 3장 |
+| 08 | 운세 기록 | 어제 운세가 맞았는지 기록해보세요 |
+
+> **인연 지도를 1번에 둔 이유:** 스토어 방문자가 실제로 보는 건 첫 장 하나다.
+> 운세·타로·사주는 경쟁 앱에 다 있고, 인연 지도만 이 앱에 있다.
 >
-> 8장 중 3번째가 **운세 기록(적중률·한 줄 기록)**, 4번째가 **궁합 근거**다.
-> 경쟁 앱에 없는 화면을 앞쪽에 두는 것이 설치 전환에 가장 효과적이다.
+> 촬영 조건은 `tool/make_screenshots.py` 상단 주석에 적어뒀다. 요점 두 가지 —
+> `AdService.init()`을 부르지 않는 임시 진입점으로 띄워 **배너 광고를 없앤 상태**로
+> 찍었고(스토어 이미지에 광고가 찍히면 설치율이 떨어진다),
+> 지인 생년월일을 **2일 간격**으로 심어 일간 오행 5종이 다 나오게 해서
+> 지도의 5개 섹터가 모두 채워지게 했다.
+>
+> 03번에 찍혀 있던 실제 초대코드는 **폐기하고 새 코드를 발급**했다.
+> 스토어에 공개되는 이미지에 살아 있는 초대코드가 있으면 아무나 연결을 시도할 수 있다.
 
 ---
 
