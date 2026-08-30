@@ -8,38 +8,131 @@
 
 ---
 
-## 📍 현재 진행 상황 (2026년 8월 23일)
+## 📍 현재 진행 상황 (2026년 8월 30일)
 
-| 단계                              | 상태                                              | 비고                                                                                                                |
-| --------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| A. 터미널 준비                    | ✅ 완료                                           |                                                                                                                     |
-| B. 이메일                         | ✅ 완료                                           | `mintchoco.biz@gmail.com`                                                                                         |
-| C. 약관 호스팅                    | ✅ 완료                                           | https://crayon-go.github.io/haru-unse-docs/                                                                         |
-| **0. 앱 직접 확인**         | ⏳**하는 중**                               | 에뮬레이터에 설치됨 →[0단계](#0-앱을-직접-확인하기--가장-먼저-할-일)                                                |
-| D. AdMob                          | ✅ 계정 승인 + 결제 정보 완료                     | 광고 ID 3개 반영됨. ⚠️**유럽 동의 메시지만 남음 → [D-10](#d-10--유럽-동의-메시지-만들기---남은-작업-10분)** |
-| E. Play 개발자 등록               | ⏳**신원 확인 대기**                        | Google 승인 대기 중                                                                                                 |
-| F. 서명 키                        | ✅ 완료                                           | ⚠️**백업만 직접 하셔야 합니다 → [F-3](#f-3-백업--지금-바로-할-것-남은-작업)**                               |
-| G. Play Console 등록              | ⬜ E 승인 후 시작                                 | 테스터 20명 미리 모아둘 것                                                                                          |
-| H. iOS                            | ⬜ 나중에                                         |                                                                                                                     |
-| **I. Firebase (인연 지도)** | ✅ **완료 (2026-08-29)** — 프로젝트 `neowana-2b09b`, 규칙 배포, SHA 4개 등록, 실기기 E2E 통과 | 남은 것: Play 서명 키 SHA([I-3-②](#i-3-google-로그인용-sha-지문-등록-10분)), Apple·카카오([I-5](#i-5-나중에-해도-되는-것)) |
+| 단계                              | 상태                                                                                                  | 비고                                                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| A. 터미널 준비                    | ✅ 완료                                                                                               |                                                                                                                            |
+| B. 이메일                         | ✅ 완료                                                                                               | `mintchoco.biz@gmail.com`                                                                                                |
+| C. 약관 호스팅                    | ✅ 완료                                                                                               | https://crayon-go.github.io/haru-unse-docs/                                                                                |
+| **0. 앱 직접 확인**         | ⏳**하는 중**                                                                                   | 에뮬레이터에 설치됨 →[0단계](#0-앱을-직접-확인하기--가장-먼저-할-일)                                                       |
+| D. AdMob                          | ✅ 계정 승인 + 결제 정보 완료                                                                         | 광고 ID 3개 반영됨. ⚠️**유럽 동의 메시지만 남음 → [D-10](#d-10--유럽-동의-메시지-만들기---남은-작업-10분)**        |
+| E. Play 개발자 등록               | ⏳**신원 확인 대기**                                                                            | Google 승인 대기 중                                                                                                        |
+| F. 서명 키                        | ✅ 완료                                                                                               | ⚠️**백업 폴더를 바탕화면에 열어뒀습니다 → 클라우드에 올리기만 [F-3](#f-3-백업--지금-바로-할-것-남은-작업)**       |
+| G. Play Console 등록              | ⬜ E 승인 후 시작                                                                                     | 테스터 20명 미리 모아둘 것                                                                                                 |
+| H. iOS                            | ⬜ 나중에                                                                                             |                                                                                                                            |
+| **I. Firebase (인연 지도)** | ✅**완료 (2026-08-29)** — 프로젝트 `neowana-2b09b`, 규칙 배포, SHA 4개 등록, 실기기 E2E 통과 | I-1~I-4·I-6 전부 끝. 남은 건 Play 업로드 **후에야 할 수 있는** [I-3-2](#i-3-2-play-앱-서명-키-sha-추가--g-4-업로드-직후에-할-일), 그리고 선택 사항인 Apple·카카오([I-5](#i-5-나중에-해도-되는-것-지금-안-해도-출시-가능)) |
 
-### 👉 지금 당장 할 일 세 가지
+### 🛑 I-3은 손댈 것이 없습니다 — 콘솔에 들어가지 마세요
 
-1. ~~Firebase 프로젝트 만들기~~ ✅ 완료 — 인연 지도가 실제 서버로 동작한다. 계정 2개 연결 테스트까지 통과.
-2. **서명 키 백업** — [F-3](#f-3-백업--지금-바로-할-것-남은-작업). 5분이면 되고, 안 하면 나중에 앱을 영구히 업데이트할 수 없게 된다.
-3. **테스터 20명 이메일 모으기** — [E-3](#e-3-️-개인-계정의-함정--테스터-20명). E가 승인되는 즉시 필요하고, 사람을 모으는 데 가장 오래 걸린다.
+I단계는 **터미널에서 이미 전부 끝냈습니다.** Firebase 콘솔에서 SHA 지문 메뉴를
+찾을 필요가 없습니다. 2026-08-30 기준으로 실제 등록 상태를 다시 확인했습니다:
+
+| 등록된 지문 | 종류    | 무슨 키인가                       |
+| ----------- | ------- | --------------------------------- |
+| `a309f225…` | SHA-1   | debug 키 (`flutter run`용)        |
+| `18a70130…` | SHA-256 | debug 키                          |
+| `064959d0…` | SHA-1   | 업로드 키 (`~/haru-upload-key.jks`) |
+| `dfd795c0…` | SHA-256 | 업로드 키                         |
+
+`googleServerClientId`도 코드에 들어가 있고, 에뮬레이터에서 계정 2개로
+초대 → 연결 → 지도까지 실제로 확인했습니다. **I-3-①③④는 완료입니다.**
+
+I-3에 남은 **②(Play 앱 서명 키 SHA)** 는 앱을 Play Console에 **올린 다음에만**
+할 수 있습니다. Google이 업로드 시점에 새 키를 만들어주기 때문에, 지금은
+콘솔을 아무리 뒤져도 그 화면 자체가 없습니다. 그래서 이건 [G-4 직후](#i-3-2-play-앱-서명-키-sha-추가--g-4-업로드-직후에-할-일)로 옮겼습니다.
+
+### 👉 그래서 지금 할 일은 이 순서입니다
+
+| 순서 | 할 일                        | 걸리는 시간   | 지금 가능?                          |
+| ---- | ---------------------------- | ------------- | ----------------------------------- |
+| 1    | **서명 키 백업**             | 3분           | ✅ 폴더를 이미 열어뒀습니다         |
+| 2    | **AdMob 유럽 동의 메시지**   | 10분          | ✅                                  |
+| 3    | **Play 개발자 등록 승인 확인** | 1분           | ✅ 링크 클릭해서 상태만 보기        |
+| 4    | **테스터 20명 이메일 모으기** | 며칠 (사람 일) | ✅ 가장 오래 걸리니 지금부터        |
+| 5    | G. Play Console에 앱 등록    | 2~3시간       | 3번이 승인돼야 가능                 |
+| 6    | I-3-② Play 서명 키 SHA       | 5분           | 5번에서 AAB를 올린 뒤에만           |
+
+1번과 2번을 아래 [🚀 오늘 할 일](#-오늘-할-일)에 클릭 단위로 적어뒀습니다.
+
+---
+
+## 🚀 오늘 할 일
+
+### 먼저: 콘솔 메뉴를 못 찾을 때의 만능 해법
+
+메뉴 이름은 구글이 수시로 바꿉니다. 이름을 외우지 말고 **주소를 직접 열거나
+검색창을 쓰는 게** 항상 빠릅니다.
+
+- **Firebase**: 아래 주소를 그대로 브라우저에 붙여넣으면 됩니다.
+  주소에 들어가는 프로젝트 ID는 **`neowana-2b09b`** 입니다
+  (콘솔에 "neowana"로 보이지만 실제 ID는 뒤에 `-2b09b`가 붙습니다).
+- **Play Console · AdMob**: 화면 **맨 위 가운데 검색창**에 한글로 원하는 걸
+  치면 해당 페이지로 바로 이동합니다. 예: `앱 서명`, `동의 메시지`.
+  왼쪽 메뉴를 손으로 뒤지는 것보다 훨씬 빠릅니다.
+
+자주 쓰는 Firebase 주소:
+
+| 보려는 것            | 주소                                                                          |
+| -------------------- | ----------------------------------------------------------------------------- |
+| SHA 지문 · 설정 파일 | https://console.firebase.google.com/project/neowana-2b09b/settings/general    |
+| 로그인 제공업체      | https://console.firebase.google.com/project/neowana-2b09b/authentication/providers |
+| 가입한 사용자 목록   | https://console.firebase.google.com/project/neowana-2b09b/authentication/users |
+| 저장된 데이터        | https://console.firebase.google.com/project/neowana-2b09b/firestore/data      |
+| 보안 규칙            | https://console.firebase.google.com/project/neowana-2b09b/firestore/rules     |
+
+### ① 서명 키 백업 (3분) — 지금 바로
+
+**바탕화면에 `neowana-키백업` 폴더를 만들어서 열어뒀습니다.** 안에 필요한
+파일 2개가 이미 복사돼 있습니다. 할 일은 하나뿐입니다:
+
+> 그 폴더를 **Google Drive(또는 iCloud Drive, Dropbox)에 끌어다 올리기.**
+
+올리고 나면 바탕화면 폴더는 지웁니다:
+
+```bash
+rm -rf ~/Desktop/neowana-키백업
+```
+
+왜 이게 1번인지: 이 두 파일을 잃으면 앱을 **영구히** 업데이트할 수 없습니다.
+자세한 설명은 [F-3](#f-3-백업--지금-바로-할-것-남은-작업).
+
+### ② AdMob 유럽 동의 메시지 (10분)
+
+[D-10](#d-10--유럽-동의-메시지-만들기---남은-작업-10분)에 최신 메뉴 이름으로
+다시 써뒀습니다. 요약하면: https://apps.admob.com 접속 → 위쪽 검색창에
+`동의 메시지` 입력 → 유럽 규정(GDPR) 메시지 만들기 → **게시**.
+
+### ③ Play 개발자 등록이 승인됐는지 확인 (1분)
+
+https://play.google.com/console 을 엽니다.
+
+- **"앱 만들기" 버튼이 보이면** → 승인 완료. 4번(테스터 모집)과 [G단계](#g-play-console에-앱-등록)로 갑니다.
+- **"신원 확인 진행 중" 같은 안내가 보이면** → 아직 대기입니다. 4번만 하면 됩니다.
+- 승인 상태는 왼쪽 메뉴 아래쪽 **설정 → 개발자 계정 → 개발자 인증**에서도
+  볼 수 있습니다 (검색창에 `개발자 인증`을 쳐도 됩니다).
+
+### ④ 테스터 20명 이메일 모으기 (지금부터 계속)
+
+출시까지의 **가장 큰 병목**입니다. 이유와 조건은 [E-3](#e-3-️-개인-계정의-함정--테스터-20명).
+지금 할 일은 단순합니다: 가족·친구·동료에게 부탁해서 **각기 다른 구글 계정
+이메일 25개**를 메모장에 한 줄씩 모아두기. (20명이 필요한데 중간 이탈이 생깁니다)
 
 ---
 
 ## I. Firebase 설정 — 인연 지도를 켜는 법
 
-> 앱이 '너와 나의 운세'로 바뀌면서 로그인·친구 연결·인연 지도가 생겼다.
-> **코드는 전부 완성돼 있고, 보안 규칙도 에뮬레이터 테스트 27개를 통과했다.**
-> 남은 것은 Google 계정으로만 할 수 있는 콘솔 작업이다.
-> 이걸 하기 전까지 앱은 "서버에 연결할 수 없어요"를 보여주고,
-> 운세·타로·사주·기록은 평소처럼 동작한다.
+> ### ✅ 이 단계는 2026년 8월 29일에 끝났습니다 — 다시 할 일 없음
+>
+> 인연 지도가 **실제 서버로 동작**합니다. 프로젝트 ID `neowana-2b09b`,
+> 보안 규칙 배포됨(에뮬레이터 테스트 30개 통과), SHA 지문 4개 등록됨,
+> 에뮬레이터에서 계정 두 개로 초대 → 연결 → 지도 → 친구 지도까지 확인했습니다.
+>
+> **I-1 ~ I-4, I-6은 다시 할 필요가 없습니다.** 아래 내용은 나중에 서버를
+> 옮기거나 새 컴퓨터에서 다시 세팅할 때를 위한 기록으로 남겨둡니다.
+> 지금 할 일은 [🚀 오늘 할 일](#-오늘-할-일)에 있습니다.
 
-### I-1. Firebase 프로젝트 만들기 (10분)
+### I-1. Firebase 프로젝트 만들기 — ✅ 완료 (`neowana-2b09b`)
 
 1. https://console.firebase.google.com → **프로젝트 추가**
 2. 이름: `neowana` (아무거나 상관없음) → 애널리틱스는 꺼도 된다
@@ -48,16 +141,30 @@
 4. 왼쪽 **빌드 > Firestore Database > 데이터베이스 만들기** →
    위치 `asia-northeast3 (서울)` → **프로덕션 모드**로 시작
 
-### I-2. 앱 등록 + 설정 파일 생성 (10분)
+### I-2. 앱 등록 + 설정 파일 생성 — ✅ 완료 (Android)
+
+> 여기서 `flutterfire: command not found`로 막혔던 이유는 아래 두 번째 줄을
+> 건너뛴 것이었다. 그리고 `--project`에는 **표시 이름(`neowana`)이 아니라
+> 프로젝트 ID(`neowana-2b09b`)** 를 넣어야 한다.
+> flutterfire는 내부적으로 `firebase` 명령을 호출하므로 **firebase CLI가
+> 전역 설치돼 있어야** 한다(`npx`만으로는 안 된다). 지금은 셋 다 설치돼 있다.
 
 터미널에서 (프로젝트 폴더에서):
 
 ```bash
-npx firebase-tools login          # 브라우저가 열리면 Google 로그인
+npm install -g firebase-tools     # flutterfire가 이 명령을 직접 호출한다
+firebase login                    # 브라우저가 열리면 Google 로그인
 dart pub global activate flutterfire_cli
-flutterfire configure --project=<위에서 만든 프로젝트 ID>
-# 플랫폼은 android, ios 선택. applicationId는 자동으로 com.mintchoco.neowana를 읽는다.
+export PATH="$PATH:$HOME/.pub-cache/bin"   # flutterfire를 못 찾을 때
+flutterfire configure --project=neowana-2b09b --platforms=android
 ```
+
+> iOS를 함께 넘기면 시스템 루비에 `xcodeproj` 젬이 없어서
+> `cannot load such file -- xcodeproj`로 실패한다. 그래서 Android만 구성했다.
+> iOS는 [H단계](#h-ios-나중에-해도-된다)에서 Xcode를 설치한 뒤
+> `sudo gem install xcodeproj` 후 `--platforms=ios`로 다시 실행하면 된다.
+> (`GoogleService-Info.plist`는 이미 생성돼 있고,
+> `lib/firebase_options.dart`에 iOS 항목만 없는 상태다)
 
 이 명령이 `lib/firebase_options.dart`(현재는 자리표시자)를 실제 값으로
 덮어쓴다. 그 다음 보안 규칙을 배포한다:
@@ -66,69 +173,139 @@ flutterfire configure --project=<위에서 만든 프로젝트 ID>
 npx firebase-tools deploy --only firestore:rules --project=<프로젝트 ID>
 ```
 
-### I-3. Google 로그인용 SHA 지문 등록 (10분)
+### I-3. Google 로그인용 SHA 지문 등록 — 이미 끝났습니다
 
-Google 로그인은 서명 지문이 등록돼야 동작한다.
+> **여기서 할 일이 없습니다.** 콘솔 메뉴를 찾지 못해 헤맬 필요 없습니다.
+> Firebase 콘솔을 손으로 누르는 대신 터미널(`firebase` CLI)로 등록했기 때문에,
+> 화면 안내와 실제 상태가 달라 보였을 수 있습니다.
+
+지금 등록돼 있는 것 (언제든 아래 명령으로 다시 확인할 수 있다):
 
 ```bash
-cd android && ./gradlew signingReport | grep -A2 "Variant: debug" | grep SHA
-cd android && ./gradlew signingReport | grep -A2 "Variant: release" | grep SHA
+firebase apps:android:sha:list \
+  1:823986284991:android:42bcbd97535670c5d3990a --project neowana-2b09b
 ```
 
-1. Firebase 콘솔 > 프로젝트 설정 > 내 앱 > Android 앱 → **SHA 인증서 지문 추가**
-   → debug와 release의 **SHA-1, SHA-256 모두** 등록
-2. ⚠️ **Play Console에 올린 뒤에는** Play Console > 설정 > 앱 서명에 나오는
-   **Play 앱 서명 키의 SHA-1도** 추가해야 스토어 설치본에서 Google 로그인이 된다.
-   (이걸 빼먹는 게 Google 로그인 고장의 단골 원인)
-3. 지문 추가 후 `flutterfire configure`를 한 번 더 실행해 설정 파일을 갱신
-4. Firebase 콘솔 > Authentication > 로그인 방법 > Google > **웹 SDK 구성**의
-   **웹 클라이언트 ID**를 복사해 `lib/core/auth_service.dart`의
-   `googleServerClientId` 상수에 붙여넣기 (Android에서 필요)
+`4 SHA hash(es) total`이 나오면 정상이다 — debug 키의 SHA-1/256,
+업로드 키(`~/haru-upload-key.jks`)의 SHA-1/256 네 개다.
+업로드 키 SHA-256(`dfd795c0…`)은 아래 **F단계 "현재 상태" 표**의 지문과
+일치하는 것까지 확인했다.
 
-### I-4. 확인
+웹 클라이언트 ID도 이미 `lib/core/auth_service.dart`의 `googleServerClientId`에
+들어가 있고, 에뮬레이터에서 계정 2개로 초대·연결·지도 표시까지 통과했다.
+
+**남은 하나는 아래 I-3-2인데, 앱을 Play에 올린 뒤에만 할 수 있다.**
+
+### I-3-2. Play 앱 서명 키 SHA 추가 — G-4 업로드 직후에 할 일
+
+> ⏰ **지금은 이 화면이 존재하지 않는다.** Play Console에 AAB를 처음 올리는
+> 순간 Google이 **배포용 서명 키를 새로 만들어** 준다. 그 키의 지문을
+> Firebase에 등록하지 않으면 **스토어에서 받은 앱에서만 Google 로그인이
+> 실패한다** — 내 폰에서 `flutter run`으로는 잘 되니까 원인을 찾기 가장
+> 어려운 종류의 고장이다. G-4에서 업로드하자마자 바로 이걸 하자.
+
+**1단계 — Play Console에서 지문 복사**
+
+1. https://play.google.com/console → 앱 `너와 나의 운세` 선택
+2. 화면 **맨 위 검색창에 `앱 서명`** 을 입력 → 나오는 **앱 서명** 페이지로 이동
+   (메뉴로 가려면 왼쪽 **테스트 및 출시 → 설정 → 앱 서명**. 구글이 이 메뉴
+   위치를 자주 옮기므로 검색창이 확실하다)
+3. **앱 서명 키 인증서** 항목의 **SHA-1 인증서 지문**과 **SHA-256 인증서 지문**을
+   복사한다. 콜론이 들어간 이런 모양이다: `AB:CD:12:…`
+   - ⚠️ 같은 페이지에 **업로드 키 인증서**도 함께 나온다. 그건 이미 등록한
+     `06:49:59:D0…`이니 헷갈리지 말자. 필요한 건 위쪽 **"앱 서명 키"** 쪽이다.
+
+**2단계 — 나에게 붙여넣기만 하면 된다**
+
+복사한 두 줄을 그대로 알려주면 등록해 드립니다. 직접 하고 싶으면:
+
+```bash
+firebase apps:android:sha:create \
+  1:823986284991:android:42bcbd97535670c5d3990a <복사한SHA-1> --project neowana-2b09b
+firebase apps:android:sha:create \
+  1:823986284991:android:42bcbd97535670c5d3990a <복사한SHA-256> --project neowana-2b09b
+```
+
+콜론이 있어도 그대로 넣으면 된다. 등록 후 반영까지 몇 분 걸린다.
+앱을 다시 빌드할 필요는 없다 — Firebase 서버 쪽 설정이기 때문이다.
+
+**3단계 — 확인**
+
+테스터 트랙에서 앱을 받아 **인연 탭 → Google로 계속하기**가 되면 끝이다.
+실패하면 지문이 아직 반영되지 않았거나 잘못된 키를 넣은 경우다.
+
+### I-4. 확인 — ✅ 통과
+
+에뮬레이터에서 계정 두 개(`test1@neowana.app` / `test2@neowana.app`,
+둘 다 비밀번호 `<redacted>`)로 초대코드 `UC2YH8` 연결까지 확인했다.
+언제든 다시 보려면:
 
 ```bash
 flutter run
 ```
 
-인연 탭 → 로그인 → 초대코드 발급까지 되면 끝. 계정 두 개(에뮬레이터 2대
-또는 폰+에뮬레이터)로 초대코드 연결과 지도 표시까지 확인하면 완벽하다.
+인연 탭 → 로그인 → 초대코드 발급·수령 → 지도 → 친구 지도 순서로 확인한다.
+서버에 뭐가 저장됐는지 눈으로 보고 싶으면
+https://console.firebase.google.com/project/neowana-2b09b/firestore/data 를 열면 된다.
 
-### I-5. 나중에 해도 되는 것
+> 이 과정에서 두 가지 버그를 잡았다. 기록으로 남긴다:
+> ① 없는 문서를 `get()`하면 규칙이 `resource.data`를 평가할 수 없어
+> **PERMISSION_DENIED**가 난다 → 존재 확인은 항상 내 `links` 미러로 한다.
+> ② 이름을 나중에 설정하면 초대장(`inviteCodes`)에 빈 이름이 박제된다 →
+> 프로필 저장 시 초대장까지 갱신한다.
 
-- **Apple 로그인**: Apple 개발자 계정(연 $99)이 생기면 —
-  Firebase > Authentication에서 Apple 사용 설정 + Apple 콘솔에서 키 발급.
-  코드는 이미 들어 있고 iOS에서만 버튼이 보인다.
-- **카카오 로그인**: ① Firebase를 Blaze 요금제로 올리고 Authentication을
-  Identity Platform으로 업그레이드 ② https://developers.kakao.com 에서 앱 생성,
-  카카오 로그인 + OpenID Connect 활성화, Redirect URI에
-  `https://<프로젝트ID>.firebaseapp.com/__/auth/handler` 등록
-  ③ Firebase > Authentication > 로그인 방법 > 새 공급업체 > OpenID Connect:
-  공급자 ID `oidc.kakao`, 발급기관 `https://kauth.kakao.com`,
-  클라이언트 ID = 카카오 REST API 키 ④ `lib/core/auth_service.dart`의
-  `kakaoEnabled`를 `true`로 바꾸면 버튼이 나타난다.
-- **비용**: 무료(Spark) 요금제로 시작해도 충분하다. Firestore 무료 한도는
-  하루 읽기 5만 회 — 초기 사용자 수백 명까지는 0원이다.
+### I-5. 나중에 해도 되는 것 (지금 안 해도 출시 가능)
 
-### I-6. 약관 페이지 갱신 (5분)
+**Apple 로그인** — iOS를 낼 때만 필요하다. Apple 개발자 계정(연 $99)이 생기면:
+Firebase 로그인 제공업체 페이지에서 Apple 사용 설정 + Apple 콘솔에서 키 발급.
+코드는 이미 들어 있고 iOS에서만 버튼이 보이므로, Android 출시에는 영향이 없다.
 
-개인정보처리방침이 인연 지도(계정·서버) 내용으로 전면 개정됐다.
-`docs/privacy.html`, `docs/terms.html`이 이미 새로 생성돼 있으니
-GitHub Pages 저장소에 복사해서 푸시하면 된다:
+**카카오 로그인** — 순서가 길고 유료 요금제가 필요하다. 급하지 않다.
+
+1. Firebase를 **Blaze(종량제)** 로 올리고 Authentication을 Identity Platform으로 업그레이드
+2. https://developers.kakao.com 에서 앱 생성 → 카카오 로그인 + **OpenID Connect** 활성화
+   → Redirect URI에 `https://neowana-2b09b.firebaseapp.com/__/auth/handler` 등록
+3. Firebase [로그인 제공업체 페이지](https://console.firebase.google.com/project/neowana-2b09b/authentication/providers)
+   → **새 공급업체 추가 → OpenID Connect**:
+   공급자 ID `oidc.kakao`, 발급기관 `https://kauth.kakao.com`,
+   클라이언트 ID = 카카오 **REST API 키**
+4. `lib/core/auth_service.dart`의 `kakaoEnabled`를 `true`로 바꾸면 버튼이 나타난다
+   (이건 제가 해드립니다 — 1~3번을 끝내고 알려주세요)
+
+**비용** — 무료(Spark) 요금제로 충분하다. Firestore 무료 한도가 하루 읽기 5만 회라서
+초기 사용자 수백 명까지는 0원이다. 카카오 로그인을 붙일 때만 Blaze가 필요해진다.
+Blaze로 올려도 무료 한도는 그대로 유지되므로 실제 청구액은 한동안 0원이다.
+
+### I-6. 약관 페이지 갱신 — ✅ 완료 (개정일 2026년 8월 29일)
+
+개인정보처리방침이 인연 지도(계정·서버) 내용으로 전면 개정됐고,
+공개된 페이지에도 반영된 것을 확인했다:
+https://crayon-go.github.io/haru-unse-docs/privacy.html
+
+나중에 약관 내용을 또 고치게 되면 이 두 단계를 반복하면 된다:
 
 ```bash
+python3 tool/make_legal_html.py                    # legal_text.dart → HTML
 cp docs/privacy.html docs/terms.html ~/workspace/haru-unse-docs/
-cd ~/workspace/haru-unse-docs && git add -A && git commit -m "인연 지도 개정" && git push
+cd ~/workspace/haru-unse-docs && git add -A && git commit -m "약관 개정" && git push
 ```
+
+> `lib/data/content/legal_text.dart`의 `legalRevisedAt`(최종 개정일)도 함께
+> 올리고, **앱도 새로 빌드해서 올려야** 웹과 앱 안 내용이 일치한다.
 
 ### I-7. 규칙을 고치게 되면
 
 `firestore.rules`를 수정한 뒤에는 반드시 테스트를 돌리고 재배포할 것:
 
 ```bash
-cd tool/rules_test && npm install && npm run test   # 27개 통과 확인
-npx firebase-tools deploy --only firestore:rules --project=<프로젝트 ID>
+cd tool/rules_test && npm run test    # 30개 통과 확인 (첫 실행만 npm install)
+cd ~/workspace/app_1
+firebase deploy --only firestore:rules --project neowana-2b09b
 ```
+
+테스트가 하나라도 실패하면 **배포하지 말 것.** 규칙은 프라이버시의
+마지막 방어선이라(생년월일 비공개, 친구 지도 1-depth 차단) 여기가 뚫리면
+앱 코드로는 막을 수 없다.
 
 ---
 
@@ -586,29 +763,47 @@ ca-app-pub-7394067648690237~7866785214
 한국 사용자만 있으면 영향이 없지만, 만드는 데 10분이면 되고 한 번 만들면
 끝이라 미리 해두는 게 낫다.
 
-**하는 방법**
+**하는 방법 (10분)**
+
+**1단계 — 화면 찾기.** 여기가 제일 헤매는 지점이다. 메뉴 이름이 그동안
+`GDPR` → `개인정보 보호 및 메시지` → `유럽 규정`으로 여러 번 바뀌었다.
+**이름을 찾지 말고 검색창을 쓰자:**
 
 1. https://apps.admob.com 접속
-2. 왼쪽 메뉴 맨 아래 **개인정보 보호 및 메시지** 클릭
-3. **GDPR** 탭 선택 → **메시지 만들기** 버튼
-4. 앱 선택 화면에서 **너와 나의 운세** 체크 → 계속
-5. 아래 항목만 확인하고 나머지는 **기본값 그대로 둔다**
-   - **광고 파트너** — "Google이 선택한 파트너 사용" (기본값) 그대로
-   - **언어** — 한국어가 목록에 있는지 확인. 없으면 추가
-   - **개인정보처리방침 URL** — 여기에 넣는다:
-     `https://crayon-go.github.io/haru-unse-docs/privacy.html`
-6. 오른쪽 위 **게시** 클릭
+2. 화면 **맨 위 검색창**에 `동의 메시지` 또는 `개인정보`를 입력
+3. 결과에서 **개인정보 보호 및 메시지**(Privacy & messaging) 페이지로 이동
 
-> **주의: 저장만 하고 게시를 안 하면 적용되지 않는다.** 목록에서 상태가
-> **게시됨**으로 보여야 끝난 것이다.
+검색창이 안 보이면 왼쪽 메뉴를 **맨 아래까지 스크롤**한다. 거기에
+**개인정보 보호 및 메시지** 또는 **개인정보 보호 및 규정 준수**가 있다.
 
-7. 같은 화면의 **미국 주법** 탭에도 메시지 만들기가 있으면 똑같이
-   기본값으로 만들어 게시한다 (캘리포니아 등 미국 일부 주 대응).
+**2단계 — 유럽용 메시지 만들기.**
+
+4. 그 페이지에서 **유럽 규정**(예전 이름 `GDPR`) 카드/탭을 고른다
+5. **메시지 만들기** 버튼 → 앱 목록에서 **너와 나의 운세** 체크 → 계속
+6. 아래 세 가지만 확인하고 **나머지는 기본값 그대로 둔다**
+
+   | 항목                     | 넣을 값                                                      |
+   | ------------------------ | ------------------------------------------------------------ |
+   | 광고 파트너              | "Google이 선택한 파트너 사용" (기본값) 그대로                |
+   | 언어                     | **한국어**가 목록에 있는지 확인. 없으면 추가                 |
+   | 개인정보처리방침 URL     | `https://crayon-go.github.io/haru-unse-docs/privacy.html`    |
+
+7. 오른쪽 위 **게시** 클릭
+
+> ⚠️ **저장만 하고 게시를 안 하면 적용되지 않는다.** 목록에서 상태가
+> **게시됨**으로 보여야 끝난 것이다. "초안"이면 아직 안 된 상태다.
+
+**3단계 — 미국 주법용도 같이 (있으면).**
+
+8. 같은 페이지에 **미국 주 규정**(예전 이름 `미국 주법`, `CCPA`) 항목이
+   있으면 똑같이 기본값으로 만들어 **게시**한다. 캘리포니아 등 일부 주 대응이다.
 
 **확인 방법**
 
-게시 후 30분쯤 지나 앱을 다시 켜면 위 오류 로그가 사라진다. 한국에서는
-동의창이 뜨지 않는 것이 정상이다(EEA 대상이므로).
+게시 후 30분쯤 지나 앱을 다시 켜면 위 오류 로그가 사라진다.
+**한국에서는 동의창이 뜨지 않는 것이 정상이다** (유럽·영국 사용자에게만 뜬다).
+그래서 "동의창이 안 보이는데 실패한 거 아닌가?" 하고 걱정할 필요 없다 —
+확인은 AdMob 콘솔의 **게시됨** 상태로 하면 된다.
 
 ---
 
@@ -693,8 +888,12 @@ https://play.google.com/console/signup
 ~/workspace/app_1/android/key.properties  ← 비밀번호
 ```
 
-가장 간단한 방법 — 아래 명령을 실행하면 두 파일이 한 폴더에 모이고
-Finder가 열린다:
+**✅ 폴더는 이미 만들어서 열어뒀습니다 (2026-08-30).**
+바탕화면의 **`neowana-키백업`** 폴더에 두 파일이 복사돼 있습니다.
+남은 일은 하나뿐입니다: **그 폴더를 Google Drive · iCloud Drive · Dropbox 중
+한 곳에 끌어다 올리기.**
+
+폴더가 안 보이면 다시 만들면 됩니다:
 
 ```bash
 mkdir -p ~/Desktop/neowana-키백업
@@ -703,8 +902,7 @@ cp ~/workspace/app_1/android/key.properties ~/Desktop/neowana-키백업/
 open ~/Desktop/neowana-키백업
 ```
 
-그 다음 열린 폴더의 **두 파일을 Google Drive · iCloud Drive · Dropbox 중
-한 곳에 업로드**한다. 업로드가 끝나면 바탕화면 폴더는 지워도 된다:
+업로드가 끝나면 바탕화면 폴더는 지워도 된다:
 
 ```bash
 rm -rf ~/Desktop/neowana-키백업
@@ -815,8 +1013,12 @@ https://crayon-go.github.io/haru-unse-docs/privacy.html
    이유를 안 알려줘서 한참 헤매게 되는 지점이다.
 4. **테스터** 탭 → 이메일 목록 만들기 → E-3에서 모은 이메일 20개+ 붙여넣기
 5. **출시 검토** → **비공개 테스트 트랙으로 출시 시작**
-6. 테스터들에게 **참여 링크(opt-in URL)**를 보낸다
-7. 테스터들이 링크를 눌러 참여한 뒤 앱을 설치하게 한다
+6. 🔴 **바로 여기서 [I-3-2](#i-3-2-play-앱-서명-키-sha-추가--g-4-업로드-직후에-할-일)를 한다** —
+   Play 앱 서명 키의 SHA 지문을 Firebase에 등록하는 5분짜리 작업이다.
+   이걸 빼먹으면 **테스터들 폰에서만 Google 로그인이 실패하고**, 내 에뮬레이터에서는
+   잘 되기 때문에 원인을 찾느라 며칠을 날린다.
+7. 테스터들에게 **참여 링크(opt-in URL)**를 보낸다
+8. 테스터들이 링크를 눌러 참여한 뒤 앱을 설치하게 한다
 
 여기서 **14일**을 채워야 한다. 그동안 앱을 고쳐서 새 버전을 올려도 된다.
 (버전을 올릴 때는 `pubspec.yaml`의 `version: 1.0.0+1`에서 `+1`을 `+2`로 올려야 한다)
@@ -920,7 +1122,7 @@ https://developer.apple.com/programs → 연 $99 결제
 cd ~/workspace/app_1
 flutter doctor        # 개발 환경 점검
 flutter analyze       # 코드 문제 점검 (No issues found! 가 정상)
-flutter test          # 테스트 (119개 전부 통과가 정상)
+flutter test          # 테스트 (137개 전부 통과가 정상)
 flutter run           # 에뮬레이터/기기에서 실행
 ```
 
