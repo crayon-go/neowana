@@ -56,3 +56,6 @@ android/key.properties
 
 # Firestore 규칙 테스트 의존성 (package-lock.json은 커밋한다)
 node_modules/
+
+# Play Console 작업 중 남는 브라우저 스냅샷·다운로드
+.playwright-mcp/
