@@ -300,6 +300,8 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
             centerLabel: profile.name,
             nodes: nodes,
             onTapNode: _openDetail,
+            // 지도에 자리가 없어 빠진 사람도 아래 '오늘의 관계'에는 다 있다.
+            overflowSuffix: "아래 '오늘의 관계'에 있어요",
           ),
           const SizedBox(height: 8),
           Text(
@@ -365,7 +367,7 @@ class _NodeTile extends StatelessWidget {
                     : null,
               ),
               child: Text(
-                node.name.isEmpty ? '?' : node.name.characters.first,
+                node.displayName.characters.first,
                 style: TextStyle(
                   color: node.isContact ? color : AppTheme.ink,
                   fontSize: 13.5,

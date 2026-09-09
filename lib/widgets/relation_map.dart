@@ -2,12 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../core/seed.dart';
 import '../core/theme.dart';
 import '../data/relation_role.dart';
 import '../data/remote/connection_repo.dart';
 import '../data/remote/contact_repo.dart';
 import '../data/saju_card.dart';
+import 'relation_layout.dart';
 
 /// 지도 위의 한 사람.
 class MapNode {
@@ -55,47 +55,93 @@ class RelationMap extends StatelessWidget {
     required this.centerLabel,
     required this.nodes,
     required this.onTapNode,
+    this.overflowSuffix,
   });
 
   final String centerLabel;
   final List<MapNode> nodes;
   final ValueChanged<MapNode> onTapNode;
 
-  static const _sectorCount = 5;
+  /// 자리가 좁아 지도에 못 담은 사람이 있을 때 안내에 덧붙일 말.
+  /// 내 지도는 아래에 전체 목록이 있어 그리로 안내하고, 친구 지도는 목록이 없다.
+  final String? overflowSuffix;
 
   /// 섹터 중심각(라디안). 12시 방향부터 시계방향, enum 선언 순서.
-  static double sectorAngle(RelationSector sector) =>
-      -math.pi / 2 + sector.index * 2 * math.pi / _sectorCount;
+  static double sectorAngle(RelationSector sector) => sectorAngleOf(sector);
 
   @override
   Widget build(BuildContext context) {
-    return AspectRatio(
-      aspectRatio: 1,
-      child: LayoutBuilder(builder: (context, constraints) {
-        final size = constraints.biggest.shortestSide;
-        final center = Offset(size / 2, size / 2);
-        final rim = size / 2;
+    // 지도는 정사각형이고 세로 스크롤 안에 들어가므로 너비가 기준이다.
+    return LayoutBuilder(builder: (context, constraints) {
+      final maxW = constraints.maxWidth.isFinite ? constraints.maxWidth : 320.0;
+      // 세로가 정해진 곳(태블릿 분할·테스트)에서는 아래 안내 한 줄(22)까지
+      // 들어갈 자리를 남긴다. 세로 스크롤 안에서는 무한이라 너비가 그대로 쓰인다.
+      final size = constraints.maxHeight.isFinite
+          ? math.min(maxW, math.max(80.0, constraints.maxHeight - 22))
+          : maxW;
+      final center = Offset(size / 2, size / 2);
+      final rim = size / 2;
 
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            CustomPaint(
-              size: Size.square(size),
-              painter: _MapBackgroundPainter(),
+      final layout = layoutRelationMap(
+        people: [
+          for (final n in nodes)
+            MapPerson(
+              id: n.id,
+              sector: n.relation.sector,
+              score: n.relation.score,
             ),
-            for (final sector in RelationSector.values)
-              _sectorTitle(sector, center, rim),
-            for (var i = 0; i < nodes.length; i++)
-              _node(nodes[i], i, center, rim),
-            // 중심의 나 — 노드 위에 그려 겹쳐도 내가 보이게 한다.
-            Positioned(
-              left: center.dx - 27,
-              top: center.dy - 27,
-              child: _CenterAvatar(label: centerLabel),
+        ],
+        rim: rim,
+      );
+      final byId = {for (final n in nodes) n.id: n};
+
+      return Column(
+        children: [
+          SizedBox(
+            width: size,
+            height: size,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CustomPaint(
+                  size: Size.square(size),
+                  painter: _MapBackgroundPainter(),
+                ),
+                for (final sector in RelationSector.values)
+                  _sectorTitle(sector, center, rim),
+                for (var i = 0; i < layout.spots.length; i++)
+                  if (byId[layout.spots[i].id] case final node?)
+                    _node(node, i, layout.spots[i], center, layout),
+                // 중심의 나 — 노드 위에 그려 겹쳐도 내가 보이게 한다.
+                Positioned(
+                  left: center.dx - 27,
+                  top: center.dy - 27,
+                  child: _CenterAvatar(label: centerLabel),
+                ),
+              ],
             ),
-          ],
-        );
-      }),
+          ),
+          if (layout.hidden.isNotEmpty) _hiddenNote(layout.hidden.length),
+        ],
+      );
+    });
+  }
+
+  /// 지도에 자리가 없어 빠진 사람이 있으면 숨기지 않고 알려준다 —
+  /// 내 지도에서는 아래 "오늘의 관계" 목록에 전원이 점수 순으로 그대로 있다.
+  Widget _hiddenNote(int count) {
+    final suffix = overflowSuffix;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        '$count명은 자리가 좁아 지도에 못 담았어요'
+        '${suffix == null ? '' : ' · $suffix'}',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: AppTheme.textDim.withValues(alpha: 0.9),
+          fontSize: 11,
+        ),
+      ),
     );
   }
 
@@ -125,16 +171,16 @@ class RelationMap extends StatelessWidget {
     );
   }
 
-  Widget _node(MapNode node, int index, Offset center, double rim) {
-    final sectorCenter = sectorAngle(node.relation.sector);
-    // 섹터 폭 72° 중 가운데 56°만 쓴다 — 경계선에 걸치면 어느 방향인지 모호해진다.
-    final frac = (Seed.hashOf(node.id) % 1000) / 999.0;
-    final angle = sectorCenter + (frac * 2 - 1) * (28 * math.pi / 180);
-
-    // 점수가 높을수록 중심(나)에 가깝다.
-    final t = (97 - node.relation.score) / 63.0;
-    final radius = rim * (0.34 + t.clamp(0.0, 1.0) * 0.46);
-    final target = center + Offset.fromDirection(angle, radius);
+  Widget _node(
+    MapNode node,
+    int index,
+    MapSpot spot,
+    Offset center,
+    MapLayout layout,
+  ) {
+    // 각도·거리 계산은 relation_layout.dart에 있다 — 겹침을 테스트로
+    // 잡으려면 위젯 밖에 있어야 했다.
+    final target = center + Offset.fromDirection(spot.angle, spot.radius);
 
     return TweenAnimationBuilder<double>(
       key: ValueKey('${node.id}|${node.relation.roleLabel}'),
@@ -144,14 +190,18 @@ class RelationMap extends StatelessWidget {
       builder: (context, v, child) {
         final pos = Offset.lerp(center, target, v)!;
         return Positioned(
-          left: pos.dx - 30,
-          top: pos.dy - 22,
+          left: pos.dx - layout.chipWidth / 2,
+          top: pos.dy - layout.chipSize / 2,
           child: Opacity(opacity: v, child: child),
         );
       },
       child: GestureDetector(
         onTap: () => onTapNode(node),
-        child: _NodeChip(node: node),
+        child: _NodeChip(
+          node: node,
+          size: layout.chipSize,
+          width: layout.chipWidth,
+        ),
       ),
     );
   }
@@ -179,7 +229,7 @@ class _CenterAvatar extends StatelessWidget {
         ],
       ),
       child: Text(
-        label.isEmpty ? '나' : label.characters.first,
+        label.trim().isEmpty ? '나' : label.trim().characters.first,
         style: const TextStyle(
           color: AppTheme.goldSoft,
           fontSize: 18,
@@ -191,16 +241,26 @@ class _CenterAvatar extends StatelessWidget {
 }
 
 class _NodeChip extends StatelessWidget {
-  const _NodeChip({required this.node});
+  const _NodeChip({
+    required this.node,
+    required this.size,
+    required this.width,
+  });
+
   final MapNode node;
+
+  /// 아바타 원의 지름. 사람이 많으면 작아진다.
+  final double size;
+  final double width;
 
   @override
   Widget build(BuildContext context) {
     final color = node.isMe ? AppTheme.gold : AppTheme.tierColor(node.relation.score);
-    final initial = node.name.isEmpty ? '?' : node.name.characters.first;
+    // 이름을 안 정한 회원은 name이 빈 문자열이거나 공백뿐이다.
+    final initial = node.displayName.characters.first;
 
     return SizedBox(
-      width: 60,
+      width: width,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -208,8 +268,8 @@ class _NodeChip extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: size,
+                height: size,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -226,7 +286,7 @@ class _NodeChip extends StatelessWidget {
                   node.isMe ? '나' : initial,
                   style: TextStyle(
                     color: node.isContact ? color : AppTheme.ink,
-                    fontSize: 15,
+                    fontSize: size >= 40 ? 15 : 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -241,7 +301,7 @@ class _NodeChip extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            node.isMe ? '나' : node.name,
+            node.isMe ? '나' : node.displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
