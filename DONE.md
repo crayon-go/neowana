@@ -7,7 +7,7 @@
 
 ```
 flutter analyze   → No issues found!
-flutter test      → 137개 전부 통과
+flutter test      → 141개 전부 통과
 Firestore 규칙 테스트 → 30개 전부 통과 (에뮬레이터) + 프로덕션 배포됨
 flutter build apk --debug → 성공
 ```
@@ -275,7 +275,7 @@ flutter build apk --debug → 성공
 
 | 항목 | 파일 | 수량 |
 |---|---|---|
-| 총운·카테고리 문장 | `lib/data/content/copy_pool.dart` | 등급 6 × 카테고리 6 조합 |
+| 총운·카테고리 문장 | `lib/data/content/copy_pool.dart` | 카테고리 5 × 등급 4 × **조합 100개** (문장 400개) |
 | 행운 아이템·시간대·조언 | `lib/data/content/lucky_pool.dart` | 색/숫자/방향/아이템/음식 |
 | 타로 카드 | `lib/data/content/tarot_deck.dart` | 정방향·역방향 해석 각각 |
 | 사주 해설 | `lib/data/content/saju_text.dart` | 일간·오행별 성향 문장 |
@@ -283,6 +283,15 @@ flutter build apk --debug → 성공
 
 문장을 늘리는 방법은 RELEASE.md 마지막 "콘텐츠 늘리기"에 있다.
 코드를 건드릴 필요 없이 이 파일들에 문장만 추가하면 된다.
+
+**2026-09-09 — 총운·카테고리 문장을 36조합 → 100조합으로 늘렸다.**
+5개 카테고리 × 4등급 = 20블록의 `open`/`tip`을 각각 6개 → 10개로(문장 160개 추가,
+총 400개, 중복 0). `fortune_engine.dart`는 `rng.pick`으로 뽑기만 하므로
+**코드는 한 줄도 바뀌지 않았다.** 매일 봐도 석 달 넘게 같은 문장이 안 나온다.
+
+`test/copy_pool_test.dart`(테스트 4개)를 새로 만들어 규모를 고정했다 — 등급 누락,
+10개 미달, 문장 중복, 한 항목에 두 문장 넣기를 잡는다. 손으로 문장을 추가하다
+가장 흔히 저지르는 실수라 테스트로 막아두는 게 값이 싸다.
 
 ---
 
