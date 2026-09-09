@@ -13,6 +13,7 @@ import '../data/fortune_engine.dart';
 import '../data/profile.dart';
 import '../data/record_stats.dart';
 import '../data/saju.dart';
+import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/hit_chips.dart';
 import '../widgets/score_ring.dart';
@@ -22,6 +23,7 @@ import 'record_screen.dart';
 import 'saju_screen.dart';
 import 'settings_screen.dart';
 import 'tarot_screen.dart';
+import 'zodiac_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onProfileChanged});
@@ -107,6 +109,20 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     if (!mounted) return;
     setState(() {}); // 최근 본 상대 부제목 갱신
+    await AdService.instance.maybeShowInterstitial();
+  }
+
+  Future<void> _openZodiac() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ZodiacScreen(
+          profile: _profile,
+          date: Today.instance.date,
+        ),
+      ),
+    );
+    if (!mounted) return;
     await AdService.instance.maybeShowInterstitial();
   }
 
@@ -281,6 +297,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     subtitle: _compatSubtitle(),
                     onTap: _openCompat,
                   ),
+                  const SizedBox(height: 10),
+                  _MoreEntry(
+                    emoji: '🐉',
+                    title: '띠·별자리 운세',
+                    subtitle: _zodiacSubtitle(),
+                    onTap: _openZodiac,
+                  ),
 
                   const SizedBox(height: 24),
                   Text(
@@ -303,6 +326,15 @@ class _HomeScreenState extends State<HomeScreen> {
   String _sajuSubtitle() {
     final self = SajuChart.of(_profile).self;
     return '${self.label}${self.ohaeng.label} 일간 · 네 기둥과 오행';
+  }
+
+  /// 내 띠의 오늘 순위를 미리 보여준다. 순위가 궁금해서 눌리는 항목이라
+  /// "띠별 운세 보기"보다 이쪽이 훨씬 많이 열린다.
+  String _zodiacSubtitle() {
+    final label = '${_profile.animalZhi.animal}띠';
+    final rank =
+        ZodiacEngine.boardOf(SignKind.animal, Today.instance.date).rankOf(label);
+    return '$label 오늘 $rank위 · 12개 순위 보기';
   }
 
   String _compatSubtitle() {
