@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/theme.dart';
 import '../../data/profile.dart';
 import '../../data/remote/invite_repo.dart';
+import '../../widgets/ui.dart';
 
 /// 초대 — 내 코드 보여주기 + 받은 코드 입력하기.
 ///
@@ -94,59 +95,62 @@ class _InviteScreenState extends State<InviteScreen> {
       appBar: AppBar(title: const Text('인연 초대')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+          padding: Sp.pageInsets,
           children: [
             // ── 내 코드 ────────────────────────────────
-            Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: AppTheme.inkSoft,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.gold.withValues(alpha: 0.25)),
-              ),
+            AppCard(
+              accent: true,
+              padding: const EdgeInsets.all(Sp.xxl),
               child: Column(
                 children: [
-                  Text('내 초대코드', style: t.labelSmall),
-                  const SizedBox(height: 10),
+                  const Eyebrow('내 초대코드'),
+                  const SizedBox(height: Sp.md),
                   if (code == null)
                     const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.4, color: AppTheme.gold),
+                      padding: EdgeInsets.symmetric(vertical: Sp.xl),
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
                     )
                   else ...[
-                    InkWell(
-                      onTap: _copy,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Text(
-                        code.split('').join(' '),
-                        style: const TextStyle(
-                          color: AppTheme.goldSoft,
-                          fontSize: 34,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 2,
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: _copy,
+                        borderRadius: BorderRadius.circular(Rad.inner),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Sp.lg,
+                            vertical: Sp.sm,
+                          ),
+                          child: Text(
+                            code.split('').join(' '),
+                            style: const TextStyle(
+                              color: AppTheme.goldSoft,
+                              fontSize: 36,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 2,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
                     Text('탭하면 복사돼요', style: t.labelSmall),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: Sp.xl),
                     Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(Sp.md),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(Rad.inner),
                       ),
                       child: QrImageView(
                         data: code,
-                        size: 132,
+                        size: 140,
                         backgroundColor: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: Sp.xl),
                     FilledButton.icon(
                       onPressed: _share,
-                      icon: const Icon(Icons.ios_share_rounded, size: 19),
+                      icon: const Icon(Icons.ios_share_rounded, size: 20),
                       label: const Text('초대장 보내기'),
                     ),
                   ],
@@ -154,12 +158,12 @@ class _InviteScreenState extends State<InviteScreen> {
               ),
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: Sp.section),
 
             // ── 받은 코드 입력 ─────────────────────────
-            Text('받은 초대코드가 있나요?', style: t.titleMedium),
-            const SizedBox(height: 12),
+            const SectionHeader('받은 초대코드가 있나요?'),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: TextField(
@@ -168,51 +172,37 @@ class _InviteScreenState extends State<InviteScreen> {
                     maxLength: InviteRepo.codeLength,
                     style: const TextStyle(
                       color: AppTheme.text,
-                      fontSize: 18,
+                      fontSize: 20,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 3,
                     ),
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       counterText: '',
                       hintText: 'ABC123',
-                      hintStyle: const TextStyle(
-                          color: AppTheme.textDim, letterSpacing: 3),
-                      filled: true,
-                      fillColor: AppTheme.inkSoft,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
+                      hintStyle: TextStyle(
+                        color: AppTheme.textDim,
+                        fontSize: 20,
+                        letterSpacing: 3,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: _redeeming ? null : _redeem,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(88, 52),
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                    ),
-                    child: _redeeming
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: AppTheme.ink),
-                          )
-                        : const Text('연결'),
+                const SizedBox(width: Sp.md),
+                FilledButton(
+                  onPressed: _redeeming ? null : _redeem,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(96, 56),
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.xl),
                   ),
+                  child: _redeeming ? const ButtonSpinner() : const Text('연결'),
                 ),
               ],
             ),
 
-            const SizedBox(height: 24),
-            Text(
+            const SizedBox(height: Sp.xxl),
+            const Footnote(
               '연결되면 서로의 지도에 상대가 나타나고, 이름과 사주 요약'
               '(일간·띠·오행)이 공유돼요. 생년월일은 공개되지 않아요.',
-              style: t.labelSmall?.copyWith(height: 1.6),
             ),
           ],
         ),

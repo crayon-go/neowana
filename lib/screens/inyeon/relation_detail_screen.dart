@@ -10,7 +10,9 @@ import '../../data/remote/connection_repo.dart';
 import '../../data/remote/contact_repo.dart';
 import '../../data/saju_card.dart';
 import '../../widgets/relation_map.dart';
+import '../../widgets/reward_gate.dart';
 import '../../widgets/score_ring.dart';
+import '../../widgets/ui.dart';
 import 'friend_map_screen.dart';
 import 'person_input_sheet.dart';
 
@@ -72,7 +74,7 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
       if (mounted) {
         setState(() => _unlocked = true);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('지금은 영상을 불러올 수 없어 그대로 열어드렸어요')),
+          const SnackBar(content: Text(RewardGate.loadFailMessage)),
         );
       }
     }
@@ -82,17 +84,15 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.inkSoft,
-        title: const Text('연결을 끊을까요?', style: TextStyle(color: AppTheme.text)),
+        title: const Text('연결을 끊을까요?'),
         content: Text(
           '${node.displayName}님과의 연결이 양쪽 지도에서 사라져요. '
           '다시 연결하려면 초대코드가 필요해요.',
-          style: const TextStyle(color: AppTheme.textDim, height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소', style: TextStyle(color: AppTheme.textDim)),
+            child: const Text('취소'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -139,150 +139,86 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
       appBar: AppBar(title: Text(node.displayName)),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
+          padding: Sp.pageInsets,
           children: [
             // ── 오늘의 역할 ────────────────────────────
-            Center(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: AppTheme.inkLift,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(relation.sector.title,
-                    style: const TextStyle(
-                        color: AppTheme.goldSoft, fontSize: 12.5)),
-              ),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Sp.sm),
+            Center(child: Pill(relation.sector.title, color: AppTheme.goldSoft)),
+            const SizedBox(height: Sp.lg),
             Text(
               relation.roleLabel,
               textAlign: TextAlign.center,
-              style: t.displaySmall?.copyWith(fontSize: 26),
+              style: t.headlineSmall,
             ),
-            const SizedBox(height: 8),
-            Text(relation.line,
-                textAlign: TextAlign.center, style: t.bodyLarge),
+            const SizedBox(height: Sp.md),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+              child: Text(relation.line,
+                  textAlign: TextAlign.center, style: t.bodyLarge),
+            ),
             if (node.changed) ...[
-              const SizedBox(height: 8),
-              const Text(
+              const SizedBox(height: Sp.md),
+              Text(
                 '✨ 어제와 역할이 달라졌어요',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.gold, fontSize: 12.5),
+                style: t.labelMedium?.copyWith(color: AppTheme.gold),
               ),
             ],
 
-            const SizedBox(height: 24),
+            const SizedBox(height: Sp.section),
             Center(
                 child: ScoreRing(
-                    score: relation.score, label: '오늘 궁합', size: 150)),
-            const SizedBox(height: 24),
+                    score: relation.score, label: '오늘 궁합', size: 160)),
+            const SizedBox(height: Sp.section),
 
             // ── 근거 — 이 앱의 차별점이므로 숨기지 않는다 ──
-            Text('왜 이런 관계인가요?', style: t.titleMedium),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppTheme.inkSoft,
-                borderRadius: BorderRadius.circular(18),
-              ),
+            const SectionHeader('왜 이런 관계인가요?'),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.xs),
               child: Column(
                 children: [
                   for (final f in relation.compat.factors) ...[
                     _FactorRow(factor: f),
-                    if (f != relation.compat.factors.last)
-                      const Divider(color: AppTheme.inkLift, height: 20),
+                    if (f != relation.compat.factors.last) const Divider(),
                   ],
                 ],
               ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: Sp.section),
 
             // ── 심층 해설 (리워드) ─────────────────────
-            Text('두 사람의 깊은 이야기', style: t.titleMedium),
-            const SizedBox(height: 12),
+            const SectionHeader('두 사람의 깊은 이야기'),
             if (_unlocked)
               Builder(builder: (context) {
                 final lines = _deepLines;
-                return Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppTheme.inkSoft,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
+                return AppCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       for (final line in lines) ...[
                         Text(line, style: t.bodyLarge),
-                        if (line != lines.last) const SizedBox(height: 14),
+                        if (line != lines.last) const SizedBox(height: Sp.lg),
                       ],
                     ],
                   ),
                 );
               })
             else
-              InkWell(
-                onTap: _showingAd ? null : _unlock,
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF2E2A5C), Color(0xFF3E3468)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    border:
-                        Border.all(color: AppTheme.gold.withValues(alpha: 0.28)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              '오행이 만드는 케미, 조심할 순간까지',
-                              style: TextStyle(
-                                color: AppTheme.text,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _showingAd
-                                  ? '영상을 불러오는 중...'
-                                  : '짧은 영상 하나로 오늘 하루 모든 인연의\n깊은 이야기가 열립니다',
-                              style: const TextStyle(
-                                  color: AppTheme.textDim,
-                                  fontSize: 12.5,
-                                  height: 1.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: AppTheme.gold,
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: const Icon(Icons.lock_open_rounded,
-                            color: AppTheme.ink, size: 20),
-                      ),
-                    ],
-                  ),
+              AppCard(
+                gradient: true,
+                accent: true,
+                padding: const EdgeInsets.all(Sp.xxl),
+                child: RewardGate(
+                  title: '오행이 만드는 케미, 조심할 순간까지',
+                  benefits: const ['오행 관계', '띠 관계', '오늘의 조언'],
+                  loading: _showingAd,
+                  onUnlock: _unlock,
+                  dense: true,
                 ),
               ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: Sp.section),
 
             // ── 행동 ──────────────────────────────────
             if (!node.isContact && node.link != null) ...[
@@ -296,35 +232,19 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
                     ),
                   ),
                 ),
-                icon: const Icon(Icons.explore_outlined, size: 19),
+                icon: const Icon(Icons.explore_outlined, size: 20),
                 label: Text('${node.displayName}님의 인연 지도 보기'),
               ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: _disconnect,
-                child: const Text('연결 끊기',
-                    style: TextStyle(color: AppTheme.textDim, fontSize: 13.5)),
-              ),
+              const SizedBox(height: Sp.sm),
+              TextButton(onPressed: _disconnect, child: const Text('연결 끊기')),
             ] else if (node.isContact) ...[
               OutlinedButton.icon(
                 onPressed: _editContact,
-                icon: const Icon(Icons.edit_outlined,
-                    color: AppTheme.text, size: 18),
-                label: const Text('정보 수정',
-                    style: TextStyle(color: AppTheme.text)),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  side: const BorderSide(color: AppTheme.inkLift),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                ),
+                icon: const Icon(Icons.edit_outlined, size: 20),
+                label: const Text('정보 수정'),
               ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: _removeContact,
-                child: const Text('지도에서 삭제',
-                    style: TextStyle(color: AppTheme.textDim, fontSize: 13.5)),
-              ),
+              const SizedBox(height: Sp.sm),
+              TextButton(onPressed: _removeContact, child: const Text('지도에서 삭제')),
             ],
           ],
         ),
@@ -339,34 +259,33 @@ class _FactorRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final positive = factor.delta >= 0;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(factor.label,
-                  style: const TextStyle(
-                      color: AppTheme.textDim, fontSize: 12)),
-              const SizedBox(height: 3),
-              Text(factor.text,
-                  style: const TextStyle(
-                      color: AppTheme.text, fontSize: 13.5, height: 1.5)),
-            ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: Sp.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(factor.label, style: t.labelMedium),
+                const SizedBox(height: Sp.xs),
+                Text(factor.text, style: t.bodyMedium?.copyWith(color: AppTheme.text)),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          '${positive ? '+' : ''}${factor.delta}',
-          style: TextStyle(
-            color: positive ? AppTheme.gold : AppTheme.tierCaution,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+          const SizedBox(width: Sp.lg),
+          Text(
+            '${positive ? '+' : ''}${factor.delta}',
+            style: t.titleSmall?.copyWith(
+              color: positive ? AppTheme.gold : AppTheme.tierCaution,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -16,7 +16,9 @@ import '../data/saju.dart';
 import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/hit_chips.dart';
+import '../widgets/reward_gate.dart';
 import '../widgets/score_ring.dart';
+import '../widgets/ui.dart';
 import 'compat_screen.dart';
 import 'detail_screen.dart';
 import 'record_screen.dart';
@@ -158,10 +160,11 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: Sp.pageInsets,
                 children: [
                   // ── 헤더 ──────────────────────────────────
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
                         child: Column(
@@ -169,17 +172,21 @@ class _HomeScreenState extends State<HomeScreen> {
                           children: [
                             Text(
                               '${now.month}월 ${now.day}일 ${_weekday(now)}',
-                              style: t.labelSmall,
+                              style: t.labelMedium,
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: Sp.xs),
                             Text(greeting, style: t.titleLarge),
                           ],
                         ),
                       ),
-                      if (_streak > 1) _StreakBadge(days: _streak),
+                      if (_streak > 1) ...[
+                        Pill('🔥 $_streak일 연속', color: AppTheme.goldSoft),
+                        const SizedBox(width: Sp.xs),
+                      ],
                       IconButton(
+                        tooltip: '설정',
                         icon: const Icon(Icons.settings_outlined,
-                            color: AppTheme.textDim, size: 22),
+                            color: AppTheme.textDim, size: 24),
                         onPressed: () async {
                           await Navigator.push(
                             context,
@@ -192,19 +199,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Sp.xxl),
 
                   // ── 총운 ──────────────────────────────────
                   Center(child: ScoreRing(score: _fortune.total, label: '총운')),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: Sp.xxl),
                   Text(
                     _fortune.headline,
                     textAlign: TextAlign.center,
-                    style: t.titleLarge?.copyWith(color: AppTheme.goldSoft),
+                    style: t.headlineSmall?.copyWith(color: AppTheme.goldSoft),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: Sp.md),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
                     child: Text(
                       _fortune.summary,
                       textAlign: TextAlign.center,
@@ -212,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: Sp.section),
 
                   // ── 어제 운세 적중 확인 ────────────────────
                   if (_yesterday != null) ...[
@@ -222,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       onAnswer: _answerYesterday,
                       onOpenRecords: _openRecords,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: Sp.md),
                   ],
 
                   // ── 상세 잠금 해제 (리워드 광고) ───────────
@@ -239,28 +246,27 @@ class _HomeScreenState extends State<HomeScreen> {
                     },
                   ),
 
-                  const SizedBox(height: 28),
+                  const SizedBox(height: Sp.section),
 
                   // ── 카테고리 ──────────────────────────────
-                  Text('세부 운세', style: t.titleMedium),
-                  const SizedBox(height: 12),
+                  const SectionHeader('세부 운세'),
                   for (final c in _fortune.categories) ...[
                     _CategoryCard(category: c),
-                    const SizedBox(height: 10),
+                    if (c != _fortune.categories.last) const SizedBox(height: Sp.md),
                   ],
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Sp.section),
 
                   // ── 행운 아이템 ────────────────────────────
+                  const SectionHeader('오늘의 행운'),
                   _LuckyCard(lucky: _fortune.lucky),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: Sp.section),
 
                   // ── 더 보기 ───────────────────────────────
-                  Text('더 보기', style: t.titleMedium),
-                  const SizedBox(height: 12),
-                  _MoreEntry(
-                    emoji: '🃏',
+                  const SectionHeader('더 보기'),
+                  EntryTile(
+                    leading: const EmojiBadge('🃏'),
                     title: '타로 3장 뽑기',
                     subtitle: Prefs.instance.canDrawTarot(Today.instance.date)
                         ? '오늘 아직 뽑지 않았어요'
@@ -276,41 +282,37 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (mounted) setState(() {});
                     },
                   ),
-                  const SizedBox(height: 10),
-                  _MoreEntry(
-                    emoji: '📖',
+                  const SizedBox(height: Sp.sm),
+                  EntryTile(
+                    leading: const EmojiBadge('📖'),
                     title: '내 운세 기록',
                     subtitle: _recordSubtitle(),
                     onTap: _openRecords,
                   ),
-                  const SizedBox(height: 10),
-                  _MoreEntry(
-                    emoji: '🧭',
+                  const SizedBox(height: Sp.sm),
+                  EntryTile(
+                    leading: const EmojiBadge('🧭'),
                     title: '내 사주 원국',
                     subtitle: _sajuSubtitle(),
                     onTap: _openSaju,
                   ),
-                  const SizedBox(height: 10),
-                  _MoreEntry(
-                    emoji: '💞',
+                  const SizedBox(height: Sp.sm),
+                  EntryTile(
+                    leading: const EmojiBadge('💞'),
                     title: '궁합 보기',
                     subtitle: _compatSubtitle(),
                     onTap: _openCompat,
                   ),
-                  const SizedBox(height: 10),
-                  _MoreEntry(
-                    emoji: '🐉',
+                  const SizedBox(height: Sp.sm),
+                  EntryTile(
+                    leading: const EmojiBadge('🐉'),
                     title: '띠·별자리 운세',
                     subtitle: _zodiacSubtitle(),
                     onTap: _openZodiac,
                   ),
 
-                  const SizedBox(height: 24),
-                  Text(
-                    '본 서비스는 엔터테인먼트 목적으로 제공됩니다.',
-                    textAlign: TextAlign.center,
-                    style: t.labelSmall,
-                  ),
+                  const SizedBox(height: Sp.section),
+                  const Footnote('본 서비스는 엔터테인먼트 목적으로 제공됩니다.', center: true),
                 ],
               ),
             ),
@@ -357,34 +359,10 @@ class _HomeScreenState extends State<HomeScreen> {
       const ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'][d.weekday - 1];
 }
 
-class _StreakBadge extends StatelessWidget {
-  const _StreakBadge({required this.days});
-  final int days;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppTheme.inkLift,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        '🔥 $days일 연속',
-        style: const TextStyle(
-          color: AppTheme.goldSoft,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-/// 리워드 광고 유도 카드.
+/// 리워드 광고 유도 카드. 여기서는 광고를 틀지 않고 상세 화면으로 보낸다.
 ///
-/// 문구가 매출을 결정한다. "광고 보기"라고 쓰면 아무도 안 누른다.
-/// 얻는 것을 앞에 놓고, 광고는 수단으로 뒤에 붙인다.
+/// 문구가 매출을 결정한다. 얻는 것을 앞에 놓고, 광고는 수단으로 뒤에 붙인다 —
+/// 단, **광고라는 사실과 길이는 숨기지 않는다.** 무슨 영상인지 모르면 안 누른다.
 class _UnlockCard extends StatelessWidget {
   const _UnlockCard({required this.date, required this.onOpen});
 
@@ -393,67 +371,54 @@ class _UnlockCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final unlocked = Prefs.instance.isUnlocked(Prefs.featureDetail, date);
 
-    return InkWell(
+    return AppCard(
       onTap: onOpen,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            colors: [Color(0xFF2E2A5C), Color(0xFF3E3468)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+      gradient: true,
+      accent: true,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(unlocked ? '상세 운세 보기' : '오늘의 상세 운세', style: t.titleSmall),
+                    if (unlocked) ...[
+                      const SizedBox(width: Sp.sm),
+                      const Pill('열림', color: AppTheme.tierGood),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  unlocked
+                      ? '심층 해설 · 시간대별 흐름 · 오늘의 조언'
+                      : '심층 해설 · 시간대별 흐름 · 오늘의 조언\n'
+                          '광고 영상 한 편(${RewardGate.adDuration})으로 하루 종일 열려요',
+                  style: t.bodySmall,
+                ),
+              ],
+            ),
           ),
-          border: Border.all(color: AppTheme.gold.withValues(alpha: 0.28)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    unlocked ? '상세 운세 보기' : '오늘의 상세 운세',
-                    style: const TextStyle(
-                      color: AppTheme.text,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    unlocked
-                        ? '심층 해설 · 시간대별 흐름 · 오늘의 조언'
-                        : '시간대별 흐름과 오늘의 조언까지\n짧은 영상 하나로 전부 열립니다',
-                    style: const TextStyle(
-                      color: AppTheme.textDim,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(width: Sp.lg),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: AppTheme.gold,
+              borderRadius: BorderRadius.circular(Rad.inner),
             ),
-            const SizedBox(width: 12),
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppTheme.gold,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                unlocked ? Icons.arrow_forward_rounded : Icons.lock_open_rounded,
-                color: AppTheme.ink,
-                size: 21,
-              ),
+            child: Icon(
+              unlocked ? Icons.arrow_forward_rounded : Icons.play_arrow_rounded,
+              color: AppTheme.ink,
+              size: 24,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -465,48 +430,30 @@ class _CategoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final color = AppTheme.tierColor(category.score);
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(category.kind.emoji, style: const TextStyle(fontSize: 16)),
-              const SizedBox(width: 7),
-              Text(
-                category.kind.label,
-                style: const TextStyle(
-                  color: AppTheme.text,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text(category.kind.emoji, style: const TextStyle(fontSize: 18)),
+              const SizedBox(width: Sp.sm),
+              Text(category.kind.label, style: t.titleSmall),
               const Spacer(),
               Text(
                 '${category.score}',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: t.titleMedium?.copyWith(color: color),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: Sp.lg),
           // 점수 바 — 숫자만 있으면 비교가 안 되고, 바가 있으면 한눈에 들어온다
           _ScoreBar(score: category.score, color: color),
-          const SizedBox(height: 12),
-          Text(
-            category.text,
-            style: const TextStyle(color: AppTheme.textDim, fontSize: 13.5, height: 1.6),
-          ),
+          const SizedBox(height: Sp.lg),
+          Text(category.text, style: t.bodyMedium),
         ],
       ),
     );
@@ -555,24 +502,10 @@ class _LuckyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '오늘의 행운',
-            style: TextStyle(
-              color: AppTheme.text,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -586,7 +519,7 @@ class _LuckyCard extends StatelessWidget {
               Expanded(child: _LuckyItem(label: '방향', value: lucky.direction)),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Sp.xl),
           Row(
             children: [
               Expanded(child: _LuckyItem(label: '아이템', value: lucky.item)),
@@ -608,30 +541,27 @@ class _LuckyItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(color: AppTheme.textDim, fontSize: 11.5)),
-        const SizedBox(height: 5),
+        Text(label, style: t.labelMedium),
+        const SizedBox(height: 6),
         Row(
           children: [
             if (swatch != null) ...[
               Container(
-                width: 11,
-                height: 11,
+                width: 12,
+                height: 12,
                 decoration: BoxDecoration(color: swatch, shape: BoxShape.circle),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 6),
             ],
             Flexible(
               child: Text(
                 value,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppTheme.text,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: t.titleSmall,
               ),
             ),
           ],
@@ -663,136 +593,57 @@ class _YesterdayPrompt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final d = fortune.date;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.2)),
-      ),
-      child: answered
-          ? _Answered(onOpenRecords: onOpenRecords)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '어제 운세는 어땠나요?',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${d.month}월 ${d.day}일 · ${fortune.total}점\n"${fortune.headline}"',
-                  style: const TextStyle(
-                    color: AppTheme.textDim,
-                    fontSize: 13,
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                HitChips(onSelect: onAnswer),
-              ],
-            ),
-    );
-  }
-}
+    if (answered) {
+      return AppCard(
+        accent: true,
+        onTap: onOpenRecords,
+        child: _Answered(),
+      );
+    }
 
-class _Answered extends StatelessWidget {
-  const _Answered({required this.onOpenRecords});
-  final VoidCallback onOpenRecords;
-
-  @override
-  Widget build(BuildContext context) {
-    final stats = RecordStore.instance.stats;
-    final remaining = RecordStats.minRatedDays - stats.ratedDays;
-
-    return InkWell(
-      onTap: onOpenRecords,
-      child: Row(
+    return AppCard(
+      accent: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle_rounded, color: AppTheme.gold, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              stats.hitPercent != null
-                  ? '기록했어요 · 나의 적중률 ${stats.hitPercent}%'
-                  : '기록했어요 · $remaining일 더 쌓으면 적중률이 나와요',
-              style: const TextStyle(
-                color: AppTheme.text,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          Text('어제 운세는 어땠나요?', style: t.titleSmall),
+          const SizedBox(height: Sp.sm),
+          Text(
+            '${d.month}월 ${d.day}일 · ${fortune.total}점 · "${fortune.headline}"',
+            style: t.bodySmall,
           ),
-          const Icon(Icons.chevron_right, color: AppTheme.textDim),
+          const SizedBox(height: Sp.lg),
+          HitChips(onSelect: onAnswer),
         ],
       ),
     );
   }
 }
 
-/// 홈 하단 "더 보기" 목록의 한 줄.
-class _MoreEntry extends StatelessWidget {
-  const _MoreEntry({
-    required this.emoji,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.highlight = false,
-  });
-
-  final String emoji;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  /// 지금 할 수 있는 일이면 설명을 금색으로 강조한다.
-  final bool highlight;
-
+class _Answered extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppTheme.inkSoft,
-          borderRadius: BorderRadius.circular(18),
+    final t = Theme.of(context).textTheme;
+    final stats = RecordStore.instance.stats;
+    final remaining = RecordStats.minRatedDays - stats.ratedDays;
+
+    return Row(
+      children: [
+        const Icon(Icons.check_circle_rounded, color: AppTheme.gold, size: 22),
+        const SizedBox(width: Sp.md),
+        Expanded(
+          child: Text(
+            stats.hitPercent != null
+                ? '기록했어요 · 나의 적중률 ${stats.hitPercent}%'
+                : '기록했어요 · $remaining일 더 쌓으면 적중률이 나와요',
+            style: t.titleSmall,
+          ),
         ),
-        child: Row(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 22)),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppTheme.text,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: highlight ? AppTheme.gold : AppTheme.textDim,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: AppTheme.textDim),
-          ],
-        ),
-      ),
+        const Icon(Icons.chevron_right_rounded, color: AppTheme.textDim),
+      ],
     );
   }
 }

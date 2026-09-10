@@ -29,34 +29,21 @@ class LegalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        padding: Sp.pageInsets,
         itemCount: sections.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 28),
+        separatorBuilder: (_, __) => const SizedBox(height: Sp.section),
         itemBuilder: (context, i) {
           final s = sections[i];
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                s.heading,
-                style: const TextStyle(
-                  color: AppTheme.gold,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                s.body,
-                style: const TextStyle(
-                  color: AppTheme.textDim,
-                  fontSize: 14,
-                  height: 1.7,
-                ),
-              ),
+              Text(s.heading, style: t.titleSmall?.copyWith(color: AppTheme.gold)),
+              const SizedBox(height: Sp.md),
+              Text(s.body, style: t.bodyMedium),
             ],
           );
         },

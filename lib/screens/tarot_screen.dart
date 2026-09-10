@@ -8,6 +8,8 @@ import '../core/today.dart';
 import '../data/content/tarot_deck.dart';
 import '../data/profile.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/reward_gate.dart';
+import '../widgets/ui.dart';
 
 /// 타로 3장 뽑기.
 ///
@@ -73,7 +75,14 @@ class _TarotScreenState extends State<TarotScreen> {
 
     if (earned || !AdService.instance.isRewardedReady) {
       await Prefs.instance.unlock(Prefs.featureTarot, _today);
-      if (mounted) setState(() => _interpretUnlocked = true);
+      if (mounted) {
+        setState(() => _interpretUnlocked = true);
+        if (!earned) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text(RewardGate.loadFailMessage)),
+          );
+        }
+      }
     }
   }
 
@@ -83,24 +92,22 @@ class _TarotScreenState extends State<TarotScreen> {
     final allRevealed = _revealed.length == 3;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('오늘의 타로'),
-        leading: const BackButton(color: AppTheme.textDim),
-      ),
+      appBar: AppBar(title: const Text('오늘의 타로')),
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: Sp.pageInsets,
                 children: [
+                  const SizedBox(height: Sp.sm),
                   Text(
                     allRevealed ? '오늘의 세 장' : '카드를 눌러 뒤집어보세요',
                     textAlign: TextAlign.center,
-                    style: t.titleLarge,
+                    style: t.headlineSmall,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: Sp.sm),
                   Text(
                     allRevealed
                         ? '오늘 뽑은 카드는 자정까지 유지됩니다'
@@ -108,7 +115,7 @@ class _TarotScreenState extends State<TarotScreen> {
                     textAlign: TextAlign.center,
                     style: t.bodyMedium,
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: Sp.section),
 
                   Row(
                     children: [
@@ -120,31 +127,35 @@ class _TarotScreenState extends State<TarotScreen> {
                             onTap: () => _reveal(i),
                           ),
                         ),
-                        if (i < 2) const SizedBox(width: 10),
+                        if (i < 2) const SizedBox(width: Sp.md),
                       ],
                     ],
                   ),
 
                   if (allRevealed) ...[
-                    const SizedBox(height: 30),
+                    const SizedBox(height: Sp.section),
                     if (_interpretUnlocked)
                       for (var i = 0; i < 3; i++) ...[
                         _Interpretation(drawn: _cards[i]),
-                        const SizedBox(height: 12),
+                        if (i < 2) const SizedBox(height: Sp.md),
                       ]
                     else
-                      _InterpretLock(
-                        loading: _loadingAd,
-                        onUnlock: _unlockInterpretation,
+                      AppCard(
+                        gradient: true,
+                        accent: true,
+                        padding: const EdgeInsets.all(Sp.xxl),
+                        child: RewardGate(
+                          title: '세 장의 해석이 준비됐어요',
+                          benefits: const ['과거 카드', '현재 카드', '미래 카드'],
+                          loading: _loadingAd,
+                          onUnlock: _unlockInterpretation,
+                          dense: true,
+                        ),
                       ),
                   ],
 
-                  const SizedBox(height: 24),
-                  Text(
-                    '본 서비스는 엔터테인먼트 목적으로 제공됩니다.',
-                    textAlign: TextAlign.center,
-                    style: t.labelSmall,
-                  ),
+                  const SizedBox(height: Sp.section),
+                  const Footnote('본 서비스는 엔터테인먼트 목적으로 제공됩니다.', center: true),
                 ],
               ),
             ),
@@ -225,7 +236,7 @@ class _CardBack extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rad.inner),
         gradient: const LinearGradient(
           colors: [Color(0xFF2A2C58), Color(0xFF1B1D3D)],
           begin: Alignment.topLeft,
@@ -234,7 +245,7 @@ class _CardBack extends StatelessWidget {
         border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35)),
       ),
       child: const Center(
-        child: Text('✦', style: TextStyle(color: AppTheme.gold, fontSize: 26)),
+        child: Text('✦', style: TextStyle(color: AppTheme.gold, fontSize: 28)),
       ),
     );
   }
@@ -246,21 +257,20 @@ class _CardFront extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final tone = drawn.isReversed ? AppTheme.tierCaution : AppTheme.gold;
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(Sp.md),
       decoration: BoxDecoration(
         color: AppTheme.inkLift,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rad.inner),
         border: Border.all(color: AppTheme.gold.withValues(alpha: 0.55)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
-            '${drawn.card.number}',
-            style: const TextStyle(color: AppTheme.textDim, fontSize: 11),
-          ),
-          const SizedBox(height: 6),
+          Text('${drawn.card.number}', style: t.labelMedium),
+          const SizedBox(height: Sp.sm),
           // 방향은 화살표로 알려준다.
           //
           // 카드 이름을 180도 돌려 찍으면 "역방향"의 느낌은 사는데 정작
@@ -268,29 +278,17 @@ class _CardFront extends StatelessWidget {
           // 이름이 유일한 식별 수단이므로, 이름은 똑바로 두고 방향만 따로 표시한다.
           Icon(
             drawn.isReversed ? Icons.south_rounded : Icons.north_rounded,
-            size: 15,
-            color: drawn.isReversed ? AppTheme.tierCaution : AppTheme.gold,
+            size: 16,
+            color: tone,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: Sp.xs),
           Text(
             drawn.card.name,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AppTheme.text,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              height: 1.3,
-            ),
+            style: t.titleSmall?.copyWith(height: 1.3),
           ),
-          const SizedBox(height: 6),
-          Text(
-            drawn.orientation,
-            style: TextStyle(
-              color: drawn.isReversed ? AppTheme.tierCaution : AppTheme.gold,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          const SizedBox(height: Sp.sm),
+          Text(drawn.orientation, style: t.labelMedium?.copyWith(color: tone)),
         ],
       ),
     );
@@ -303,115 +301,25 @@ class _Interpretation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(18),
-      ),
+    final t = Theme.of(context).textTheme;
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            drawn.position,
-            style: const TextStyle(
-              color: AppTheme.goldSoft,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(height: 8),
+          Eyebrow(drawn.position, color: AppTheme.goldSoft),
+          const SizedBox(height: Sp.sm),
           Row(
             children: [
-              Text(
-                drawn.card.name,
-                style: const TextStyle(
-                  color: AppTheme.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.inkLift,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  '${drawn.orientation} · ${drawn.card.keyword}',
-                  style: const TextStyle(color: AppTheme.textDim, fontSize: 11),
-                ),
+              Text(drawn.card.name, style: t.titleMedium),
+              const SizedBox(width: Sp.sm),
+              Pill(
+                '${drawn.orientation} · ${drawn.card.keyword}',
+                color: AppTheme.textDim,
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            drawn.meaning,
-            style: const TextStyle(color: AppTheme.text, fontSize: 14, height: 1.65),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _InterpretLock extends StatelessWidget {
-  const _InterpretLock({required this.loading, required this.onUnlock});
-
-  final bool loading;
-  final VoidCallback onUnlock;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2E2A5C), Color(0xFF3E3468)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.28)),
-      ),
-      child: Column(
-        children: [
-          const Text(
-            '세 장의 해석이 준비되었어요',
-            style: TextStyle(
-              color: AppTheme.text,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            '과거 · 현재 · 미래 카드의 의미를\n짧은 영상 하나로 모두 확인하세요',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppTheme.textDim, fontSize: 13.5, height: 1.6),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: loading ? null : onUnlock,
-              icon: loading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppTheme.ink,
-                      ),
-                    )
-                  : const Icon(Icons.play_circle_fill_rounded, size: 21),
-              label: Text(loading ? '불러오는 중...' : '영상 보고 해석 보기'),
-            ),
-          ),
+          const SizedBox(height: Sp.md),
+          Text(drawn.meaning, style: t.bodyLarge),
         ],
       ),
     );

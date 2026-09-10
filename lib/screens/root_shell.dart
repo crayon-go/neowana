@@ -39,16 +39,13 @@ class _RootShellState extends State<RootShell> {
           RecordScreen(key: _recordKey, profile: profile),
         ],
       ),
+      // 색·높이·글자는 테마(navigationBarTheme)에 있다.
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() {
           if (i == 2 && _index != 2) _recordKey = UniqueKey();
           _index = i;
         }),
-        backgroundColor: AppTheme.inkSoft,
-        indicatorColor: AppTheme.gold.withValues(alpha: 0.22),
-        surfaceTintColor: Colors.transparent,
-        height: 64,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
           NavigationDestination(

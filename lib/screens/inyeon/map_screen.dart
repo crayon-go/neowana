@@ -15,6 +15,7 @@ import '../../data/remote/user_repo.dart';
 import '../../data/saju_card.dart';
 import '../../widgets/banner_ad_slot.dart';
 import '../../widgets/relation_map.dart';
+import '../../widgets/ui.dart';
 import '../login_screen.dart';
 import '../onboarding_screen.dart';
 import 'invite_screen.dart';
@@ -66,18 +67,15 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
     final import_ = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.inkSoft,
-        title: const Text('궁합 상대를 가져올까요?',
-            style: TextStyle(color: AppTheme.text)),
+        title: const Text('궁합 상대를 가져올까요?'),
         content: Text(
           '궁합에서 보던 ${partners.length}명을 인연 지도에 올려드릴게요. '
           '지금처럼 나만 볼 수 있어요.',
-          style: const TextStyle(color: AppTheme.textDim, height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('나중에', style: TextStyle(color: AppTheme.textDim)),
+            child: const Text('나중에'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -165,8 +163,7 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
                     if (!linkSnap.hasData && !linkSnap.hasError ||
                         !contactSnap.hasData && !contactSnap.hasError) {
                       return const Center(
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.4, color: AppTheme.gold),
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
                       );
                     }
 
@@ -250,16 +247,17 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
       ..sort((a, b) => b.relation.score.compareTo(a.relation.score));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: Sp.pageInsets,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${today.month}월 ${today.day}일', style: t.labelSmall),
-                  const SizedBox(height: 2),
+                  Text('${today.month}월 ${today.day}일', style: t.labelMedium),
+                  const SizedBox(height: Sp.xs),
                   Text('오늘의 인연 지도', style: t.titleLarge),
                 ],
               ),
@@ -267,20 +265,20 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
             IconButton(
               tooltip: '지인 등록',
               icon: const Icon(Icons.person_add_alt_outlined,
-                  color: AppTheme.textDim, size: 22),
+                  color: AppTheme.textDim, size: 24),
               onPressed: _addContact,
             ),
             IconButton(
               tooltip: '초대',
               icon: const Icon(Icons.qr_code_2_rounded,
-                  color: AppTheme.gold, size: 24),
+                  color: AppTheme.gold, size: 26),
               onPressed: () => _openInvite(profile),
             ),
           ],
         ),
 
         if (profile.name.trim().isEmpty) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: Sp.lg),
           _NoticeCard(
             text: '이름을 설정하면 연결된 친구의 지도에 내 이름이 보여요.',
             actionLabel: '이름 설정',
@@ -288,7 +286,7 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
           ),
         ],
 
-        const SizedBox(height: 8),
+        const SizedBox(height: Sp.md),
 
         if (nodes.isEmpty)
           _EmptyState(
@@ -303,18 +301,16 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
             // 지도에 자리가 없어 빠진 사람도 아래 '오늘의 관계'에는 다 있다.
             overflowSuffix: "아래 '오늘의 관계'에 있어요",
           ),
-          const SizedBox(height: 8),
-          Text(
+          const SizedBox(height: Sp.md),
+          const Footnote(
             '가까울수록 오늘 궁합이 좋은 사람이에요. 방향은 사주가 정한 관계라 '
             '바뀌지 않고, 역할은 그날의 일진에 따라 매일 달라져요.',
-            style: t.labelSmall?.copyWith(height: 1.5),
           ),
-          const SizedBox(height: 24),
-          Text('오늘의 관계', style: t.titleMedium),
-          const SizedBox(height: 10),
+          const SizedBox(height: Sp.section),
+          const SectionHeader('오늘의 관계'),
           for (final node in sorted) ...[
             _NodeTile(node: node, onTap: () => _openDetail(node)),
-            const SizedBox(height: 8),
+            if (node != sorted.last) const SizedBox(height: Sp.sm),
           ],
         ],
       ],
@@ -343,79 +339,35 @@ class _NodeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final color = AppTheme.tierColor(node.relation.score);
-    return InkWell(
+    return EntryTile(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      leading: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppTheme.inkSoft,
-          borderRadius: BorderRadius.circular(16),
+          shape: BoxShape.circle,
+          color: node.isContact ? Colors.transparent : color,
+          border: node.isContact
+              ? Border.all(color: color.withValues(alpha: 0.8), width: 1.4)
+              : null,
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: node.isContact ? Colors.transparent : color,
-                border: node.isContact
-                    ? Border.all(color: color.withValues(alpha: 0.8), width: 1.4)
-                    : null,
-              ),
-              child: Text(
-                node.displayName.characters.first,
-                style: TextStyle(
-                  color: node.isContact ? color : AppTheme.ink,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          node.displayName,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppTheme.text,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      if (node.changed)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4),
-                          child: Text('✨', style: TextStyle(fontSize: 11)),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    node.relation.roleLabel,
-                    style:
-                        const TextStyle(color: AppTheme.textDim, fontSize: 12.5),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              '${node.relation.score}',
-              style: TextStyle(
-                  color: color, fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ],
+        child: Text(
+          node.displayName.characters.first,
+          style: t.titleSmall?.copyWith(
+            color: node.isContact ? color : AppTheme.ink,
+            fontWeight: FontWeight.w700,
+          ),
         ),
+      ),
+      title: node.changed ? '${node.displayName} ✨' : node.displayName,
+      subtitle: node.relation.roleLabel,
+      subtitleMaxLines: 1,
+      trailing: Text(
+        '${node.relation.score}',
+        style: t.titleMedium?.copyWith(color: color),
       ),
     );
   }
@@ -434,24 +386,15 @@ class _NoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.25)),
-      ),
+    return AppCard(
+      accent: true,
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.md, Sp.sm, Sp.md),
       child: Row(
         children: [
-          Expanded(
-            child: Text(text,
-                style: const TextStyle(
-                    color: AppTheme.textDim, fontSize: 12.5, height: 1.4)),
-          ),
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
           TextButton(
             onPressed: onTap,
-            child: Text(actionLabel,
-                style: const TextStyle(color: AppTheme.gold, fontSize: 13)),
+            child: Text(actionLabel, style: const TextStyle(color: AppTheme.gold)),
           ),
         ],
       ),
@@ -469,36 +412,29 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 36),
+      padding: const EdgeInsets.only(top: Sp.section),
       child: Column(
         children: [
-          const Text('🌌', style: TextStyle(fontSize: 44)),
-          const SizedBox(height: 14),
+          const Text('🌌', style: TextStyle(fontSize: 48)),
+          const SizedBox(height: Sp.lg),
           Text('아직 지도가 비어 있어요', style: t.titleLarge),
-          const SizedBox(height: 8),
+          const SizedBox(height: Sp.sm),
           Text(
             '가족, 친구, 동료를 초대하면 나를 중심으로\n'
             '매일 달라지는 인연 지도가 그려져요.',
             textAlign: TextAlign.center,
             style: t.bodyMedium,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: Sp.section),
           FilledButton.icon(
             onPressed: onInvite,
-            icon: const Icon(Icons.ios_share_rounded, size: 19),
+            icon: const Icon(Icons.ios_share_rounded, size: 20),
             label: const Text('첫 인연 초대하기'),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: Sp.md),
           OutlinedButton(
             onPressed: onAddContact,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
-              side: const BorderSide(color: AppTheme.inkLift),
-              shape:
-                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            ),
-            child: const Text('아직 가입 안 한 지인 올리기',
-                style: TextStyle(color: AppTheme.text)),
+            child: const Text('아직 가입 안 한 지인 올리기'),
           ),
         ],
       ),
@@ -516,12 +452,12 @@ class _LoginPitch extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
+        padding: const EdgeInsets.fromLTRB(Sp.page, 48, Sp.page, 40),
         children: [
-          const Text('🧭', style: TextStyle(fontSize: 44)),
-          const SizedBox(height: 16),
+          const Text('🧭', style: TextStyle(fontSize: 48)),
+          const SizedBox(height: Sp.xl),
           Text('나를 중심으로 펼쳐지는\n오늘의 인연 지도', style: t.displaySmall),
-          const SizedBox(height: 14),
+          const SizedBox(height: Sp.lg),
           Text(
             '가족·친구·동료를 초대해 연결하면, 사주로 계산한 관계가 '
             '360도 지도에 그려져요.\n\n'
@@ -529,13 +465,12 @@ class _LoginPitch extends StatelessWidget {
             '일진이 바뀌는 매일 아침, 지도가 다시 그려집니다.',
             style: t.bodyLarge,
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: Sp.section),
           FilledButton(onPressed: onStart, child: const Text('시작하기')),
-          const SizedBox(height: 14),
-          Text(
+          const SizedBox(height: Sp.lg),
+          const Footnote(
             '친구에게는 이름과 사주 요약만 보여요. 생년월일은 공개되지 않아요.',
-            textAlign: TextAlign.center,
-            style: t.labelSmall,
+            center: true,
           ),
         ],
       ),
@@ -551,14 +486,14 @@ class _UnavailableView extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(Sp.section),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('🔌', style: TextStyle(fontSize: 40)),
-            const SizedBox(height: 14),
+            const Text('🔌', style: TextStyle(fontSize: 44)),
+            const SizedBox(height: Sp.lg),
             Text('인연 지도를 준비 중이에요', style: t.titleLarge),
-            const SizedBox(height: 8),
+            const SizedBox(height: Sp.sm),
             Text(
               '지금은 서버에 연결할 수 없어요.\n오늘의 운세와 타로는 그대로 볼 수 있어요.',
               textAlign: TextAlign.center,

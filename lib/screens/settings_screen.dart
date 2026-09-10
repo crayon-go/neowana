@@ -9,6 +9,7 @@ import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../data/remote/connection_repo.dart';
 import '../data/remote/user_repo.dart';
+import '../widgets/ui.dart';
 import 'legal_screen.dart';
 import 'login_screen.dart';
 import 'onboarding_screen.dart';
@@ -75,19 +76,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.inkSoft,
-        title: const Text('계정을 삭제할까요?',
-            style: TextStyle(color: AppTheme.text)),
+        title: const Text('계정을 삭제할까요?'),
         content: const Text(
           '친구 연결, 초대코드, 등록한 지인 등 서버의 모든 데이터가 '
           '즉시 삭제되며 되돌릴 수 없어요.\n\n'
           '이 기기에 저장된 운세 기록은 남아 있어요.',
-          style: TextStyle(color: AppTheme.textDim, height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소', style: TextStyle(color: AppTheme.textDim)),
+            child: const Text('취소'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
@@ -125,7 +123,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('설정')),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: Sp.sm),
         children: [
           const _SectionLabel('내 정보'),
           _Row(
@@ -155,7 +153,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
 
           if (FirebaseBoot.ready) ...[
-            const SizedBox(height: 12),
             const _SectionLabel('계정'),
             if (AuthService.instance.signedIn) ...[
               _Row(
@@ -182,15 +179,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
           ],
 
-          const SizedBox(height: 12),
           const _SectionLabel('알림'),
           SwitchListTile(
             value: _notify,
             activeThumbColor: AppTheme.gold,
-            title: const Text('매일 운세 알림',
-                style: TextStyle(color: AppTheme.text, fontSize: 15)),
-            subtitle: const Text('아침에 오늘의 운세를 알려드려요',
-                style: TextStyle(color: AppTheme.textDim, fontSize: 13)),
+            title: const Text('매일 운세 알림'),
+            subtitle: const Text('아침에 오늘의 운세를 알려드려요'),
             onChanged: (v) async {
               setState(() => _notify = v);
               await Prefs.instance.setNotifyEnabled(v);
@@ -219,7 +213,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
 
-          const SizedBox(height: 12),
           const _SectionLabel('약관 및 정보'),
           // 앱 안에서 바로 보여준다. Play Console에 제출하는 공개 URL은
           // 같은 내용의 docs/privacy.html, docs/terms.html을 호스팅해 쓴다.
@@ -239,18 +232,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           const _Row(title: '버전', subtitle: '1.0.0'),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: Sp.xxl),
           const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
+            padding: EdgeInsets.symmetric(horizontal: Sp.page),
+            child: Footnote(
               '본 서비스에서 제공하는 운세·타로·인연 지도 결과는 엔터테인먼트 목적의 '
               '콘텐츠이며, 어떠한 사실이나 미래도 보장하지 않습니다. '
               '인연 지도(로그인)를 사용하지 않으면 입력한 정보는 이 기기에만 저장됩니다. '
               '자세한 내용은 개인정보처리방침을 확인해 주세요.',
-              style: TextStyle(color: AppTheme.textDim, fontSize: 12, height: 1.65),
             ),
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: Sp.section),
         ],
       ),
     );
@@ -264,20 +256,13 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: AppTheme.gold,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(Sp.page, Sp.xxl, Sp.page, Sp.xs),
+      child: Eyebrow(text),
     );
   }
 }
 
+/// 설정 한 줄. 글자·여백은 테마(listTileTheme)에 있다.
 class _Row extends StatelessWidget {
   const _Row({required this.title, this.subtitle, this.onTap});
 
@@ -289,14 +274,11 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListTile(
       onTap: onTap,
-      title: Text(title, style: const TextStyle(color: AppTheme.text, fontSize: 15)),
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle!,
-              style: const TextStyle(color: AppTheme.textDim, fontSize: 13)),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: onTap == null
           ? null
-          : const Icon(Icons.chevron_right, color: AppTheme.textDim, size: 20),
+          : const Icon(Icons.chevron_right_rounded, color: AppTheme.textDim, size: 22),
     );
   }
 }

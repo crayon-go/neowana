@@ -13,7 +13,7 @@ class ScoreRing extends StatefulWidget {
     super.key,
     required this.score,
     required this.label,
-    this.size = 190,
+    this.size = 200,
   });
 
   final int score;
@@ -60,6 +60,8 @@ class _ScoreRingState extends State<ScoreRing> with SingleTickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     final color = AppTheme.tierColor(widget.score);
+    // 작은 게이지(140~160)에서는 숫자도 같이 줄어야 원 안에 들어간다.
+    final numberSize = widget.size * 0.27;
 
     return AnimatedBuilder(
       animation: _progress,
@@ -79,7 +81,7 @@ class _ScoreRingState extends State<ScoreRing> with SingleTickerProviderStateMix
                     style: TextStyle(
                       color: color,
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: 1.6,
                     ),
                   ),
@@ -91,14 +93,15 @@ class _ScoreRingState extends State<ScoreRing> with SingleTickerProviderStateMix
                     children: [
                       Text(
                         '${(widget.score * t).round()}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: AppTheme.text,
-                          fontSize: 52,
+                          fontSize: numberSize,
                           fontWeight: FontWeight.w700,
                           height: 1,
                           letterSpacing: -2,
                         ),
                       ),
+                      const SizedBox(width: 2),
                       const Text(
                         '점',
                         style: TextStyle(

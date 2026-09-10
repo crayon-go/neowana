@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
+import '../widgets/ui.dart';
 
 /// 온보딩.
 ///
@@ -59,6 +60,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (picked != null) setState(() => _birth = picked);
   }
 
+  Future<void> _pickHour() async {
+    final picked = await showModalBottomSheet<int?>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _HourPicker(),
+    );
+    if (picked != null) {
+      setState(() => _birthHour = picked == -1 ? null : picked);
+    }
+  }
+
   Future<void> _save() async {
     final profile = Profile(
       name: _name.text.trim(),
@@ -79,130 +91,86 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       appBar: _isEditing ? AppBar(title: const Text('내 정보 수정')) : null,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+          padding: const EdgeInsets.fromLTRB(Sp.page, Sp.xxl, Sp.page, 40),
           children: [
             if (!_isEditing) ...[
-              const SizedBox(height: 24),
-              const Text('🌙', style: TextStyle(fontSize: 44)),
-              const SizedBox(height: 20),
+              const SizedBox(height: Sp.xxl),
+              const Text('🌙', style: TextStyle(fontSize: 48)),
+              const SizedBox(height: Sp.xl),
               Text('오늘의 운세를\n확인해볼까요?', style: t.displaySmall),
-              const SizedBox(height: 12),
+              const SizedBox(height: Sp.md),
               Text(
                 '생년월일만 알려주시면 됩니다.\n입력한 정보는 이 기기에 저장되고, 나중에 인연 지도에 로그인할 때만 서버에 올라갑니다.',
                 style: t.bodyMedium,
               ),
-              const SizedBox(height: 36),
+              const SizedBox(height: 40),
             ],
 
-            const _Label('생년월일', required: true),
-            const SizedBox(height: 8),
-            _Tappable(
+            const FieldLabel('생년월일', required: true),
+            TappableField(
+              text: '${_birth.year}년 ${_birth.month}월 ${_birth.day}일',
+              icon: Icons.calendar_today_outlined,
               onTap: _pickBirth,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${_birth.year}년 ${_birth.month}월 ${_birth.day}일',
-                      style: t.titleMedium,
-                    ),
-                  ),
-                  const Icon(Icons.calendar_today_outlined,
-                      size: 19, color: AppTheme.textDim),
-                ],
-              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: Sp.sm),
             Row(
               children: [
-                _Chip(
+                SegmentChip(
                   label: '양력',
                   selected: !_lunar,
+                  idleColor: AppTheme.inkSoft,
                   onTap: () => setState(() => _lunar = false),
                 ),
-                const SizedBox(width: 8),
-                _Chip(
+                const SizedBox(width: Sp.sm),
+                SegmentChip(
                   label: '음력',
                   selected: _lunar,
+                  idleColor: AppTheme.inkSoft,
                   onTap: () => setState(() => _lunar = true),
                 ),
               ],
             ),
 
-            const SizedBox(height: 28),
-            const _Label('이름 또는 닉네임'),
-            const SizedBox(height: 8),
+            const SizedBox(height: Sp.section),
+            const FieldLabel('이름 또는 닉네임'),
             TextField(
               controller: _name,
               maxLength: 12,
               textInputAction: TextInputAction.done,
-              style: t.titleMedium,
-              decoration: InputDecoration(
+              style: t.titleSmall,
+              decoration: const InputDecoration(
                 hintText: '비워두어도 괜찮아요',
-                hintStyle: const TextStyle(color: AppTheme.textDim, fontSize: 15),
                 counterText: '',
-                filled: true,
-                fillColor: AppTheme.inkSoft,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: BorderSide.none,
-                ),
               ),
             ),
 
-            const SizedBox(height: 20),
-            const _Label('성별'),
-            const SizedBox(height: 8),
+            const SizedBox(height: Sp.xxl),
+            const FieldLabel('성별'),
             Row(
               children: [
                 for (final g in Gender.values) ...[
-                  _Chip(
+                  SegmentChip(
                     label: g.label,
                     selected: _gender == g,
+                    idleColor: AppTheme.inkSoft,
                     onTap: () => setState(() => _gender = g),
                   ),
-                  if (g != Gender.values.last) const SizedBox(width: 8),
+                  if (g != Gender.values.last) const SizedBox(width: Sp.sm),
                 ],
               ],
             ),
 
-            const SizedBox(height: 20),
-            const _Label('태어난 시간'),
-            const SizedBox(height: 8),
-            _Tappable(
-              onTap: () async {
-                final picked = await showModalBottomSheet<int?>(
-                  context: context,
-                  backgroundColor: AppTheme.inkSoft,
-                  isScrollControlled: true,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-                  ),
-                  builder: (_) => const _HourPicker(),
-                );
-                if (picked != null) {
-                  setState(() => _birthHour = picked == -1 ? null : picked);
-                }
-              },
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _hourLabel,
-                      style: _birthHour == null
-                          ? const TextStyle(color: AppTheme.textDim, fontSize: 15)
-                          : t.titleMedium,
-                    ),
-                  ),
-                  const Icon(Icons.expand_more, size: 20, color: AppTheme.textDim),
-                ],
-              ),
+            const SizedBox(height: Sp.xxl),
+            const FieldLabel('태어난 시간'),
+            TappableField(
+              text: _hourLabel,
+              placeholder: _birthHour == null,
+              onTap: _pickHour,
             ),
-            const SizedBox(height: 8),
-            Text(
+            const SizedBox(height: Sp.sm),
+            const Footnote(
               '사주는 하루를 두 시간씩 열두 시진으로 나눠 봅니다. '
               '분 단위까지 몰라도 괜찮고, 모르면 비워두셔도 됩니다.',
-              style: t.labelSmall,
             ),
 
             const SizedBox(height: 40),
@@ -210,98 +178,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onPressed: _save,
               child: Text(_isEditing ? '저장하기' : '내 운세 보기'),
             ),
-            const SizedBox(height: 16),
-            Text(
+            const SizedBox(height: Sp.lg),
+            const Footnote(
               '본 서비스는 엔터테인먼트 목적으로 제공되며, 결과는 어떠한 사실도 보장하지 않습니다.',
-              textAlign: TextAlign.center,
-              style: t.labelSmall,
+              center: true,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Label extends StatelessWidget {
-  const _Label(this.text, {this.required = false});
-  final String text;
-  final bool required;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(
-          text,
-          style: const TextStyle(
-            color: AppTheme.text,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        if (required)
-          const Text(' *', style: TextStyle(color: AppTheme.gold, fontSize: 14))
-        else
-          const Text(
-            '  선택',
-            style: TextStyle(color: AppTheme.textDim, fontSize: 12),
-          ),
-      ],
-    );
-  }
-}
-
-class _Tappable extends StatelessWidget {
-  const _Tappable({required this.child, required this.onTap});
-  final Widget child;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-        decoration: BoxDecoration(
-          color: AppTheme.inkSoft,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: child,
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? AppTheme.gold : AppTheme.inkSoft,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? AppTheme.ink : AppTheme.textDim,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
         ),
       ),
     );
@@ -322,21 +204,14 @@ class _HourPicker extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
-              child: Text(
-                '태어난 시간',
-                style: TextStyle(
-                  color: AppTheme.gold,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(Sp.page, Sp.sm, Sp.page, Sp.sm),
+              child: Text('태어난 시간', style: Theme.of(context).textTheme.titleMedium),
             ),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(bottom: Sp.md),
                 children: [
                   const _HourTile(
                     label: '모름',
@@ -369,12 +244,8 @@ class _HourTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      dense: true,
-      visualDensity: VisualDensity.compact,
-      title: Text(label,
-          style: const TextStyle(color: AppTheme.text, fontSize: 15)),
-      subtitle: Text(sub,
-          style: const TextStyle(color: AppTheme.textDim, fontSize: 12.5)),
+      title: Text(label),
+      subtitle: Text(sub),
       onTap: () => Navigator.pop(context, value),
     );
   }

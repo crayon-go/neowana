@@ -139,7 +139,7 @@ class RelationMap extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(
           color: AppTheme.textDim.withValues(alpha: 0.9),
-          fontSize: 11,
+          fontSize: 13,
         ),
       ),
     );
@@ -161,8 +161,8 @@ class RelationMap extends StatelessWidget {
           sector.title,
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: AppTheme.goldSoft.withValues(alpha: 0.55),
-            fontSize: 10.5,
+            color: AppTheme.goldSoft.withValues(alpha: 0.6),
+            fontSize: 12,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.2,
           ),
@@ -306,7 +306,7 @@ class _NodeChip extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: AppTheme.text,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),

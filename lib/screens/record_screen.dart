@@ -13,6 +13,7 @@ import '../data/record_stats.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/diary_sheet.dart';
 import '../widgets/hit_chips.dart';
+import '../widgets/ui.dart';
 
 /// 내 운세 기록.
 ///
@@ -82,17 +83,14 @@ class _RecordScreenState extends State<RecordScreen> {
     final stats = RecordStore.instance.stats;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('내 운세 기록'),
-        leading: const BackButton(color: AppTheme.textDim),
-      ),
+      appBar: AppBar(title: const Text('내 운세 기록')),
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Expanded(
               child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: Sp.pageInsets,
                 itemCount: _keys.length + 1,
                 itemBuilder: (context, index) {
                   if (index == 0) return _StatsHeader(stats: stats);
@@ -121,56 +119,43 @@ class _StatsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final remaining = RecordStats.minRatedDays - stats.ratedDays;
 
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 22),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2E2A5C), Color(0xFF3E3468)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              _Stat(
-                label: '기록한 날',
-                value: '${stats.recordedDays}일',
-              ),
-              _Stat(
-                label: '적중률',
-                // 표본이 적을 때 "100%"를 띄우면 앱 전체가 우스워진다.
-                value: stats.hitPercent == null ? '—' : '${stats.hitPercent}%',
-              ),
-              _Stat(
-                label: '평균 총운',
-                value: stats.averageTotal == null
-                    ? '—'
-                    : '${stats.averageTotal!.round()}점',
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Sp.xxl),
+      child: AppCard(
+        gradient: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                _Stat(label: '기록한 날', value: '${stats.recordedDays}일'),
+                _Stat(
+                  label: '적중률',
+                  // 표본이 적을 때 "100%"를 띄우면 앱 전체가 우스워진다.
+                  value: stats.hitPercent == null ? '—' : '${stats.hitPercent}%',
+                ),
+                _Stat(
+                  label: '평균 총운',
+                  value: stats.averageTotal == null
+                      ? '—'
+                      : '${stats.averageTotal!.round()}점',
+                ),
+              ],
+            ),
+            if (stats.hitPercent == null) ...[
+              const SizedBox(height: Sp.lg),
+              Text(
+                stats.ratedDays == 0
+                    ? '운세가 맞았는지 답해두면 나만의 적중률이 쌓입니다.'
+                    : '$remaining일 더 기록하면 적중률이 나와요.',
+                style: t.bodySmall,
               ),
             ],
-          ),
-          if (stats.hitPercent == null) ...[
-            const SizedBox(height: 16),
-            Text(
-              stats.ratedDays == 0
-                  ? '운세가 맞았는지 답해두면 나만의 적중률이 쌓입니다.'
-                  : '$remaining일 더 기록하면 적중률이 나와요.',
-              style: const TextStyle(
-                color: AppTheme.textDim,
-                fontSize: 12.5,
-                height: 1.5,
-              ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -183,22 +168,13 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     return Expanded(
       child: Column(
         children: [
-          Text(
-            value,
-            style: const TextStyle(
-              color: AppTheme.text,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(color: AppTheme.textDim, fontSize: 11.5),
-          ),
+          Text(value, style: t.headlineSmall),
+          const SizedBox(height: Sp.xs),
+          Text(label, style: t.labelMedium),
         ],
       ),
     );
@@ -222,93 +198,84 @@ class _DayRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final d = fortune.date;
     final tier = FortuneTier.of(fortune.total);
     final diary = record?.diary;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                '${d.month}월 ${d.day}일',
-                style: const TextStyle(
-                  color: AppTheme.text,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              if (isToday) ...[
-                const SizedBox(width: 6),
-                const Text(
-                  '오늘',
-                  style: TextStyle(color: AppTheme.gold, fontSize: 11),
-                ),
-              ],
-              const SizedBox(width: 10),
-              Text(
-                '${fortune.total}점 · ${tier.label}',
-                style: TextStyle(
-                  color: AppTheme.tierColor(fortune.total),
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Spacer(),
-              if (record?.hit != null) HitBadge(hit: record!.hit!),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            fortune.headline,
-            style: const TextStyle(color: AppTheme.textDim, fontSize: 13),
-          ),
-
-          // 오늘 운세는 아직 결과를 알 수 없으니 적중을 묻지 않는다.
-          if (!isToday && record?.hit == null) ...[
-            const SizedBox(height: 12),
-            HitChips(onSelect: onHit),
-          ],
-
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: onDiary,
-            borderRadius: BorderRadius.circular(10),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Icon(
-                    diary == null ? Icons.add_rounded : Icons.edit_note_rounded,
-                    size: 17,
-                    color: AppTheme.textDim,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      diary ?? '한 줄 기록 남기기',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: diary == null ? AppTheme.textDim : AppTheme.text,
-                        fontSize: 13,
-                        height: 1.5,
-                      ),
-                    ),
-                  ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Sp.md),
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('${d.month}월 ${d.day}일', style: t.titleSmall),
+                if (isToday) ...[
+                  const SizedBox(width: Sp.sm),
+                  const Pill('오늘'),
                 ],
+                const SizedBox(width: Sp.md),
+                Text(
+                  '${fortune.total}점 · ${tier.label}',
+                  style: t.labelMedium?.copyWith(
+                    color: AppTheme.tierColor(fortune.total),
+                  ),
+                ),
+                const Spacer(),
+                if (record?.hit != null) HitBadge(hit: record!.hit!),
+              ],
+            ),
+            const SizedBox(height: Sp.sm),
+            Text(fortune.headline, style: t.bodyMedium),
+
+            // 오늘 운세는 아직 결과를 알 수 없으니 적중을 묻지 않는다.
+            if (!isToday && record?.hit == null) ...[
+              const SizedBox(height: Sp.lg),
+              HitChips(onSelect: onHit),
+            ],
+
+            const SizedBox(height: Sp.lg),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onDiary,
+                borderRadius: BorderRadius.circular(Rad.inner),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Sp.lg,
+                    vertical: Sp.md,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.ink.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(Rad.inner),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        diary == null ? Icons.add_rounded : Icons.edit_note_rounded,
+                        size: 20,
+                        color: diary == null ? AppTheme.textDim : AppTheme.gold,
+                      ),
+                      const SizedBox(width: Sp.sm),
+                      Expanded(
+                        child: Text(
+                          diary ?? '한 줄 기록 남기기',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.bodySmall?.copyWith(
+                            color: diary == null ? AppTheme.textDim : AppTheme.text,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

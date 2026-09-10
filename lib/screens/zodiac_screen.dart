@@ -7,6 +7,7 @@ import '../data/zodiac.dart';
 import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/score_ring.dart';
+import '../widgets/ui.dart';
 
 /// 오늘의 띠·별자리 운세.
 ///
@@ -45,14 +46,10 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
   void _openSheet(SignFortune sign, int rank) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppTheme.inkSoft,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
       builder: (_) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+          padding: sheetInsets,
           child: SingleChildScrollView(
             child: _SignDetail(
               sign: sign,
@@ -75,29 +72,26 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
     final myRank = board.rankOf(_myLabel);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('띠·별자리 운세'),
-        leading: const BackButton(color: AppTheme.textDim),
-      ),
+      appBar: AppBar(title: const Text('띠·별자리 운세')),
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: Sp.pageInsets,
                 children: [
                   _KindToggle(
                     value: _kind,
                     onChanged: (k) => setState(() => _kind = k),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: Sp.xl),
                   Text(
                     '${widget.date.month}월 ${widget.date.day}일 · '
                     '오늘 일진 ${board.dayPillar.label}(${board.dayPillar.hanja})',
-                    style: t.labelSmall,
+                    style: t.labelMedium,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: Sp.md),
 
                   _MyCard(
                     sign: mine,
@@ -105,12 +99,12 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
                     kind: _kind,
                     total: board.signs.length,
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: Sp.section),
 
-                  Text('오늘의 ${_kind.label} 순위', style: t.titleMedium),
-                  const SizedBox(height: 4),
-                  Text('눌러서 12개 모두 볼 수 있어요.', style: t.labelSmall),
-                  const SizedBox(height: 12),
+                  SectionHeader(
+                    '오늘의 ${_kind.label} 순위',
+                    subtitle: '눌러서 12개 모두 볼 수 있어요.',
+                  ),
                   for (var i = 0; i < board.signs.length; i++) ...[
                     _SignRow(
                       sign: board.signs[i],
@@ -118,10 +112,10 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
                       mine: board.signs[i].label == _myLabel,
                       onTap: () => _openSheet(board.signs[i], i + 1),
                     ),
-                    const SizedBox(height: 8),
+                    if (i < board.signs.length - 1) const SizedBox(height: Sp.sm),
                   ],
 
-                  const SizedBox(height: 18),
+                  const SizedBox(height: Sp.xxl),
                   _Footnote(kind: _kind),
                 ],
               ),
@@ -143,11 +137,12 @@ class _KindToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(Sp.xs),
       decoration: BoxDecoration(
         color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(Rad.button),
       ),
       child: Row(
         children: [
@@ -155,19 +150,18 @@ class _KindToggle extends StatelessWidget {
             Expanded(
               child: GestureDetector(
                 onTap: () => onChanged(kind),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: kind == value ? AppTheme.inkLift : Colors.transparent,
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(Rad.inner - 2),
                   ),
                   child: Text(
                     kind == SignKind.animal ? '띠 운세' : '별자리 운세',
-                    style: TextStyle(
+                    style: t.labelLarge?.copyWith(
                       color: kind == value ? AppTheme.goldSoft : AppTheme.textDim,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -195,28 +189,18 @@ class _MyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.28)),
-      ),
+    final t = Theme.of(context).textTheme;
+    return AppCard(
+      accent: true,
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xxl, Sp.xl, Sp.xl),
       child: Column(
         children: [
-          Text(sign.symbol, style: const TextStyle(fontSize: 34)),
-          const SizedBox(height: 6),
-          Text(
-            '내 ${kind.label} · ${sign.label}',
-            style: const TextStyle(
-              color: AppTheme.text,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
+          Text(sign.symbol, style: const TextStyle(fontSize: 36)),
+          const SizedBox(height: Sp.sm),
+          Text('내 ${kind.label} · ${sign.label}', style: t.titleMedium),
+          const SizedBox(height: Sp.md),
           _RankPill(rank: rank, total: total),
-          const SizedBox(height: 16),
+          const SizedBox(height: Sp.xl),
           _SignDetail(sign: sign, rank: rank, kind: kind, mine: true),
         ],
       ),
@@ -234,21 +218,9 @@ class _RankPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = rank <= 3;
-    final color = top ? AppTheme.gold : AppTheme.textDim;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        top ? '오늘 $total개 중 $rank위 🎉' : '오늘 $total개 중 $rank위',
-        style: TextStyle(
-          color: color,
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
+    return Pill(
+      top ? '오늘 $total개 중 $rank위 🎉' : '오늘 $total개 중 $rank위',
+      color: top ? AppTheme.gold : AppTheme.textDim,
     );
   }
 }
@@ -273,6 +245,7 @@ class _SignDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final color = AppTheme.tierColor(sign.score);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,103 +253,66 @@ class _SignDetail extends StatelessWidget {
         if (compact) ...[
           Row(
             children: [
-              Text(sign.symbol, style: const TextStyle(fontSize: 24)),
-              const SizedBox(width: 10),
+              Text(sign.symbol, style: const TextStyle(fontSize: 28)),
+              const SizedBox(width: Sp.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       mine ? '${sign.label} (내 ${kind.label})' : sign.label,
-                      style: const TextStyle(
-                        color: AppTheme.text,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: t.titleMedium,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      sign.subtitle,
-                      style: const TextStyle(
-                          color: AppTheme.textDim, fontSize: 12),
-                    ),
+                    const SizedBox(height: Sp.xs),
+                    Text(sign.subtitle, style: t.bodySmall),
                   ],
                 ),
               ),
-              Text(
-                '$rank위',
-                style: const TextStyle(
-                    color: AppTheme.textDim,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600),
-              ),
+              Pill('$rank위', color: rank <= 3 ? AppTheme.gold : AppTheme.textDim),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Sp.xl),
         ],
 
         Center(
           child: ScoreRing(
             score: sign.score,
             label: FortuneTier.of(sign.score).label,
-            size: compact ? 140 : 156,
+            size: compact ? 150 : 164,
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Sp.lg),
         Center(
           child: Text(
             sign.headline,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: color,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
+            style: t.titleMedium?.copyWith(color: color),
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          sign.body,
-          style: const TextStyle(
-            color: AppTheme.text,
-            fontSize: 14,
-            height: 1.7,
-          ),
-        ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Sp.md),
+        Text(sign.body, style: t.bodyLarge),
+        const SizedBox(height: Sp.xl),
         _Row(icon: '🧭', label: '점수의 근거', value: sign.basis),
-        const SizedBox(height: 8),
+        const SizedBox(height: Sp.md),
         _Row(
           icon: '🤝',
           label: '오늘 잘 맞는 ${kind.label}',
           value: sign.matchLabel,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Sp.xl),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(Sp.lg),
           decoration: BoxDecoration(
             color: AppTheme.ink.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(Rad.inner),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '오늘의 한 마디',
-                style: TextStyle(
-                  color: AppTheme.gold,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                sign.advice,
-                style: const TextStyle(
-                    color: AppTheme.text, fontSize: 13.5, height: 1.6),
-              ),
+              const Eyebrow('오늘의 한 마디'),
+              const SizedBox(height: Sp.sm),
+              Text(sign.advice, style: t.bodyLarge),
             ],
           ),
         ),
@@ -394,28 +330,21 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(icon, style: const TextStyle(fontSize: 13)),
-        const SizedBox(width: 8),
+        Text(icon, style: const TextStyle(fontSize: 14)),
+        const SizedBox(width: Sp.sm),
         SizedBox(
-          width: 92,
-          child: Text(
-            label,
-            style: const TextStyle(color: AppTheme.textDim, fontSize: 12.5),
+          width: 104,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(label, style: t.labelMedium),
           ),
         ),
         Expanded(
-          child: Text(
-            value,
-            style: const TextStyle(
-              color: AppTheme.text,
-              fontSize: 12.5,
-              height: 1.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          child: Text(value, style: t.bodySmall?.copyWith(color: AppTheme.text)),
         ),
       ],
     );
@@ -438,82 +367,54 @@ class _SignRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final color = AppTheme.tierColor(sign.score);
-    return InkWell(
+    return AppCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppTheme.inkSoft,
-          borderRadius: BorderRadius.circular(16),
-          border: mine
-              ? Border.all(color: AppTheme.gold.withValues(alpha: 0.55))
-              : null,
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 22,
-              child: Text(
-                '$rank',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: rank <= 3 ? AppTheme.gold : AppTheme.textDim,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
+      accent: mine,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 24,
+            child: Text(
+              '$rank',
+              textAlign: TextAlign.center,
+              style: t.titleSmall?.copyWith(
+                color: rank <= 3 ? AppTheme.gold : AppTheme.textDim,
+                fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(width: 8),
-            Text(sign.symbol, style: const TextStyle(fontSize: 20)),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        sign.label,
-                        style: const TextStyle(
-                          color: AppTheme.text,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (mine)
-                        const Padding(
-                          padding: EdgeInsets.only(left: 6),
-                          child: Text(
-                            '내 것',
-                            style: TextStyle(
-                                color: AppTheme.gold,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700),
-                          ),
-                        ),
+          ),
+          const SizedBox(width: Sp.md),
+          Text(sign.symbol, style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(sign.label, style: t.titleSmall),
+                    if (mine) ...[
+                      const SizedBox(width: Sp.sm),
+                      const Pill('내 것'),
                     ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    sign.headline,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: AppTheme.textDim, fontSize: 12),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  sign.headline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall,
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            Text(
-              '${sign.score}',
-              style: TextStyle(
-                  color: color, fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: Sp.md),
+          Text('${sign.score}', style: t.titleMedium?.copyWith(color: color)),
+        ],
       ),
     );
   }
@@ -537,9 +438,6 @@ class _Footnote extends StatelessWidget {
             '별자리는 4원소로 보기 때문에, 이 앱에서는 원소를 오행에 맞춰 오늘의 '
             '일진과 견줍니다.\n\n'
             '같은 날 다시 보면 순위는 그대로예요.';
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(height: 1.6),
-    );
+    return Footnote(text);
   }
 }

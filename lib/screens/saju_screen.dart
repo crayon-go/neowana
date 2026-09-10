@@ -6,6 +6,7 @@ import '../data/content/saju_text.dart';
 import '../data/profile.dart';
 import '../data/saju.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/ui.dart';
 
 /// 내 사주 원국.
 ///
@@ -30,50 +31,66 @@ class SajuScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final chart = SajuChart.of(profile);
     final balance = chart.elements;
     final advice = Seed.identityRng(chart.solarBirth, 'saju').pick(sajuAdvicePool);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('내 사주 원국'),
-        leading: const BackButton(color: AppTheme.textDim),
-      ),
+      appBar: AppBar(title: const Text('내 사주 원국')),
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+                padding: Sp.pageInsets,
                 children: [
                   _SelfCard(chart: chart, profile: profile),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: Sp.section),
 
-                  const _SectionTitle('네 기둥'),
+                  const SectionHeader('네 기둥'),
                   _PillarRow(chart: chart, colors: _ohaengColor),
                   if (!chart.hourKnown) ...[
-                    const SizedBox(height: 10),
-                    const _Hint('설정에서 태어난 시간을 입력하면 시주까지 나옵니다.'),
+                    const SizedBox(height: Sp.md),
+                    const Footnote('설정에서 태어난 시간을 입력하면 시주까지 나옵니다.'),
                   ],
-                  const SizedBox(height: 26),
+                  const SizedBox(height: Sp.section),
 
-                  const _SectionTitle('오행 분포'),
-                  _OhaengBars(balance: balance, colors: _ohaengColor),
-                  const SizedBox(height: 14),
-                  _Paragraph(strongOhaengText[balance.strongest]!),
-                  const SizedBox(height: 12),
-                  if (balance.missing.isEmpty)
-                    const _Paragraph(balancedOhaengText)
-                  else
-                    for (final e in balance.missing) ...[
-                      _Paragraph(missingOhaengText[e]!),
-                      const SizedBox(height: 12),
-                    ],
-                  const SizedBox(height: 14),
+                  const SectionHeader('오행 분포'),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _OhaengBars(balance: balance, colors: _ohaengColor),
+                        const SizedBox(height: Sp.xl),
+                        Text(strongOhaengText[balance.strongest]!, style: t.bodyMedium),
+                        const SizedBox(height: Sp.md),
+                        if (balance.missing.isEmpty)
+                          Text(balancedOhaengText, style: t.bodyMedium)
+                        else
+                          for (final e in balance.missing) ...[
+                            Text(missingOhaengText[e]!, style: t.bodyMedium),
+                            if (e != balance.missing.last)
+                              const SizedBox(height: Sp.md),
+                          ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Sp.md),
 
-                  _AdviceCard(advice),
-                  const SizedBox(height: 22),
+                  AppCard(
+                    gradient: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Eyebrow('내 사주에 맞는 한 마디'),
+                        const SizedBox(height: Sp.md),
+                        Text(advice, style: t.bodyLarge?.copyWith(color: AppTheme.goldSoft)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: Sp.section),
 
                   _NoticeCard(chart: chart),
                 ],
@@ -96,21 +113,14 @@ class _SelfCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final self = chart.self;
     final text = dayGanText[self]!;
     final b = chart.solarBirth;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2E2A5C), Color(0xFF3E3468)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
+    return AppCard(
+      gradient: true,
+      padding: const EdgeInsets.all(Sp.xxl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -118,33 +128,18 @@ class _SelfCard extends StatelessWidget {
             '양력 ${b.year}년 ${b.month}월 ${b.day}일'
             '${profile.lunar ? ' (음력 입력)' : ''}'
             '${chart.hourKnown ? ' · ${profile.sajuHour!.label}' : ' · 시 모름'}',
-            style: const TextStyle(color: AppTheme.textDim, fontSize: 12.5),
+            style: t.labelMedium,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: Sp.md),
           Text(
             '${self.label}${self.ohaeng.label}'
             ' (${self.hanja}${self.ohaeng.hanja})',
-            style: const TextStyle(
-              color: AppTheme.goldSoft,
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
+            style: t.displaySmall?.copyWith(color: AppTheme.goldSoft, fontSize: 30),
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${text.nature} · ${chart.animal}띠',
-            style: const TextStyle(color: AppTheme.text, fontSize: 14),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            text.body,
-            style: const TextStyle(
-              color: AppTheme.text,
-              fontSize: 14.5,
-              height: 1.7,
-            ),
-          ),
+          const SizedBox(height: Sp.xs),
+          Text('${text.nature} · ${chart.animal}띠', style: t.bodyMedium),
+          const SizedBox(height: Sp.lg),
+          Text(text.body, style: t.bodyLarge),
         ],
       ),
     );
@@ -166,16 +161,16 @@ class _PillarRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _PillarCell(label: '연주', pillar: chart.year, colors: colors),
-          const SizedBox(width: 8),
+          const SizedBox(width: Sp.sm),
           _PillarCell(label: '월주', pillar: chart.month, colors: colors),
-          const SizedBox(width: 8),
+          const SizedBox(width: Sp.sm),
           _PillarCell(
             label: '일주',
             pillar: chart.day,
             colors: colors,
             self: true,
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: Sp.sm),
           _PillarCell(label: '시주', pillar: chart.hour, colors: colors),
         ],
       ),
@@ -200,54 +195,39 @@ class _PillarCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final p = pillar;
 
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: Sp.lg),
         decoration: BoxDecoration(
           color: AppTheme.inkSoft,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(Rad.inner),
           border: self ? Border.all(color: AppTheme.gold, width: 1.2) : null,
         ),
         child: Column(
           children: [
             Text(
               label,
-              style: TextStyle(
+              style: t.labelMedium?.copyWith(
                 color: self ? AppTheme.gold : AppTheme.textDim,
-                fontSize: 11.5,
-                fontWeight: self ? FontWeight.w600 : FontWeight.w400,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: Sp.sm),
             if (p == null)
-              const Text(
-                '—',
-                style: TextStyle(color: AppTheme.textDim, fontSize: 19),
-              )
+              Text('—', style: t.headlineSmall?.copyWith(color: AppTheme.textDim))
             else ...[
               Text(
                 p.gan.hanja,
-                style: TextStyle(
-                  color: colors[p.gan.ohaeng],
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: t.headlineSmall?.copyWith(color: colors[p.gan.ohaeng]),
               ),
               Text(
                 p.zhi.hanja,
-                style: TextStyle(
-                  color: colors[p.zhi.ohaeng],
-                  fontSize: 21,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: t.headlineSmall?.copyWith(color: colors[p.zhi.ohaeng]),
               ),
-              const SizedBox(height: 6),
-              Text(
-                p.label,
-                style: const TextStyle(color: AppTheme.textDim, fontSize: 11.5),
-              ),
+              const SizedBox(height: Sp.sm),
+              Text(p.label, style: t.labelSmall),
             ],
           ],
         ),
@@ -264,6 +244,7 @@ class _OhaengBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     // 여덟 글자(시 모름이면 여섯) 중 하나에 몰려도 막대가 꽉 차지 않게 4로 나눈다.
     const maxCount = 4;
 
@@ -273,11 +254,8 @@ class _OhaengBars extends StatelessWidget {
           Row(
             children: [
               SizedBox(
-                width: 44,
-                child: Text(
-                  '${e.label}(${e.hanja})',
-                  style: const TextStyle(color: AppTheme.text, fontSize: 12.5),
-                ),
+                width: 52,
+                child: Text('${e.label}(${e.hanja})', style: t.bodySmall?.copyWith(color: AppTheme.text)),
               ),
               Expanded(
                 child: ClipRRect(
@@ -291,97 +269,20 @@ class _OhaengBars extends StatelessWidget {
                 ),
               ),
               SizedBox(
-                width: 26,
+                width: 28,
                 child: Text(
                   '${balance[e]}',
                   textAlign: TextAlign.end,
-                  style: TextStyle(
+                  style: t.titleSmall?.copyWith(
                     color: balance[e] == 0 ? AppTheme.textDim : AppTheme.text,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          if (e != Ohaeng.values.last) const SizedBox(height: Sp.md),
         ],
       ],
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: AppTheme.text,
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _Paragraph extends StatelessWidget {
-  const _Paragraph(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(
-        color: AppTheme.textDim,
-        fontSize: 14,
-        height: 1.7,
-      ),
-    );
-  }
-}
-
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: const TextStyle(color: AppTheme.textDim, fontSize: 12.5),
-    );
-  }
-}
-
-class _AdviceCard extends StatelessWidget {
-  const _AdviceCard(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppTheme.inkLift,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: AppTheme.goldSoft,
-          fontSize: 14,
-          height: 1.65,
-        ),
-      ),
     );
   }
 }
@@ -397,6 +298,7 @@ class _NoticeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
     final lines = <String>[
       '연주와 월주는 절기(節氣)를 기준으로 바뀝니다. 생일이 입춘(2월 4일경) 전이면 '
           '사주에서는 앞 해의 간지를 씁니다. 그래서 달력 나이의 띠와 다를 수 있습니다.',
@@ -409,35 +311,21 @@ class _NoticeCard extends StatelessWidget {
           '보장하지 않습니다.',
     ];
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(16),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            '계산 기준',
-            style: TextStyle(
-              color: AppTheme.text,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 10),
+          Text('계산 기준', style: t.titleSmall),
+          const SizedBox(height: Sp.md),
           for (final line in lines) ...[
-            Text(
-              '• $line',
-              style: const TextStyle(
-                color: AppTheme.textDim,
-                fontSize: 12.5,
-                height: 1.65,
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('•  ', style: t.labelSmall),
+                Expanded(child: Text(line, style: t.labelSmall)),
+              ],
             ),
-            if (line != lines.last) const SizedBox(height: 8),
+            if (line != lines.last) const SizedBox(height: Sp.sm),
           ],
         ],
       ),
