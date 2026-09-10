@@ -419,10 +419,13 @@ profile 순환이 생기므로, 코드를 합치는 대신 테스트로 묶었�
 ## 현재 버전
 
 ```
-pubspec.yaml → version: 1.0.0+1
+pubspec.yaml → version: 1.0.0+2   (버전 1은 2026-09-06에 비공개 테스트에 올림)
 패키지 이름   → com.mintchoco.neowana
 앱 표시 이름  → 너와 나의 운세
 ```
+
+버전 2 AAB는 2026-09-10에 빌드해뒀다(69MB, `flutter build appbundle`,
+versionCode 2 확인). 업로드 방법은 RELEASE.md ⑨에 있다.
 
 Play Console에 새 빌드를 올릴 때마다 `+1` 뒤의 숫자를 올려야 한다.
 (`1.0.0+1` → `1.0.0+2` → ...) 같은 숫자로는 업로드가 거부된다.
