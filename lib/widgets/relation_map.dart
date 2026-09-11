@@ -7,6 +7,7 @@ import '../data/relation_role.dart';
 import '../data/remote/connection_repo.dart';
 import '../data/remote/contact_repo.dart';
 import '../data/saju_card.dart';
+import 'energy_flow.dart';
 import 'ohaeng_character.dart';
 import 'relation_layout.dart';
 
@@ -105,6 +106,22 @@ class RelationMap extends StatelessWidget {
       );
       final byId = {for (final n in nodes) n.id: n};
 
+      // 기운 줄기 — 내 캐릭터 가장자리에서 상대 캐릭터 가장자리까지.
+      final myTint = centerCard == null ? AppTheme.gold : ohaengTint(centerCard!.gan.ohaeng);
+      final flows = <FlowLine>[
+        for (final spot in layout.spots)
+          if (byId[spot.id] case final node?)
+            FlowLine(
+              id: node.id,
+              from: center + Offset.fromDirection(spot.angle, _CenterAvatar.size / 2 + 2),
+              to: center + Offset.fromDirection(spot.angle, spot.radius - layout.chipSize / 2 - 2),
+              sector: node.relation.sector,
+              score: node.relation.score,
+              mine: myTint,
+              theirs: ohaengTint(node.card.gan.ohaeng),
+            ),
+      ];
+
       return Column(
         children: [
           SizedBox(
@@ -117,6 +134,14 @@ class RelationMap extends StatelessWidget {
                   size: Size.square(size),
                   painter: _MapBackgroundPainter(),
                 ),
+                if (flows.isNotEmpty)
+                  EnergyFlow(
+                    // 사람이 바뀌면 처음부터 다시 나타난다.
+                    key: ValueKey(flows.map((f) => f.id).join(',')),
+                    size: size,
+                    lines: flows,
+                    idle: idle,
+                  ),
                 for (final sector in RelationSector.values)
                   _sectorTitle(sector, center, rim),
                 for (var i = 0; i < layout.spots.length; i++)

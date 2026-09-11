@@ -125,6 +125,9 @@ class CharacterLook {
   }
 }
 
+/// 오행의 대표색 — 캐릭터 몸 색과 같다. 에너지 흐름 입자가 같은 색을 쓴다.
+Color ohaengTint(Ohaeng e) => _Palette.of(e).body;
+
 /// 종족별 색. 사주 화면의 오행 색과 같은 계열이라 앱 안에서 뜻이 통한다.
 class _Palette {
   const _Palette(this.body, this.shade, this.light);
