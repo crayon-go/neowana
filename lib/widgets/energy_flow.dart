@@ -114,7 +114,7 @@ class EnergyFlowPainter extends CustomPainter {
     // 넘지 않게 한다. 안 그러면 짧은 줄기가 점선처럼 꽉 찬다.
     final wanted = 2 + (line.score >= 65 ? 1 : 0) + (line.score >= 80 ? 1 : 0);
     final fit = ((line.to - line.from).distance / 24).floor();
-    final count = wanted.clamp(1, math.max(1, fit));
+    final count = math.min(wanted, math.max(1, fit));
 
     // 흐름의 방향과 색.
     final (Offset a, Offset b, Color color) = switch (line.sector) {
