@@ -14,6 +14,7 @@ import '../../data/remote/invite_repo.dart';
 import '../../data/remote/user_repo.dart';
 import '../../data/saju_card.dart';
 import '../../widgets/banner_ad_slot.dart';
+import '../../widgets/ohaeng_character.dart';
 import '../../widgets/relation_map.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
@@ -296,6 +297,7 @@ class _InyeonMapScreenState extends State<InyeonMapScreen> {
         else ...[
           RelationMap(
             centerLabel: profile.name,
+            centerCard: SajuCard.of(profile),
             nodes: nodes,
             onTapNode: _openDetail,
             // 지도에 자리가 없어 빠진 사람도 아래 '오늘의 관계'에는 다 있다.
@@ -343,24 +345,14 @@ class _NodeTile extends StatelessWidget {
     final color = AppTheme.tierColor(node.relation.score);
     return EntryTile(
       onTap: onTap,
-      leading: Container(
-        width: 40,
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: node.isContact ? Colors.transparent : color,
-          border: node.isContact
-              ? Border.all(color: color.withValues(alpha: 0.8), width: 1.4)
-              : null,
-        ),
-        child: Text(
-          node.displayName.characters.first,
-          style: t.titleSmall?.copyWith(
-            color: node.isContact ? color : AppTheme.ink,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+      // 지도와 같은 얼굴 — 목록에서도 누가 누군지 얼굴로 찾을 수 있다.
+      leading: OhaengCharacter(
+        element: node.card.gan.ohaeng,
+        seed: node.id,
+        size: 40,
+        ring: color,
+        dashedRing: node.isContact,
+        sparkle: node.relation.score >= 80,
       ),
       title: node.changed ? '${node.displayName} ✨' : node.displayName,
       subtitle: node.relation.roleLabel,

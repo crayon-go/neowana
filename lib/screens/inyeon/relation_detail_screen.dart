@@ -9,6 +9,7 @@ import '../../data/relation_role.dart';
 import '../../data/remote/connection_repo.dart';
 import '../../data/remote/contact_repo.dart';
 import '../../data/saju_card.dart';
+import '../../widgets/ohaeng_character.dart';
 import '../../widgets/relation_map.dart';
 import '../../widgets/reward_gate.dart';
 import '../../widgets/score_ring.dart';
@@ -143,6 +144,17 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
           children: [
             // ── 오늘의 역할 ────────────────────────────
             const SizedBox(height: Sp.sm),
+            Center(
+              child: OhaengCharacter(
+                element: node.card.gan.ohaeng,
+                seed: node.id,
+                size: 96,
+                ring: AppTheme.tierColor(relation.score),
+                dashedRing: node.isContact,
+                sparkle: relation.score >= 80,
+              ),
+            ),
+            const SizedBox(height: Sp.lg),
             Center(child: Pill(relation.sector.title, color: AppTheme.goldSoft)),
             const SizedBox(height: Sp.lg),
             Text(

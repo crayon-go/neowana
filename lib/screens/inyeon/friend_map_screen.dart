@@ -70,6 +70,7 @@ class FriendMapScreen extends StatelessWidget {
                 const SizedBox(height: Sp.sm),
                 RelationMap(
                   centerLabel: friend.name,
+                  centerCard: friend.card,
                   nodes: nodes,
                   onTapNode: (node) => _showPersonSheet(context, node),
                 ),

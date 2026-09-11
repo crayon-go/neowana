@@ -7,7 +7,7 @@
 
 ```
 flutter analyze   → No issues found!
-flutter test      → 185개 전부 통과
+flutter test      → 189개 전부 통과
 Firestore 규칙 테스트 → 30개 전부 통과 (에뮬레이터) + 프로덕션 배포됨
 flutter build apk --debug → 성공
 ```
@@ -30,7 +30,7 @@ flutter build apk --debug → 성공
 | 사주 요약 카드 (생년월일 비공개 장치) | `lib/data/saju_card.dart` |
 | 궁합 점수 코어 추출 (기존 출력과 동일 보장) | `lib/data/compatibility.dart` `compatScoreOf` |
 | 일일 역할 엔진 (섹터 불변 · 역할 매일 변화) | `lib/data/relation_role.dart`, `lib/data/content/relation_text.dart` |
-| 360도 관계도 위젯 (좌우 섹터 제목 잘림 2026-08-30 수정, 노드 겹침 2026-09-09 수정) | `lib/widgets/relation_map.dart`, `lib/widgets/relation_layout.dart` |
+| 360도 관계도 위젯 (좌우 섹터 제목 잘림 2026-08-30 수정, 노드 겹침 2026-09-09 수정, 오행 캐릭터 2026-09-12) | `lib/widgets/relation_map.dart`, `lib/widgets/relation_layout.dart`, `lib/widgets/ohaeng_character.dart` |
 | 하단 3탭 (오늘·인연·기록) | `lib/screens/root_shell.dart` |
 | 인연 탭 (지도·초대·수동 등록·관계 상세·친구 지도) | `lib/screens/inyeon/*.dart` |
 | 계정 섹션 (로그아웃·계정 삭제) | `lib/screens/settings_screen.dart` |
@@ -457,6 +457,42 @@ profile 순환이 생기므로, 코드를 합치는 대신 테스트로 묶었�
 
 > `RewardOverlay` 안의 `SingleChildScrollView`는 `Center`로 감싸야 한다. 안 감싸면
 > 스크롤 뷰가 카드 높이를 다 차지해 게이트가 카드 위쪽에 붙는다(에뮬레이터에서 발견).
+
+---
+
+## 오행 캐릭터 (2026-09-12)
+
+사용자 지적: 인연 지도 노드가 "예·김·지·태 동그라미 글자라 허접하다. 귀여운 캐릭터로,
+살짝 움직이게." 글자 원이던 노드를 **일간 오행에 따라 종족이 정해지는 다섯 캐릭터**로
+바꿨다(`lib/widgets/ohaeng_character.dart`).
+
+| 오행 | 캐릭터 | 장식 변주 |
+|---|---|---|
+| 목(木) | 초록 새싹 | 잎 1장 / 2장 |
+| 화(火) | 주황 불꽃 (좌우로 살짝 흔들림) | 옆 갈래 있음 / 없음 |
+| 토(土) | 황토 둥근 바위 | 풀 1줄기 / 3줄기 |
+| 금(金) | 은빛 구슬 | 별 1개 / 2개 |
+| 수(水) | 파란 물방울 | 작은 방울 있음 / 없음 |
+
+**종족을 오행으로 정한 이유** — 지도의 방향이 오행 관계(생·극)다. 캐릭터가 오행을
+보여주면 "왜 이 사람이 저 방향에 있는지"를 지도가 스스로 설명한다. 아바타 라이브러리
+(multiavatar류)는 예쁘지만 앱과 무관한 얼굴이라 쓰지 않았다.
+
+- **같은 사람은 언제나 같은 얼굴**: 눈 모양(동그란/웃는/반달)·볼터치·장식은 uid 해시로
+  정한다. 난수 없음. 테스트가 고정한다.
+- **움직임은 `flutter_animate`(MIT) 3.6초 주기 하나**: 둥실거림(±3%)과 눈 깜빡임(주기 끝
+  8%)을 그 안에서 뽑는다. 사람마다 시작 위상이 달라 한 박자로 움직이지 않는다.
+  접근성 '애니메이션 끄기'면 멈춘다.
+- 링 색 = 오늘 점수 등급, 점선 링 = 미가입 지인, 눈 반짝임 = 대길(80+).
+- 같은 얼굴이 인연 지도 · '오늘의 관계' 목록 · 관계 상세(96px) · 친구 지도 · 사주 원국
+  카드(내 캐릭터)에 나온다.
+
+> `RelationMap`에 `idle` 플래그를 두고 **테스트는 `idle: false`로 부른다.** 무한 반복
+> 애니메이션이 있으면 `pumpAndSettle`이 영원히 끝나지 않는다. 또 `Animate`는 첫
+> 프레임이 그려진 뒤에 컨트롤러를 시작하므로 움직임을 재는 테스트는 한 프레임 먼저 밀어야 한다.
+
+테스트 4개 추가(`test/ohaeng_character_test.dart`): 시드 고정·변주 존재, 5종족×5크기×21위상
+×링 유무 전부 예외 없이 그려짐, animate:false면 settle됨, animate:true면 위상이 변함.
 
 ---
 

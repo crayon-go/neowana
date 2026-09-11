@@ -7,6 +7,7 @@ import '../data/relation_role.dart';
 import '../data/remote/connection_repo.dart';
 import '../data/remote/contact_repo.dart';
 import '../data/saju_card.dart';
+import 'ohaeng_character.dart';
 import 'relation_layout.dart';
 
 /// 지도 위의 한 사람.
@@ -55,12 +56,21 @@ class RelationMap extends StatelessWidget {
     required this.centerLabel,
     required this.nodes,
     required this.onTapNode,
+    this.centerCard,
     this.overflowSuffix,
+    this.idle = true,
   });
 
   final String centerLabel;
   final List<MapNode> nodes;
   final ValueChanged<MapNode> onTapNode;
+
+  /// 중심 인물의 사주 카드. 있으면 중심도 오행 캐릭터로 그린다.
+  final SajuCard? centerCard;
+
+  /// 캐릭터 둥실거림. 테스트에서는 false — 무한 애니메이션은
+  /// `pumpAndSettle`이 끝나지 않는다.
+  final bool idle;
 
   /// 자리가 좁아 지도에 못 담은 사람이 있을 때 안내에 덧붙일 말.
   /// 내 지도는 아래에 전체 목록이 있어 그리로 안내하고, 친구 지도는 목록이 없다.
@@ -114,9 +124,13 @@ class RelationMap extends StatelessWidget {
                     _node(node, i, layout.spots[i], center, layout),
                 // 중심의 나 — 노드 위에 그려 겹쳐도 내가 보이게 한다.
                 Positioned(
-                  left: center.dx - 27,
-                  top: center.dy - 27,
-                  child: _CenterAvatar(label: centerLabel),
+                  left: center.dx - _CenterAvatar.size / 2,
+                  top: center.dy - _CenterAvatar.size / 2,
+                  child: _CenterAvatar(
+                    label: centerLabel,
+                    card: centerCard,
+                    idle: idle,
+                  ),
                 ),
               ],
             ),
@@ -201,6 +215,7 @@ class RelationMap extends StatelessWidget {
           node: node,
           size: layout.chipSize,
           width: layout.chipWidth,
+          idle: idle,
         ),
       ),
     );
@@ -208,33 +223,52 @@ class RelationMap extends StatelessWidget {
 }
 
 class _CenterAvatar extends StatelessWidget {
-  const _CenterAvatar({required this.label});
+  const _CenterAvatar({required this.label, this.card, this.idle = true});
+
   final String label;
+  final SajuCard? card;
+  final bool idle;
+
+  static const size = 60.0;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 54,
-      height: 54,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppTheme.ink,
-        border: Border.all(color: AppTheme.gold, width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.gold.withValues(alpha: 0.35),
-            blurRadius: 18,
-          ),
-        ],
-      ),
-      child: Text(
-        label.trim().isEmpty ? '나' : label.trim().characters.first,
-        style: const TextStyle(
-          color: AppTheme.goldSoft,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
+    final glow = BoxDecoration(
+      shape: BoxShape.circle,
+      boxShadow: [
+        BoxShadow(color: AppTheme.gold.withValues(alpha: 0.35), blurRadius: 20),
+      ],
+    );
+
+    // 카드를 모르면(테스트·구버전 호출) 예전처럼 글자 원.
+    if (card == null) {
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: glow.copyWith(
+          color: AppTheme.ink,
+          border: Border.all(color: AppTheme.gold, width: 2),
         ),
+        child: Text(
+          label.trim().isEmpty ? '나' : label.trim().characters.first,
+          style: const TextStyle(
+            color: AppTheme.goldSoft,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: glow.copyWith(color: AppTheme.ink),
+      child: OhaengCharacter(
+        element: card!.gan.ohaeng,
+        seed: 'center|$label',
+        size: size,
+        ring: AppTheme.gold,
+        animate: idle,
       ),
     );
   }
@@ -245,19 +279,19 @@ class _NodeChip extends StatelessWidget {
     required this.node,
     required this.size,
     required this.width,
+    required this.idle,
   });
 
   final MapNode node;
 
-  /// 아바타 원의 지름. 사람이 많으면 작아진다.
+  /// 캐릭터 한 변. 사람이 많으면 작아진다.
   final double size;
   final double width;
+  final bool idle;
 
   @override
   Widget build(BuildContext context) {
     final color = node.isMe ? AppTheme.gold : AppTheme.tierColor(node.relation.score);
-    // 이름을 안 정한 회원은 name이 빈 문자열이거나 공백뿐이다.
-    final initial = node.displayName.characters.first;
 
     return SizedBox(
       width: width,
@@ -267,29 +301,15 @@ class _NodeChip extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Container(
-                width: size,
-                height: size,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  // 수동 연락처는 속을 비워 회원과 구별한다.
-                  color: node.isContact ? Colors.transparent : color,
-                  border: Border.all(
-                    color: node.isContact
-                        ? color.withValues(alpha: 0.8)
-                        : Colors.transparent,
-                    width: 1.6,
-                  ),
-                ),
-                child: Text(
-                  node.isMe ? '나' : initial,
-                  style: TextStyle(
-                    color: node.isContact ? color : AppTheme.ink,
-                    fontSize: size >= 40 ? 15 : 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
+              OhaengCharacter(
+                element: node.card.gan.ohaeng,
+                seed: node.id,
+                size: size,
+                ring: color,
+                // 수동 연락처(미가입)는 점선 링으로 회원과 구별한다.
+                dashedRing: node.isContact,
+                sparkle: node.relation.score >= 80,
+                animate: idle,
               ),
               if (node.changed)
                 const Positioned(

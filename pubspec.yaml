@@ -51,6 +51,7 @@ dependencies:
   crypto: ^3.0.7
   # 초대코드 QR 표시(스캔 아님 — 카메라 권한을 늘리지 않는다)
   qr_flutter: ^4.1.0
+  flutter_animate: ^4.5.2
 
 dev_dependencies:
   flutter_test:

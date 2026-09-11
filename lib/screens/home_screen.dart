@@ -398,7 +398,7 @@ class _UnlockCard extends StatelessWidget {
                   unlocked
                       ? '심층 해설 · 시간대별 흐름 · 오늘의 조언'
                       : '심층 해설 · 시간대별 흐름 · 오늘의 조언\n'
-                          '광고 영상 한 편(${RewardGate.adDuration})으로 하루 종일 열려요',
+                          '${RewardGate.adDuration} 광고 한 편이면 하루 종일 열려요',
                   style: t.bodySmall,
                 ),
               ],

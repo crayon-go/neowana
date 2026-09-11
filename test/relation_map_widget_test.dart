@@ -46,7 +46,7 @@ void main() {
 
   testWidgets('다섯 섹터의 노드가 전부 그려지고 이름이 보인다', (tester) async {
     await tester.pumpWidget(app(
-      RelationMap(centerLabel: '나', nodes: nodes, onTapNode: (_) {}),
+      RelationMap(centerLabel: '나', nodes: nodes, onTapNode: (_) {}, idle: false),
     ));
     await tester.pumpAndSettle(); // 진입 애니메이션 종료
 
@@ -63,7 +63,7 @@ void main() {
     MapNode? tapped;
     await tester.pumpWidget(app(
       RelationMap(
-          centerLabel: '나', nodes: nodes, onTapNode: (n) => tapped = n),
+          centerLabel: '나', nodes: nodes, onTapNode: (n) => tapped = n, idle: false),
     ));
     await tester.pumpAndSettle();
 
@@ -73,7 +73,7 @@ void main() {
 
   testWidgets('빈 지도도 예외 없이 그려진다', (tester) async {
     await tester.pumpWidget(app(
-      RelationMap(centerLabel: '', nodes: const [], onTapNode: (_) {}),
+      RelationMap(centerLabel: '', nodes: const [], onTapNode: (_) {}, idle: false),
     ));
     await tester.pumpAndSettle();
     expect(find.text('나'), findsOneWidget); // 중앙 아바타 기본 라벨
@@ -99,7 +99,7 @@ void main() {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            RelationMap(centerLabel: '나', nodes: many, onTapNode: (_) {}),
+            RelationMap(centerLabel: '나', nodes: many, onTapNode: (_) {}, idle: false),
           ],
         ),
       ),

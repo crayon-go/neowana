@@ -6,6 +6,7 @@ import '../data/content/saju_text.dart';
 import '../data/profile.dart';
 import '../data/saju.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/ohaeng_character.dart';
 import '../widgets/ui.dart';
 
 /// 내 사주 원국.
@@ -131,13 +132,31 @@ class _SelfCard extends StatelessWidget {
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.md),
-          Text(
-            '${self.label}${self.ohaeng.label}'
-            ' (${self.hanja}${self.ohaeng.hanja})',
-            style: t.displaySmall?.copyWith(color: AppTheme.goldSoft, fontSize: 30),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${self.label}${self.ohaeng.label}'
+                      ' (${self.hanja}${self.ohaeng.hanja})',
+                      style: t.displaySmall?.copyWith(color: AppTheme.goldSoft, fontSize: 30),
+                    ),
+                    const SizedBox(height: Sp.xs),
+                    Text('${text.nature} · ${chart.animal}띠', style: t.bodyMedium),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Sp.md),
+              // 내 오행 캐릭터 — 인연 지도 중심에 그려지는 것과 같은 얼굴.
+              OhaengCharacter(
+                element: self.ohaeng,
+                seed: 'center|${profile.name}',
+                size: 72,
+              ),
+            ],
           ),
-          const SizedBox(height: Sp.xs),
-          Text('${text.nature} · ${chart.animal}띠', style: t.bodyMedium),
           const SizedBox(height: Sp.lg),
           Text(text.body, style: t.bodyLarge),
         ],
