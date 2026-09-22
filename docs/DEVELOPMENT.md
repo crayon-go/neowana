@@ -53,6 +53,8 @@ Firebase CLI가 없다면 `npm install --global --ignore-scripts firebase-tools@
 - Android 작업은 Gradle heap 3GB·worker 2개로 제한한다. 캐시는 속도 개선용이며 잠금 파일을 대체하지 않는다.
 - debug 산출물은 컴파일 확인용이다. Play 배포용 AAB 생성·서명·업로드와 iOS archive는 CI 범위가 아니다.
 
+이미지 비교는 [운영체제별 golden 기준](../test/goldens/README.md)을 사용한다. macOS와 Linux의 글자 렌더링 차이를 분리하되 정확 픽셀 비교를 유지한다. CI는 기준 이미지를 자동 갱신하거나 실패를 무시하지 않는다. 합성 화면의 실패 이미지 산출물은 7일간 보존한다.
+
 워크플로 파일을 로컬에 만든 것만으로 GitHub 검사가 활성화되지는 않는다. 승인된 커밋·푸시 후 실제 Actions 성공을 확인하고, 별도 승인 아래 두 job을 필수 검사로 설정한다. main 직접 push 제한, PR 검토, 우회 권한과 private 저장소 요금제의 지원 범위도 확인한다. 현재 단계에서는 원격 설정을 바꾸지 않는다.
 
 ## Android 서명

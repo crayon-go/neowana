@@ -1,0 +1,35 @@
+# Map Golden Baselines
+
+`inyeon_map_view_test.dart` uses exact pixel comparisons against the host OS
+directory. The test explicitly loads the bundled Pretendard and MaterialIcons
+fonts, but macOS and Linux still rasterize text differently.
+
+- `macos/`: original approved Flutter 3.47.0 local baselines, moved unchanged.
+- `linux/`: Flutter 3.47.0 on the Ubuntu 24.04 GitHub runner. Review the actual
+  and diff images before accepting a changed baseline.
+- Other host operating systems have no approved baselines yet; missing files
+  fail rather than silently skipping the image checks.
+
+The initial Linux images were inspected from the `testImage`/diff output of
+[CI run 35673830852](https://github.com/crayon-go/neowana/actions/runs/35673830852)
+at commit `3a48ad7`. The widget code was unchanged: the observed differences
+were in text/icon rendering, not layout or content. Only the five actual
+fixture screenshots are baselines; failure overlays are not committed.
+
+Run on the corresponding host:
+
+```sh
+flutter test --no-pub test/inyeon_map_view_test.dart
+```
+
+For an intentional visual change, generate candidate images locally on that
+host, inspect the diff, then rerun without the update flag:
+
+```sh
+flutter test --no-pub --update-goldens test/inyeon_map_view_test.dart
+flutter test --no-pub test/inyeon_map_view_test.dart
+```
+
+CI never updates expected images automatically and has no pixel-difference
+tolerance. Failed comparisons are available in the `golden-failures-linux`
+artifact for seven days. These are synthetic fixture screens, not user data.

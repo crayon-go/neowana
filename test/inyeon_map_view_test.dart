@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +19,9 @@ const _card = SajuCard(
   yearZhi: Zhi.ja,
   elementCounts: [2, 2, 2, 1, 1],
 );
+
+// Font rasterization differs by host OS; keep exact comparisons per platform.
+final _goldens = 'goldens/${Platform.operatingSystem}';
 
 List<MapNode> _nodes(int count) => [
       for (var i = 0; i < count; i++)
@@ -97,7 +102,7 @@ void main() {
       await open(tester, nodes);
       expect(tester.takeException(), isNull);
       await expectLater(find.byKey(const ValueKey('capture-map')),
-          matchesGoldenFile('goldens/inyeon_map_$count.png'));
+          matchesGoldenFile('$_goldens/inyeon_map_$count.png'));
       expect(find.byType(EnergyFlow), findsNothing);
       expect(find.byType(OhaengCharacter), findsNothing);
       expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
@@ -111,7 +116,7 @@ void main() {
       }
       await tester.pump(const Duration(seconds: 2));
       await expectLater(find.byKey(const ValueKey('capture-map')),
-          matchesGoldenFile('goldens/inyeon_map_$count.png'));
+          matchesGoldenFile('$_goldens/inyeon_map_$count.png'));
     });
   }
 
@@ -191,12 +196,12 @@ void main() {
     final nodes = _nodes(14);
     await open(tester, nodes, width: 320, scale: 2);
     await expectLater(find.byKey(const ValueKey('capture-map')),
-        matchesGoldenFile('goldens/inyeon_map_narrow_2x.png'));
+        matchesGoldenFile('$_goldens/inyeon_map_narrow_2x.png'));
     await tester
         .ensureVisible(find.byKey(ValueKey('inyeon-person-${nodes[2].id}')));
     await tester.pumpAndSettle();
     await expectLater(find.byKey(const ValueKey('capture-map')),
-        matchesGoldenFile('goldens/inyeon_map_narrow_2x_list.png'));
+        matchesGoldenFile('$_goldens/inyeon_map_narrow_2x_list.png'));
     expect(tester.takeException(), isNull);
   });
 
