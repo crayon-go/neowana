@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -8,11 +10,11 @@ import 'core/consent.dart';
 import 'core/firebase_boot.dart';
 import 'core/notifications.dart';
 import 'core/prefs.dart';
+import 'core/profile_session.dart';
 import 'core/record_store.dart';
 import 'core/theme.dart';
 import 'core/today.dart';
-import 'screens/onboarding_screen.dart';
-import 'screens/root_shell.dart';
+import 'screens/profile_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,29 +36,43 @@ Future<void> main() async {
   // 실패해도 그냥 지나간다 — 인연 지도만 비활성화되고 나머지는 전부 로컬.
   await FirebaseBoot.init();
 
-  await Notifications.instance.init();
+  // Reconcile existing schedules without prompting or blocking the first frame.
+  unawaited(Notifications.instance
+      .scheduleDaily()
+      .then<void>((_) {})
+      .catchError((Object _) {
+    debugPrint('알림 예약 확인 실패: 앱은 계속 사용할 수 있어요.');
+  }));
 
   // 동의 → 광고 초기화 순서를 지켜야 한다.
   // 반대로 하면 EEA 사용자에게 동의 없이 맞춤 광고가 나가 정책 위반이 된다.
   //
   // 두 작업 모두 첫 프레임을 막지 않는다. 광고는 조금 늦게 떠도 되지만
   // 앱이 흰 화면으로 멈춰 있으면 그대로 이탈한다.
-  ConsentManager.gather().then((_) => AdService.instance.init());
+  // 먼저 동의 변경을 구독한다. 타임아웃 이후의 늦은 승인도 반영한다.
+  unawaited(AdService.instance.init());
+  unawaited(ConsentManager.gather());
 
   runApp(const NeowanaApp());
 }
 
 class NeowanaApp extends StatefulWidget {
-  const NeowanaApp({super.key});
+  const NeowanaApp({super.key, this.profileSession});
+
+  /// Optional controlled session for SDK-free integration tests.
+  final ProfileSession? profileSession;
 
   @override
   State<NeowanaApp> createState() => _NeowanaAppState();
 }
 
 class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
-  /// 온보딩 완료 후 홈으로 교체하기 위한 키.
-  /// 날짜가 넘어갈 때도 같은 방식으로 트리를 새로 만든다.
-  int _rebuildToken = 0;
+  int _accountGeneration = 0;
+  bool _resettingNavigation = false;
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final ProfileSession? _session = widget.profileSession ??
+      (FirebaseBoot.ready ? ProfileSession.instance : null);
+  String? _uid;
 
   @override
   void initState() {
@@ -64,12 +80,18 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     Today.instance.addListener(_refresh);
     Today.instance.scheduleMidnightTick();
+    Prefs.instance.profileChanges.addListener(_refresh);
+    _session?.addListener(_sessionChanged);
+    _uid = _session?.uid;
+    if (_session != null) unawaited(_session.start());
   }
 
   @override
   void dispose() {
     Today.instance.removeListener(_refresh);
     Today.instance.cancelMidnightTick();
+    Prefs.instance.profileChanges.removeListener(_refresh);
+    _session?.removeListener(_sessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -81,14 +103,27 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       Today.instance.refresh();
       Today.instance.scheduleMidnightTick();
+      unawaited(_session?.refresh());
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasProfile = Prefs.instance.profile != null;
-
     return MaterialApp(
+      navigatorKey: _navigatorKey,
+      builder: (context, child) => ProfileSessionScope(
+        session: _session,
+        child: Stack(children: [
+          Offstage(
+            offstage: _resettingNavigation ||
+                (_session != null && !_session.initialized),
+            child: child!,
+          ),
+          if (_resettingNavigation ||
+              (_session != null && !_session.initialized))
+            const Scaffold(body: Center(child: CircularProgressIndicator())),
+        ]),
+      ),
       title: '너와 나의 운세',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
@@ -99,14 +134,39 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: KeyedSubtree(
-        key: ValueKey(_rebuildToken),
-        child: hasProfile
-            ? RootShell(onProfileChanged: _refresh)
-            : OnboardingScreen(onDone: _refresh),
+      home: ProfileGate(
+        key: ValueKey((_uid, Today.instance.date)),
+        session: _session,
+        onProfileChanged: _refresh,
       ),
     );
   }
 
-  void _refresh() => setState(() => _rebuildToken++);
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  void _sessionChanged() {
+    if (_uid != _session?.uid) {
+      _uid = _session?.uid;
+      final token = ++_accountGeneration;
+      _resettingNavigation = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || token != _accountGeneration) return;
+        final removed = <Future<dynamic>>[];
+        _navigatorKey.currentState?.popUntil((route) {
+          if (!route.isFirst && route is TransitionRoute) {
+            removed.add(route.completed);
+          }
+          return route.isFirst;
+        });
+        // A fast restore must not reveal the old account's reverse animation.
+        await Future.wait(removed);
+        if (mounted && token == _accountGeneration) {
+          setState(() => _resettingNavigation = false);
+        }
+      });
+    }
+    _refresh();
+  }
 }

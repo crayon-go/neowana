@@ -17,7 +17,7 @@ class AppTheme {
   static const gold = Color(0xFFE3B778); // 포인트
   static const goldSoft = Color(0xFFF0D9B5);
   static const text = Color(0xFFF2F1F7);
-  static const textDim = Color(0xFF9B9BB8);
+  static const textDim = Color(0xFFA8A8C2);
 
   // 점수 등급별 색 — 나쁜 등급도 붉은 경고색을 쓰지 않는다.
   // 사용자를 불안하게 만들면 앱을 지운다.
@@ -192,7 +192,8 @@ class AppTheme {
         border: fieldBorder,
         enabledBorder: fieldBorder,
         focusedBorder: fieldBorder.copyWith(
-          borderSide: BorderSide(color: gold.withValues(alpha: 0.6), width: 1.2),
+          borderSide:
+              BorderSide(color: gold.withValues(alpha: 0.6), width: 1.2),
         ),
       ),
       cardTheme: CardThemeData(
@@ -202,13 +203,17 @@ class AppTheme {
         margin: EdgeInsets.zero,
       ),
       listTileTheme: const ListTileThemeData(
-        contentPadding: EdgeInsets.symmetric(horizontal: Sp.page, vertical: Sp.xs),
+        contentPadding:
+            EdgeInsets.symmetric(horizontal: Sp.page, vertical: Sp.xs),
         minVerticalPadding: Sp.md,
         iconColor: textDim,
-        titleTextStyle: TextStyle(color: text, fontSize: 16, fontWeight: FontWeight.w500),
-        subtitleTextStyle: TextStyle(color: textDim, fontSize: 14, height: 1.45),
+        titleTextStyle:
+            TextStyle(color: text, fontSize: 16, fontWeight: FontWeight.w500),
+        subtitleTextStyle:
+            TextStyle(color: textDim, fontSize: 14, height: 1.45),
       ),
-      dividerTheme: const DividerThemeData(color: inkLift, thickness: 1, space: 1),
+      dividerTheme:
+          const DividerThemeData(color: inkLift, thickness: 1, space: 1),
       dialogTheme: DialogThemeData(
         backgroundColor: inkSoft,
         shape: RoundedRectangleBorder(
@@ -228,7 +233,8 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: inkLift,
-        contentTextStyle: const TextStyle(color: text, fontSize: 15, height: 1.4),
+        contentTextStyle:
+            const TextStyle(color: text, fontSize: 15, height: 1.4),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Rad.inner),

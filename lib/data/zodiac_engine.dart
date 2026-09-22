@@ -294,7 +294,7 @@ String _bondPhrase(ZhiBond bond, Zhi dayZhi) => switch (bond) {
 /// 기준**이다(`test/zodiac_test.dart`가 둘의 일치를 고정한다).
 extension ProfileSigns on Profile {
   /// 달력 해 기준 띠. 사주 원국의 연지(입춘 기준)와 다를 수 있다.
-  Zhi get animalZhi => animalOfYear(birth.year);
+  Zhi get animalZhi => animalOfYear(solarBirth.year);
 
-  StarSign get star => StarSign.of(birth);
+  StarSign get star => StarSign.of(solarBirth);
 }

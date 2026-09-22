@@ -54,6 +54,20 @@ android/key.properties
 *.jks
 *.keystore
 
+# Local credentials, never Firebase's public client configuration.
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+application_default_credentials.json
+.firebase/
+
 # Firestore 규칙 테스트 의존성 (package-lock.json은 커밋한다)
 node_modules/
 

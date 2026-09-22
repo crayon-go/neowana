@@ -27,30 +27,28 @@ class _DetailScreenState extends State<DetailScreen> {
   bool _showingAd = false;
 
   Future<void> _unlock() async {
+    if (_showingAd || _unlocked) return;
     setState(() => _showingAd = true);
-
-    final earned = await AdService.instance.showRewarded();
-
-    if (!mounted) return;
-    setState(() => _showingAd = false);
-
-    if (earned) {
+    // 시작 전 재고 없음만 fail-open. 광고 취소·동의 철회와 구분한다.
+    final hadReadyAd = AdService.instance.isRewardedReady;
+    try {
+      final earned = await AdService.instance.showRewarded();
+      if (!mounted || (hadReadyAd && !earned)) return;
       await Prefs.instance.unlock(Prefs.featureDetail, widget.fortune.date);
-      if (mounted) setState(() => _unlocked = true);
-      return;
-    }
-
-    // 광고 재고가 없을 때가 실제로 자주 있다 (특히 신규 앱, 새벽 시간).
-    // 이때 사용자를 막아버리면 "고장난 앱"으로 인식되어 이탈한다.
-    // 수익보다 신뢰가 중요한 케이스라 그냥 열어준다.
-    if (!AdService.instance.isRewardedReady) {
-      await Prefs.instance.unlock(Prefs.featureDetail, widget.fortune.date);
-      if (mounted) {
-        setState(() => _unlocked = true);
+      if (!mounted) return;
+      setState(() => _unlocked = true);
+      if (!earned) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text(RewardGate.loadFailMessage)),
         );
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('해설 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')));
+      }
+    } finally {
+      if (mounted) setState(() => _showingAd = false);
     }
   }
 
@@ -90,7 +88,8 @@ class _DetailScreenState extends State<DetailScreen> {
                         children: [
                           for (final slot in d.timeline) ...[
                             _TimelineRow(slot: slot),
-                            if (slot != d.timeline.last) const SizedBox(height: Sp.lg),
+                            if (slot != d.timeline.last)
+                              const SizedBox(height: Sp.lg),
                           ],
                         ],
                       ),
@@ -117,7 +116,8 @@ class _DetailScreenState extends State<DetailScreen> {
                           const SizedBox(height: Sp.md),
                           Text(
                             d.advice,
-                            style: t.titleSmall?.copyWith(fontSize: 17, height: 1.6),
+                            style: t.titleSmall
+                                ?.copyWith(fontSize: 17, height: 1.6),
                           ),
                         ],
                       ),

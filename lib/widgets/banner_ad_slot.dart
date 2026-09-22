@@ -23,48 +23,96 @@ class _BannerAdSlotState extends State<BannerAdSlot> {
   BannerAd? _ad;
   bool _loaded = false;
   bool _requested = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    AdService.instance.requestsAllowed.addListener(_gateChanged);
+  }
+
+  void _gateChanged() {
+    _generation++;
+    _ad?.dispose();
+    _ad = null;
+    _loaded = false;
+    _requested = false;
+    if (mounted) {
+      setState(() {});
+      _request();
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_requested) {
+    _request();
+  }
+
+  void _request() {
+    if (!_requested && AdService.instance.requestsAllowed.value) {
       _requested = true;
       _load();
     }
   }
 
   Future<void> _load() async {
-    // 홈 배너는 앱과 함께 만들어져서 SDK 초기화보다 빠르다. 기다리지 않으면
-    // 크기 조회가 null을 주고 요청이 버려져 콜드 스타트마다 배너가 없다.
-    await AdService.instance.ready;
-    if (!mounted) return;
+    final generation = _generation;
+    bool current() =>
+        mounted &&
+        generation == _generation &&
+        AdService.instance.requestsAllowed.value;
+    if (!current()) return;
 
-    final width = MediaQuery.sizeOf(context).width.truncate();
-    // large anchored adaptive는 기존 적응형보다 높이가 크고 eCPM도 더 높다.
-    final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
-    if (size == null || !mounted) return;
+    try {
+      final width = MediaQuery.sizeOf(context).width.truncate();
+      // large anchored adaptive는 기존 적응형보다 높이가 크고 eCPM도 더 높다.
+      final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSize(width);
+      if (size == null || !current()) return;
 
-    final ad = BannerAd(
-      adUnitId: AdIds.banner,
-      size: size,
-      request: const AdRequest(),
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          if (mounted) setState(() => _loaded = true);
-        },
-        onAdFailedToLoad: (ad, error) {
-          ad.dispose();
-          debugPrint('배너 로드 실패: $error');
-        },
-      ),
-    );
+      final ad = BannerAd(
+        adUnitId: AdIds.banner,
+        size: size,
+        request: const AdRequest(),
+        listener: BannerAdListener(
+          onAdLoaded: (ad) {
+            if (!current() || ad != _ad) {
+              ad.dispose();
+              return;
+            }
+            setState(() => _loaded = true);
+          },
+          onAdFailedToLoad: (ad, error) {
+            ad.dispose();
+            if (current() && ad == _ad) {
+              setState(() {
+                _ad = null;
+                _loaded = false;
+              });
+            }
+            debugPrint('배너 로드 실패: $error');
+          },
+        ),
+      );
 
-    _ad = ad;
-    await ad.load();
+      _ad = ad;
+      await ad.load();
+    } catch (error) {
+      if (current()) {
+        _ad?.dispose();
+        setState(() {
+          _ad = null;
+          _loaded = false;
+        });
+      }
+      debugPrint('배너 요청 실패: $error');
+    }
   }
 
   @override
   void dispose() {
+    AdService.instance.requestsAllowed.removeListener(_gateChanged);
+    _generation++;
     _ad?.dispose();
     super.dispose();
   }
@@ -75,7 +123,9 @@ class _BannerAdSlotState extends State<BannerAdSlot> {
     if (!_loaded || ad == null) return const SizedBox.shrink();
 
     return Container(
-      color: AppTheme.ink,
+      color: Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.surface
+          : AppTheme.ink,
       width: ad.size.width.toDouble(),
       height: ad.size.height.toDouble(),
       child: AdWidget(ad: ad),

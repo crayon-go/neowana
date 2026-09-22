@@ -1,9 +1,8 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/theme.dart';
@@ -20,37 +19,60 @@ Future<ShareOutcome> shareBoundaryImage({
   required GlobalKey boundaryKey,
   required String fileName,
   required String text,
+  required Rect? sharePositionOrigin,
+  required bool Function() isCurrent,
 }) async {
   try {
-    final boundary =
-        boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) return ShareOutcome.failed;
+    if (!isCurrent()) return ShareOutcome.dismissed;
+    final boundary = boundaryKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary ||
+        !boundary.attached ||
+        sharePositionOrigin == null ||
+        sharePositionOrigin.isEmpty ||
+        !sharePositionOrigin.isFinite) {
+      return ShareOutcome.failed;
+    }
 
     // 3배로 떠야 카카오톡이 다시 압축해도 글자가 뭉개지지 않는다.
     final image = await boundary.toImage(pixelRatio: 3);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
+    final ByteData? bytes;
+    try {
+      if (!isCurrent()) return ShareOutcome.dismissed;
+      bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (!isCurrent()) return ShareOutcome.dismissed;
+    } finally {
+      image.dispose();
+    }
     if (bytes == null) return ShareOutcome.failed;
 
-    // 캐시 디렉터리라 OS가 알아서 비운다. 저장소 권한이 필요 없다.
-    final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/$fileName.png');
-    await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
-
-    final result = await SharePlus.instance.share(
-      ShareParams(files: [XFile(file.path)], text: text),
+    // 네이티브 임시 파일은 share_plus가 관리한다.
+    final params = ShareParams(
+      files: [
+        XFile.fromData(
+          bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+          mimeType: 'image/png',
+        ),
+      ],
+      fileNameOverrides: ['$fileName.png'],
+      text: text,
+      sharePositionOrigin: sharePositionOrigin,
     );
-    return result.status == ShareResultStatus.dismissed
-        ? ShareOutcome.dismissed
-        : ShareOutcome.shared;
+    if (!isCurrent()) return ShareOutcome.dismissed;
+    final result = await SharePlus.instance.share(params);
+    if (!isCurrent()) return ShareOutcome.dismissed;
+    return switch (result.status) {
+      ShareResultStatus.success => ShareOutcome.shared,
+      ShareResultStatus.dismissed => ShareOutcome.dismissed,
+      ShareResultStatus.unavailable => ShareOutcome.unconfirmed,
+    };
   } catch (_) {
     // 공유 시트가 없는 기기, 캡처 실패, 디스크 가득 — 어느 쪽이든
     // 화면이 죽는 것보다 안내 문구가 낫다.
-    return ShareOutcome.failed;
+    return isCurrent() ? ShareOutcome.failed : ShareOutcome.dismissed;
   }
 }
 
-enum ShareOutcome { shared, dismissed, failed }
+enum ShareOutcome { shared, dismissed, unconfirmed, failed }
 
 /// 공유 이미지 하단 워터마크.
 ///

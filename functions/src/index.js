@@ -1,0 +1,55 @@
+import { initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
+import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { logger } from 'firebase-functions';
+import { createDeletionService, DeletionError, failureCode } from './deletion.js';
+import { emulatorOptions } from './emulator-safety.js';
+
+const local = process.env.FUNCTIONS_EMULATOR === 'true'
+  || process.env.GCLOUD_PROJECT?.startsWith('demo-')
+  || process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST;
+initializeApp(local ? emulatorOptions() : undefined);
+const region = 'asia-northeast3';
+const logFailure = (code) => logger.error('account-deletion-failure', { code });
+const service = createDeletionService({ db: getFirestore(), auth: getAuth(), logFailure });
+
+export const requestAccountDeletion = onCall({
+  region, enforceAppCheck: false, timeoutSeconds: 30, memory: '256MiB',
+  maxInstances: 10,
+}, async (request) => {
+  try {
+    return await service.request(request);
+  } catch (error) {
+    if (error instanceof DeletionError) throw new HttpsError(error.code, error.code);
+    logFailure(failureCode(error));
+    throw new HttpsError('internal', 'Deletion request could not be accepted.');
+  }
+});
+
+export const processAccountDeletion = onDocumentCreated({
+  document: 'accountDeletionJobs/{uid}', region, retry: true,
+  timeoutSeconds: 540, memory: '256MiB', maxInstances: 10, concurrency: 4,
+}, async (event) => {
+  try {
+    await service.runJob(event.params.uid);
+  } catch (error) {
+    logFailure(failureCode(error));
+    // Retry a failed acquisition without sending the original SDK error to platform logs.
+    throw new Error('account-deletion-worker-failed');
+  }
+});
+
+export const retryAccountDeletions = onSchedule({
+  schedule: 'every 15 minutes', timeZone: 'Asia/Seoul', region,
+  timeoutSeconds: 540, memory: '512MiB', maxInstances: 1, concurrency: 1,
+}, async () => {
+  try {
+    await service.retryDueJobs();
+  } catch (error) {
+    logFailure(failureCode(error));
+    throw new Error('account-deletion-retry-failed');
+  }
+});

@@ -16,7 +16,6 @@ import '../data/saju.dart';
 import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/hit_chips.dart';
-import '../widgets/reward_gate.dart';
 import '../widgets/score_ring.dart';
 import '../widgets/ui.dart';
 import 'compat_screen.dart';
@@ -40,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _engine = FortuneEngine();
 
   late Profile _profile;
+  late final String? _accountUid;
   late DailyFortune _fortune;
   int _streak = 0;
 
@@ -55,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _accountUid = Prefs.instance.activeUid;
     _profile = Prefs.instance.profile!;
     _fortune = _engine.generate(_profile, Today.instance.date);
 
@@ -73,10 +74,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _answerYesterday(Hit hit) async {
+    if (!mounted || Prefs.instance.activeUid != _accountUid) return;
     final key = _promptKey;
     if (key == null) return;
-    await RecordStore.instance.setHit(key, hit, total: _yesterday?.total);
-    if (mounted) setState(() => _answered = true);
+    final store = RecordStore.instance;
+    try {
+      await store.setHit(key, hit);
+      if (mounted && identical(store, RecordStore.instance)) {
+        setState(() => _answered = true);
+      }
+    } catch (_) {
+      if (mounted && identical(store, RecordStore.instance)) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('기록을 저장하지 못했어요. 다시 시도해 주세요.'),
+        ));
+      }
+    }
   }
 
   Future<void> _openRecords() async {
@@ -129,22 +142,48 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _initSession() async {
-    final streak = await Prefs.instance.touchStreak(Today.instance.date);
-    if (mounted) setState(() => _streak = streak);
+    try {
+      final streak = await Prefs.instance.touchStreak(Today.instance.date);
+      if (mounted) setState(() => _streak = streak);
+    } catch (_) {
+      debugPrint('방문 기록을 저장하지 못했어요.');
+    }
 
     // 알림 권한은 운세를 이미 보여준 뒤에 요청한다.
     // 가치를 먼저 보여주면 허용률이 크게 오른다.
     await Future.delayed(const Duration(milliseconds: 2500));
     if (!mounted) return;
-    await Notifications.instance.requestPermission();
-    await Notifications.instance.scheduleDaily();
+    try {
+      if (!Prefs.instance.notifyEnabled) {
+        await Notifications.instance.cancelAll();
+        return;
+      }
+      if (ModalRoute.of(context)?.isCurrent != true ||
+          !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
+      final granted = await Notifications.instance.requestPermission();
+      if (!mounted || !Prefs.instance.notifyEnabled) return;
+      if (!granted) {
+        await Prefs.instance.setNotifyEnabled(false);
+        await Notifications.instance.cancelAll();
+        return;
+      }
+      await Notifications.instance.scheduleDaily();
+    } catch (_) {
+      debugPrint('알림을 준비하지 못했어요. 설정에서 다시 시도할 수 있어요.');
+    }
   }
 
   void _reload() {
+    if (!mounted || Prefs.instance.activeUid != _accountUid) return;
+    final profile = Prefs.instance.profile;
+    if (profile?.isValid != true) return;
     setState(() {
-      _profile = Prefs.instance.profile!;
+      _profile = profile!;
       _fortune = _engine.generate(_profile, Today.instance.date);
     });
+    widget.onProfileChanged();
   }
 
   @override
@@ -191,7 +230,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           await Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => SettingsScreen(onProfileChanged: _reload),
+                              builder: (_) =>
+                                  SettingsScreen(onProfileChanged: _reload),
                             ),
                           );
                         },
@@ -252,7 +292,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SectionHeader('세부 운세'),
                   for (final c in _fortune.categories) ...[
                     _CategoryCard(category: c),
-                    if (c != _fortune.categories.last) const SizedBox(height: Sp.md),
+                    if (c != _fortune.categories.last)
+                      const SizedBox(height: Sp.md),
                   ],
 
                   const SizedBox(height: Sp.section),
@@ -270,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: '타로 3장 뽑기',
                     subtitle: Prefs.instance.canDrawTarot(Today.instance.date)
                         ? '오늘 아직 뽑지 않았어요'
-                        : '내일 다시 뽑을 수 있어요',
+                        : '오늘의 카드 다시 보기',
                     highlight: Prefs.instance.canDrawTarot(Today.instance.date),
                     onTap: () async {
                       await Navigator.push(
@@ -312,7 +353,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
 
                   const SizedBox(height: Sp.section),
-                  const Footnote('본 서비스는 엔터테인먼트 목적으로 제공됩니다.', center: true),
+                  const Footnote(
+                      '오늘의 운세는 생년 정보와 날짜에 따라 구성한 오락용 콘텐츠예요. '
+                      '총운은 세부 점수의 평균이 아니며, 사주 원국 계산과는 별개예요.',
+                      center: true),
                 ],
               ),
             ),
@@ -334,8 +378,8 @@ class _HomeScreenState extends State<HomeScreen> {
   /// "띠별 운세 보기"보다 이쪽이 훨씬 많이 열린다.
   String _zodiacSubtitle() {
     final label = '${_profile.animalZhi.animal}띠';
-    final rank =
-        ZodiacEngine.boardOf(SignKind.animal, Today.instance.date).rankOf(label);
+    final rank = ZodiacEngine.boardOf(SignKind.animal, Today.instance.date)
+        .rankOf(label);
     return '$label 오늘 $rank위 · 12개 순위 보기';
   }
 
@@ -350,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final stats = RecordStore.instance.stats;
     if (stats.recordedDays == 0) return '운세가 맞았는지 기록해보세요';
     if (stats.hitPercent != null) {
-      return '${stats.recordedDays}일 기록 · 적중률 ${stats.hitPercent}%';
+      return '${stats.recordedDays}일 기록 · 내 평가 일치도 ${stats.hitPercent}%';
     }
     return '${stats.recordedDays}일 기록했어요';
   }
@@ -362,7 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
 /// 리워드 광고 유도 카드. 여기서는 광고를 틀지 않고 상세 화면으로 보낸다.
 ///
 /// 문구가 매출을 결정한다. 얻는 것을 앞에 놓고, 광고는 수단으로 뒤에 붙인다 —
-/// 단, **광고라는 사실과 길이는 숨기지 않는다.** 무슨 영상인지 모르면 안 누른다.
+/// 광고 시청이 필요하다는 사실과 해제 범위를 분명하게 안내한다.
 class _UnlockCard extends StatelessWidget {
   const _UnlockCard({required this.date, required this.onOpen});
 
@@ -384,11 +428,14 @@ class _UnlockCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: Sp.sm,
+                  runSpacing: Sp.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(unlocked ? '상세 운세 보기' : '오늘의 상세 운세', style: t.titleSmall),
+                    Text(unlocked ? '상세 운세 보기' : '오늘의 상세 운세',
+                        style: t.titleSmall),
                     if (unlocked) ...[
-                      const SizedBox(width: Sp.sm),
                       const Pill('열림', color: AppTheme.tierGood),
                     ],
                   ],
@@ -398,7 +445,7 @@ class _UnlockCard extends StatelessWidget {
                   unlocked
                       ? '심층 해설 · 시간대별 흐름 · 오늘의 조언'
                       : '심층 해설 · 시간대별 흐름 · 오늘의 조언\n'
-                          '${RewardGate.adDuration} 광고 한 편이면 하루 종일 열려요',
+                          '광고 후 이 해설을 오늘 자정까지 볼 수 있어요',
                   style: t.bodySmall,
                 ),
               ],
@@ -515,7 +562,8 @@ class _LuckyCard extends StatelessWidget {
                   swatch: Color(lucky.color.hex),
                 ),
               ),
-              Expanded(child: _LuckyItem(label: '숫자', value: '${lucky.number}')),
+              Expanded(
+                  child: _LuckyItem(label: '숫자', value: '${lucky.number}')),
               Expanded(child: _LuckyItem(label: '방향', value: lucky.direction)),
             ],
           ),
@@ -553,7 +601,8 @@ class _LuckyItem extends StatelessWidget {
               Container(
                 width: 12,
                 height: 12,
-                decoration: BoxDecoration(color: swatch, shape: BoxShape.circle),
+                decoration:
+                    BoxDecoration(color: swatch, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
             ],

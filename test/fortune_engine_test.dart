@@ -58,7 +58,7 @@ void main() {
       // 받아만 두고 계산에 쓰지 않으면 사용자를 속이는 셈이다.
       final unknown = engine.generate(alice, today);
       final hae = engine.generate(
-        Profile(
+        Profile.fromBirthDate(
           name: alice.name,
           birth: alice.birth,
           gender: alice.gender,
@@ -73,14 +73,14 @@ void main() {
     });
 
     test('같은 시진 안에서는 결과가 같다', () {
-      Profile at(int hour) => Profile(
+      Profile at(int hour) => Profile.fromBirthDate(
             name: alice.name,
             birth: alice.birth,
             gender: alice.gender,
             birthHour: hour,
           );
 
-      // 해시는 21~23시. 분 단위 입력이 무의미한 이유가 이것이다.
+      // 해시는 21~23시. 운세 시드는 기존 시진 단위를 유지한다.
       expect(engine.generate(at(21), today).total,
           engine.generate(at(22), today).total);
     });

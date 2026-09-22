@@ -1,60 +1,143 @@
-/// users/{uid} 문서와 계정 데이터 전체 삭제.
+/// users/{uid} 프로필 저장과 서버 계정 삭제 접수.
 library;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../core/auth_service.dart';
 import '../profile.dart';
 import '../saju_card.dart';
-import 'connection_repo.dart';
+import 'profile_remote.dart';
+
+export 'profile_remote.dart';
 
 class UserRepo {
-  UserRepo._();
-  static final instance = UserRepo._();
+  UserRepo({
+    FirebaseFirestore? db,
+    this._auth,
+    this.fetchTimeout = const Duration(seconds: 12),
+  }) : _firestore = db;
+  static final instance = UserRepo();
 
-  FirebaseFirestore get _db => FirebaseFirestore.instance;
-  String get _uid => FirebaseAuth.instance.currentUser!.uid;
+  final FirebaseFirestore? _firestore;
+  final FirebaseAuth? _auth;
+  final Duration fetchTimeout;
+  FirebaseFirestore get _db => _firestore ?? FirebaseFirestore.instance;
 
-  DocumentReference<Map<String, dynamic>> get _me =>
-      _db.collection('users').doc(_uid);
-
-  /// 로그인 직후·프로필 수정 시 호출. 생년월일 원본은 이 문서에만 산다.
-  Future<void> upsertProfile(Profile p) => _me.set({
-        ...p.toJson(),
-        'card': SajuCard.of(p).toJson(),
-      }, SetOptions(merge: true));
-
-  /// 계정 삭제 1단계 — Firestore의 내 흔적 전부.
-  /// **Auth 계정 삭제(user.delete())보다 먼저** 해야 한다. 계정이 먼저
-  /// 사라지면 규칙상 여기 있는 어떤 문서도 지울 수 없게 된다.
-  Future<void> deleteAllData() async {
-    final me = _uid;
-    final refs = <DocumentReference>[];
-
-    // 연결: 원본 + 양쪽 미러. 상대 쪽 미러도 내가 지울 수 있다(규칙 참고).
-    final links = await _me.collection('links').get();
-    for (final link in links.docs) {
-      refs
-        ..add(_db.collection('connections').doc(connIdOf(me, link.id)))
-        ..add(_db.collection('users').doc(link.id).collection('links').doc(me))
-        ..add(link.reference);
+  void _requireUser(String uid) {
+    if ((_auth ?? FirebaseAuth.instance).currentUser?.uid != uid) {
+      throw FirebaseAuthException(code: 'account-changed');
     }
+  }
 
-    final contacts = await _me.collection('contacts').get();
-    refs.addAll(contacts.docs.map((d) => d.reference));
+  Future<RemoteProfile> fetchProfile(String expectedUid) async {
+    _requireUser(expectedUid);
+    final doc = await _db
+        .collection('users')
+        .doc(expectedUid)
+        .get(
+          const GetOptions(source: Source.server),
+        )
+        .timeout(fetchTimeout, onTimeout: () {
+      throw FirebaseException(
+          plugin: 'cloud_firestore', code: 'deadline-exceeded');
+    });
+    _requireUser(expectedUid);
+    return RemoteProfile.fromData(doc.data());
+  }
 
-    final code = (await _me.get()).data()?['inviteCode'] as String?;
-    if (code != null) refs.add(_db.collection('inviteCodes').doc(code));
-
-    refs.add(_me);
-
-    // 배치 상한(500)을 피해 나눠 지운다.
-    for (var i = 0; i < refs.length; i += 400) {
-      final batch = _db.batch();
-      for (final ref in refs.skip(i).take(400)) {
-        batch.delete(ref);
+  /// [allowCreate] is only for an explicitly confirmed missing first profile.
+  /// A transaction deadline does not prove rollback; reconcile by server read.
+  Future<RemoteProfile> saveProfile(
+    Profile p, {
+    required String expectedUid,
+    required int expectedRevision,
+    Map<String, dynamic>? expectedRaw,
+    bool allowCreate = false,
+  }) async {
+    _requireUser(expectedUid);
+    final error = p.validationError;
+    if (error != null) throw FormatException(error);
+    if (expectedRevision < 0) throw ArgumentError('Invalid profile revision');
+    final expectedFingerprint =
+        expectedRaw == null ? null : RemoteProfile.fingerprint(expectedRaw);
+    final card = SajuCard.of(p).toJson();
+    final ref = _db.collection('users').doc(expectedUid);
+    final result = await _db.runTransaction((tx) async {
+      _requireUser(expectedUid);
+      final doc = await tx.get(ref);
+      _requireUser(expectedUid);
+      final current = RemoteProfile.fromData(doc.data());
+      if (current.revision != expectedRevision ||
+          (!current.exists && !allowCreate) ||
+          (current.exists && allowCreate)) {
+        throw ProfileConflictException(current);
       }
-      await batch.commit();
+      final currentFingerprint = RemoteProfile.fingerprint(current.raw);
+      if (current.exists && !doc.data()!.containsKey('profileRevision')) {
+        if (expectedFingerprint == null ||
+            currentFingerprint != expectedFingerprint) {
+          throw ProfileConflictException(current);
+        }
+      }
+      if (expectedRevision > 0 &&
+          current.matches(p) &&
+          !current.cardNeedsRepair) {
+        return current;
+      }
+      final revision = expectedRevision + 1;
+      final data = {
+        ...p.toJson(),
+        'card': card,
+        'profileRevision': revision,
+        'profileUpdatedAt': FieldValue.serverTimestamp(),
+      };
+      final oldCard = doc.data()?['card'];
+      if (oldCard is Map && oldCard.keys.any((key) => !card.containsKey(key))) {
+        // set(merge:true) retains unknown nested keys; update replaces card.
+        tx.update(ref, data);
+      } else {
+        tx.set(ref, data, SetOptions(merge: true));
+      }
+      return RemoteProfile.fromData({
+        ...p.toJson(),
+        'card': card,
+        'profileRevision': revision,
+      });
+    }, timeout: const Duration(seconds: 20));
+    _requireUser(expectedUid);
+    return result;
+  }
+
+  /// 실제 재인증/토큰 갱신 후 호출. 완료가 아닌 접수만 확인한다.
+  /// 실패·타임아웃에도 클라이언트 직접 삭제로 우회하지 않는다.
+  Future<void> requestAccountDeletion({required String expectedUid}) async {
+    AuthService.instance.requireUser(expectedUid);
+    try {
+      final result =
+          await FirebaseFunctions.instanceFor(region: 'asia-northeast3')
+              .httpsCallable(
+        'requestAccountDeletion',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 30)),
+      )
+              // Native SDK의 토큰 선택이 늦어져도 서버가 시작 UID와 비교한다.
+              .call<Object?>(<String, dynamic>{'expectedUid': expectedUid});
+      AuthService.instance.requireUser(expectedUid);
+      final data = result.data;
+      if (data is! Map || data['accepted'] != true) {
+        throw FirebaseFunctionsException(
+          code: 'unknown',
+          message: 'Deletion acceptance not confirmed',
+        );
+      }
+    } catch (error) {
+      // 서버의 확정 거부를 로컬 계정 변경(접수 여부 불명)으로 덮지 않는다.
+      if (error is! FirebaseFunctionsException ||
+          error.code != 'permission-denied') {
+        AuthService.instance.requireUser(expectedUid);
+      }
+      rethrow;
     }
   }
 }

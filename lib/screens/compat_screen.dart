@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/ad_service.dart';
+import '../core/auth_service.dart';
 import '../core/day_key.dart';
+import '../core/firebase_boot.dart';
 import '../core/prefs.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
@@ -9,6 +11,7 @@ import '../data/compatibility.dart';
 import '../data/content/compat_text.dart';
 import '../data/profile.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/birth_input.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
@@ -33,6 +36,7 @@ class CompatScreen extends StatefulWidget {
 
 class _CompatScreenState extends State<CompatScreen> {
   final _cardKey = GlobalKey();
+  final _shareButtonKey = GlobalKey();
 
   CompatResult? _result;
   late bool _unlocked =
@@ -43,15 +47,18 @@ class _CompatScreenState extends State<CompatScreen> {
   late List<Profile> _recent = Prefs.instance.partners;
 
   Future<void> _run(Profile partner) async {
+    final error = partner.validationError ?? widget.profile.validationError;
+    if (error != null) throw FormatException(error);
+    final result = compatibilityOf(
+      me: widget.profile,
+      partner: partner,
+      date: widget.date,
+    );
     await Prefs.instance.rememberPartner(partner);
     if (!mounted) return;
     setState(() {
       _recent = Prefs.instance.partners;
-      _result = compatibilityOf(
-        me: widget.profile,
-        partner: partner,
-        date: widget.date,
-      );
+      _result = result;
     });
   }
 
@@ -61,38 +68,52 @@ class _CompatScreenState extends State<CompatScreen> {
     setState(() => _recent = Prefs.instance.partners);
   }
 
-  Future<void> _openInput() async {
-    final partner = await showModalBottomSheet<Profile>(
+  Future<void> _openInput({Profile? initial}) async {
+    await showModalBottomSheet<Profile>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const _PartnerSheet(),
+      builder: (_) => _PartnerSheet(initial: initial, onSave: _run),
     );
-    if (partner != null) await _run(partner);
+  }
+
+  Future<void> _selectRecent(Profile partner) async {
+    if (!partner.isValid || partner.birthTimeNeedsReview) {
+      await _openInput(initial: partner);
+      return;
+    }
+    try {
+      await _run(partner);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('궁합을 저장하지 못했어요. 다시 시도해 주세요.')),
+      );
+    }
   }
 
   Future<void> _unlock() async {
+    if (_showingAd || _unlocked) return;
     setState(() => _showingAd = true);
-    final earned = await AdService.instance.showRewarded();
-
-    if (!mounted) return;
-    setState(() => _showingAd = false);
-
-    if (earned) {
+    // 시작 전 재고 없음만 fail-open. 광고 취소·동의 철회와 구분한다.
+    final hadReadyAd = AdService.instance.isRewardedReady;
+    try {
+      final earned = await AdService.instance.showRewarded();
+      if (!mounted || (hadReadyAd && !earned)) return;
       await Prefs.instance.unlock(Prefs.featureCompat, widget.date);
-      if (mounted) setState(() => _unlocked = true);
-      return;
-    }
-
-    // 상세운세와 같은 fail-open. 광고 재고가 없을 때 막아버리면 고장난 앱으로
-    // 보이고, 그 인식이 리워드 수익보다 비싸다.
-    if (!AdService.instance.isRewardedReady) {
-      await Prefs.instance.unlock(Prefs.featureCompat, widget.date);
-      if (mounted) {
-        setState(() => _unlocked = true);
+      if (!mounted) return;
+      setState(() => _unlocked = true);
+      if (!earned) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text(RewardGate.loadFailMessage)),
         );
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('해설 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')));
+      }
+    } finally {
+      if (mounted) setState(() => _showingAd = false);
     }
   }
 
@@ -100,18 +121,45 @@ class _CompatScreenState extends State<CompatScreen> {
     final r = _result;
     if (r == null || _sharing) return;
 
+    final prefs = Prefs.instance;
+    final uid = prefs.activeUid;
+    bool isCurrent() {
+      try {
+        return mounted &&
+            identical(prefs, Prefs.instance) &&
+            prefs.activeUid == uid &&
+            identical(_result, r) &&
+            (!FirebaseBoot.ready || AuthService.instance.user?.uid == uid);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    if (!isCurrent()) return;
+    final box = _shareButtonKey.currentContext?.findRenderObject();
+    final origin = box is RenderBox && box.attached && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
     setState(() => _sharing = true);
     final outcome = await shareBoundaryImage(
       boundaryKey: _cardKey,
       fileName: 'neowana_compat_${dayKey(r.date)}_${r.score}',
       text: '${_myLabel()} · ${_partnerLabel(r)} 궁합 ${r.score}점 — 너와 나의 운세',
+      sharePositionOrigin: origin,
+      isCurrent: isCurrent,
     );
 
+    final current = isCurrent();
     if (!mounted) return;
     setState(() => _sharing = false);
+    if (!current) return;
     if (outcome == ShareOutcome.failed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('이미지를 만들지 못했어요. 잠시 후 다시 시도해 주세요')),
+        const SnackBar(content: Text('이미지를 만들거나 공유하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+      );
+    } else if (outcome == ShareOutcome.unconfirmed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('공유 결과를 확인할 수 없어요. 선택한 앱에서 확인해 주세요.')),
       );
     }
   }
@@ -183,7 +231,7 @@ class _CompatScreenState extends State<CompatScreen> {
           for (final p in _recent) ...[
             _RecentRow(
               partner: p,
-              onTap: () => _run(p),
+              onTap: () => _selectRecent(p),
               onDelete: () => _forget(p),
             ),
             if (p != _recent.last) const SizedBox(height: Sp.sm),
@@ -197,8 +245,9 @@ class _CompatScreenState extends State<CompatScreen> {
         ),
         const SizedBox(height: Sp.lg),
         const Footnote(
-          '상대의 정보도 이 기기에만 저장되며 어디에도 전송되지 않습니다. '
-          '최근 5명까지만 남고, 목록에서 지우면 즉시 삭제됩니다.',
+          '궁합 상대는 계정별 기기 목록에 최근 5명까지 저장해요. '
+          '인연에서 가져오기를 선택하면 서버에 비공개 지인으로 등록되며, '
+          '두 목록의 삭제는 별개예요. 기기 백업은 운영체제 설정을 따릅니다.',
           center: true,
         ),
       ],
@@ -220,10 +269,12 @@ class _CompatScreenState extends State<CompatScreen> {
         ),
         const SizedBox(height: Sp.md),
         OutlinedButton.icon(
+          key: _shareButtonKey,
           onPressed: _sharing ? null : _share,
           icon: _sharing
               ? const ButtonSpinner(color: AppTheme.gold)
-              : const Icon(Icons.ios_share_rounded, size: 20, color: AppTheme.gold),
+              : const Icon(Icons.ios_share_rounded,
+                  size: 20, color: AppTheme.gold),
           label: Text(
             _sharing ? '만드는 중…' : '이미지로 공유',
             style: const TextStyle(color: AppTheme.gold),
@@ -233,7 +284,8 @@ class _CompatScreenState extends State<CompatScreen> {
 
         const SectionHeader('이 점수의 근거'),
         AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.xs),
+          padding:
+              const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.xs),
           child: Column(
             children: [
               for (final f in r.factors) ...[
@@ -245,8 +297,9 @@ class _CompatScreenState extends State<CompatScreen> {
         ),
         const SizedBox(height: Sp.md),
         const Footnote(
-          '기본 $compatBaseScore점에서 위 항목만큼 더하고 뺀 결과입니다. '
-          '근거를 밝히지 않는 궁합은 숫자놀음이라고 생각합니다.',
+          '기본 $compatBaseScore점에 위 항목을 더하고 빼며, '
+          '표시 점수는 $compatMinScore~$compatMaxScore점 범위로 제한해요. '
+          '점수는 실제 관계의 성공 확률이나 가치를 뜻하지 않아요.',
         ),
         const SizedBox(height: Sp.section),
 
@@ -311,7 +364,8 @@ class _ScoreCard extends StatelessWidget {
               Flexible(child: _Name(myLabel, sub: r.mine.animal)),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: Sp.lg),
-                child: Text('♡', style: TextStyle(color: AppTheme.gold, fontSize: 20)),
+                child: Text('♡',
+                    style: TextStyle(color: AppTheme.gold, fontSize: 20)),
               ),
               Flexible(child: _Name(partnerLabel, sub: r.theirs.animal)),
             ],
@@ -428,7 +482,8 @@ class _FactorRow extends StatelessWidget {
           const SizedBox(width: Sp.lg),
           Text(
             d > 0 ? '+$d' : '$d',
-            style: t.titleSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
+            style: t.titleSmall
+                ?.copyWith(color: color, fontWeight: FontWeight.w700),
           ),
         ],
       ),
@@ -477,7 +532,8 @@ class _DeepSection extends StatelessWidget {
               children: [
                 const Eyebrow('두 사람에게'),
                 const SizedBox(height: Sp.sm),
-                Text(result.advice, style: t.bodyLarge?.copyWith(color: AppTheme.goldSoft)),
+                Text(result.advice,
+                    style: t.bodyLarge?.copyWith(color: AppTheme.goldSoft)),
               ],
             ),
           ),
@@ -517,12 +573,14 @@ class _RecentRow extends StatelessWidget {
     return EntryTile(
       title: name,
       subtitle: '${partner.lunar ? '음력' : '양력'} '
-          '${b.year}년 ${b.month}월 ${b.day}일'
-          '${partner.birthHour == null ? '' : ' · ${partner.sajuHour!.label}'}',
+          '${b.year}년 ${partner.leapMonth ? '윤' : ''}${b.month}월 ${b.day}일'
+          '${partner.birthHour == null ? '' : ' · ${partner.birthHour}시'}'
+          '${partner.isValid ? '' : ' · 생일 확인 필요'}',
       onTap: onTap,
       trailing: IconButton(
         tooltip: '목록에서 지우기',
-        icon: const Icon(Icons.close_rounded, size: 20, color: AppTheme.textDim),
+        icon:
+            const Icon(Icons.close_rounded, size: 20, color: AppTheme.textDim),
         onPressed: onDelete,
       ),
     );
@@ -532,177 +590,102 @@ class _RecentRow extends StatelessWidget {
 /// 상대 정보 입력 시트. 온보딩과 같은 항목을 쓰지만 성별은 묻지 않는다
 /// (궁합 계산에 쓰이지 않는데 남의 정보를 더 받을 이유가 없다).
 class _PartnerSheet extends StatefulWidget {
-  const _PartnerSheet();
+  const _PartnerSheet({this.initial, required this.onSave});
+
+  final Profile? initial;
+  final Future<void> Function(Profile) onSave;
 
   @override
   State<_PartnerSheet> createState() => _PartnerSheetState();
 }
 
 class _PartnerSheetState extends State<_PartnerSheet> {
-  final _name = TextEditingController();
-  DateTime _birth = DateTime(1995, 1, 1);
-  bool _lunar = false;
-  int? _birthHour;
+  late final _name = TextEditingController(text: widget.initial?.name ?? '');
+  late final _birthInput = BirthInputController(initial: widget.initial)
+    ..addListener(_changed);
+  bool _saving = false;
+  String? _saveError;
+
+  void _changed() => setState(() => _saveError = null);
 
   @override
   void dispose() {
     _name.dispose();
+    _birthInput.dispose();
     super.dispose();
   }
 
-  Future<void> _pickBirth() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birth,
-      firstDate: DateTime(1930),
-      lastDate: DateTime.now(),
-      helpText: '상대의 생년월일',
-      initialDatePickerMode: DatePickerMode.year,
+  Future<void> _save() async {
+    if (_saving) return;
+    final profile = _birthInput.profile(
+      name: _name.text.trim(),
+      gender: widget.initial?.gender ?? Gender.unspecified,
     );
-    if (picked != null) setState(() => _birth = picked);
-  }
-
-  Future<void> _pickHour() async {
-    final picked = await showModalBottomSheet<int?>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _HourSheet(),
-    );
-    if (picked != null) {
-      setState(() => _birthHour = picked == -1 ? null : picked);
+    if (profile == null || !profile.isValid) return;
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      await widget.onSave(profile);
+      if (mounted) Navigator.pop(context, profile);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saveError = '저장에 실패했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final h = _birthHour;
+    final profile = _birthInput.profile(name: _name.text.trim());
 
     return SafeArea(
-      child: Padding(
-        // 키보드가 올라와도 입력칸이 가려지지 않게 한다.
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SingleChildScrollView(
-          padding: sheetInsets,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('상대 정보', style: t.titleMedium),
-              const SizedBox(height: Sp.xxl),
-
-              const FieldLabel('생년월일', required: true),
-              TappableField(
-                text: '${_birth.year}년 ${_birth.month}월 ${_birth.day}일',
-                icon: Icons.calendar_today_outlined,
-                fill: AppTheme.inkLift,
-                onTap: _pickBirth,
-              ),
-              const SizedBox(height: Sp.sm),
-              Row(
-                children: [
-                  SegmentChip(
-                    label: '양력',
-                    selected: !_lunar,
-                    onTap: () => setState(() => _lunar = false),
-                  ),
-                  const SizedBox(width: Sp.sm),
-                  SegmentChip(
-                    label: '음력',
-                    selected: _lunar,
-                    onTap: () => setState(() => _lunar = true),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: Sp.xxl),
-              const FieldLabel('이름 또는 별칭'),
-              TextField(
-                controller: _name,
-                maxLength: 12,
-                textInputAction: TextInputAction.done,
-                style: t.titleSmall,
-                decoration: const InputDecoration(
-                  hintText: '비워두어도 괜찮아요',
-                  counterText: '',
-                  fillColor: AppTheme.inkLift,
-                ),
-              ),
-
-              const SizedBox(height: Sp.xxl),
-              const FieldLabel('태어난 시간'),
-              TappableField(
-                text: h == null
-                    ? '모름'
-                    : '${SajuHour.of(h).label} · ${SajuHour.of(h).range}',
-                placeholder: h == null,
-                fill: AppTheme.inkLift,
-                onTap: _pickHour,
-              ),
-
-              const SizedBox(height: Sp.section),
-              FilledButton(
-                onPressed: () => Navigator.pop(
-                  context,
-                  Profile(
-                    name: _name.text.trim(),
-                    birth: _birth,
-                    // 궁합에 성별을 쓰지 않으므로 묻지 않는다.
-                    gender: Gender.unspecified,
-                    birthHour: _birthHour,
-                    lunar: _lunar,
-                  ),
-                ),
-                child: const Text('궁합 보기'),
-              ),
-            ],
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: Padding(
+          // 키보드가 올라와도 입력칸이 가려지지 않게 한다.
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HourSheet extends StatelessWidget {
-  const _HourSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.72,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Sp.page, Sp.sm, Sp.page, Sp.sm),
-              child: Text('상대가 태어난 시간',
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.only(bottom: Sp.md),
-                children: [
-                  ListTile(
-                    title: const Text('모름'),
-                    subtitle: const Text('시간을 빼고 봅니다'),
-                    onTap: () => Navigator.pop(context, -1),
+          child: SingleChildScrollView(
+            padding: sheetInsets,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('상대 정보', style: t.titleMedium),
+                const SizedBox(height: Sp.xxl),
+                BirthInputFields(controller: _birthInput),
+                const SizedBox(height: Sp.xxl),
+                const FieldLabel('이름 또는 별칭'),
+                TextField(
+                  controller: _name,
+                  onChanged: (_) => _changed(),
+                  maxLength: 12,
+                  textInputAction: TextInputAction.done,
+                  style: t.titleSmall,
+                  decoration: const InputDecoration(
+                    hintText: '비워두어도 괜찮아요',
+                    counterText: '',
+                    fillColor: AppTheme.inkLift,
                   ),
-                  for (final saju in SajuHour.values)
-                    ListTile(
-                      title: Text(saju.label),
-                      subtitle: Text(saju.range),
-                      onTap: () => Navigator.pop(context, saju.startHour),
-                    ),
-                ],
-              ),
+                ),
+                const SizedBox(height: Sp.section),
+                if (_saveError != null || profile?.validationError != null)
+                  Text(_saveError ?? profile!.validationError!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
+                FilledButton(
+                  onPressed:
+                      !_saving && profile?.isValid == true ? _save : null,
+                  child: Text(_saving ? '저장 중' : '궁합 보기'),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

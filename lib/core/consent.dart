@@ -12,60 +12,96 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 class ConsentManager {
   ConsentManager._();
 
-  /// 광고 초기화 *전에* 호출해야 한다.
-  /// 동의 정보를 못 받아도 앱은 계속 동작한다 (비개인화 광고로 fallback).
-  static Future<void> gather() async {
-    final completer = Completer<void>();
-    void finish() {
-      if (!completer.isCompleted) completer.complete();
+  static final _canRequestAds = ValueNotifier(false);
+  static ValueListenable<bool> get canRequestAds => _canRequestAds;
+  static Future<void>? _form;
+  static Future<void>? _pending;
+  static bool _privacyPending = false;
+  static int _generation = 0;
+
+  /// 실패하거나 미완료이면 광고만 보류하고 앱은 계속 사용한다.
+  static Future<void> gather() => _pending ?? _start(privacy: false);
+
+  static Future<void> _start({required bool privacy}) {
+    final generation = ++_generation;
+    _canRequestAds.value = false;
+    _privacyPending = privacy;
+    final previousForm = _form;
+    var timedOut = false;
+
+    Future<void> run() async {
+      try {
+        // 폼만 직렬화한다. 응답 없는 정보 조회가 개인정보 옵션을 막으면 안 된다.
+        if (previousForm != null) await previousForm;
+        if (generation != _generation) return;
+        FormError? formError;
+        var showForm = privacy;
+        if (!privacy) {
+          final updated = Completer<void>();
+          ConsentInformation.instance.requestConsentInfoUpdate(
+            ConsentRequestParameters(),
+            () => updated.complete(),
+            (error) => updated.completeError(error),
+          );
+          await updated.future;
+          if (generation != _generation) return;
+          showForm = await ConsentInformation.instance.isConsentFormAvailable();
+          if (generation != _generation) return;
+        }
+        if (showForm) {
+          final form = privacy
+              ? ConsentForm.showPrivacyOptionsForm((error) => formError = error)
+              : ConsentForm.loadAndShowConsentFormIfRequired(
+                  (error) => formError = error);
+          _form = form;
+          try {
+            await form;
+          } finally {
+            if (identical(_form, form)) _form = null;
+            if (timedOut && generation == _generation) {
+              _pending = null;
+              _privacyPending = false;
+            }
+          }
+        }
+        if (formError != null) throw formError!;
+        if (generation != _generation) return;
+        final allowed = await ConsentInformation.instance.canRequestAds();
+        if (generation == _generation) _canRequestAds.value = allowed;
+      } catch (error) {
+        if (generation == _generation) _canRequestAds.value = false;
+        debugPrint('동의 처리 실패: $error');
+      } finally {
+        if (generation == _generation) {
+          _pending = null;
+          _privacyPending = false;
+        }
+      }
     }
 
-    final params = ConsentRequestParameters(
-      // 디버그에서 EEA 사용자를 흉내내려면 아래를 사용한다.
-      // consentDebugSettings: ConsentDebugSettings(
-      //   debugGeography: DebugGeography.debugGeographyEea,
-      //   testIdentifiers: ['이_기기의_해시_ID'],
-      // ),
-    );
-
-    ConsentInformation.instance.requestConsentInfoUpdate(
-      params,
-      () async {
-        if (await ConsentInformation.instance.isConsentFormAvailable()) {
-          ConsentForm.loadAndShowConsentFormIfRequired((error) {
-            if (error != null) debugPrint('동의 폼 실패: ${error.message}');
-            finish();
-          });
-        } else {
-          finish();
-        }
-      },
-      (error) {
-        debugPrint('동의 정보 갱신 실패: ${error.message}');
-        finish();
-      },
-    );
-
-    // 동의 폼 때문에 앱 시작이 무한정 막히면 안 된다.
-    return completer.future.timeout(
+    // 늦은 완료는 재평가하되, 조회가 멈췄다면 명시적 재시도를 허용한다.
+    // 폼은 사용자가 읽는 중일 수 있어 콜백 전에는 중복 표시하지 않는다.
+    return _pending = run().timeout(
       const Duration(seconds: 8),
-      onTimeout: () => debugPrint('동의 처리 타임아웃 — 계속 진행'),
+      onTimeout: () {
+        timedOut = true;
+        if (generation == _generation && _form == null) {
+          _pending = null;
+          _privacyPending = false;
+        }
+        debugPrint('동의 처리 타임아웃: 광고 보류');
+      },
     );
   }
 
   /// EEA 사용자는 동의를 철회할 수 있어야 한다 (정책 요구사항).
   /// 설정 화면에서 이 값이 true일 때만 메뉴를 노출한다.
   static Future<bool> isPrivacyOptionsRequired() async {
-    final status = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus();
+    final status =
+        await ConsentInformation.instance.getPrivacyOptionsRequirementStatus();
     return status == PrivacyOptionsRequirementStatus.required;
   }
 
-  static Future<void> showPrivacyOptions() {
-    final completer = Completer<void>();
-    ConsentForm.showPrivacyOptionsForm((error) {
-      if (error != null) debugPrint('개인정보 옵션 폼 실패: ${error.message}');
-      if (!completer.isCompleted) completer.complete();
-    });
-    return completer.future;
-  }
+  static Future<void> showPrivacyOptions() =>
+      _privacyPending ? _pending! : _start(privacy: true);
 }

@@ -50,7 +50,7 @@ class SajuScreen extends StatelessWidget {
                   _SelfCard(chart: chart, profile: profile),
                   const SizedBox(height: Sp.section),
 
-                  const SectionHeader('네 기둥'),
+                  const SectionHeader('네 기둥', subtitle: '태어난 해·월·일·시를 간지로 나타낸 값이에요.'),
                   _PillarRow(chart: chart, colors: _ohaengColor),
                   if (!chart.hourKnown) ...[
                     const SizedBox(height: Sp.md),
@@ -85,7 +85,7 @@ class SajuScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Eyebrow('내 사주에 맞는 한 마디'),
+                        const Eyebrow('참고할 한마디'),
                         const SizedBox(height: Sp.md),
                         Text(advice, style: t.bodyLarge?.copyWith(color: AppTheme.goldSoft)),
                       ],
@@ -127,8 +127,8 @@ class _SelfCard extends StatelessWidget {
         children: [
           Text(
             '양력 ${b.year}년 ${b.month}월 ${b.day}일'
-            '${profile.lunar ? ' (음력 입력)' : ''}'
-            '${chart.hourKnown ? ' · ${profile.sajuHour!.label}' : ' · 시 모름'}',
+            '${profile.lunar ? (profile.leapMonth ? ' (음력 윤달 입력)' : ' (음력 입력)') : ''}'
+            '${chart.hourKnown ? ' · ${profile.birthHour}시 (${profile.sajuHour!.label})' : ' · 시 모름'}',
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.md),
@@ -149,7 +149,7 @@ class _SelfCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: Sp.md),
-              // 내 오행 캐릭터 — 인연 지도 중심에 그려지는 것과 같은 얼굴.
+              // 일간 오행의 캐릭터.
               OhaengCharacter(
                 element: self.ohaeng,
                 seed: 'center|${profile.name}',
@@ -264,8 +264,7 @@ class _OhaengBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    // 여덟 글자(시 모름이면 여섯) 중 하나에 몰려도 막대가 꽉 차지 않게 4로 나눈다.
-    const maxCount = 4;
+    final total = balance.total;
 
     return Column(
       children: [
@@ -280,7 +279,7 @@ class _OhaengBars extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
-                    value: (balance[e] / maxCount).clamp(0.0, 1.0),
+                    value: total == 0 ? 0 : balance[e] / total,
                     minHeight: 8,
                     backgroundColor: AppTheme.inkLift,
                     valueColor: AlwaysStoppedAnimation(colors[e]!),
@@ -320,12 +319,13 @@ class _NoticeCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final lines = <String>[
       '연주와 월주는 절기(節氣)를 기준으로 바뀝니다. 생일이 입춘(2월 4일경) 전이면 '
-          '사주에서는 앞 해의 간지를 씁니다. 그래서 달력 나이의 띠와 다를 수 있습니다.',
+          '사주에서는 앞 해의 간지를 씁니다. 그래서 양력 연도 기준 띠와 다를 수 있습니다.',
       if (chart.lateNightHour)
-        '밤 11시대 출생은 유파에 따라 일주가 갈립니다. 이 앱은 11시부터 다음 날 '
-            '일주로 보는 기준(정자시)을 씁니다. 다른 만세력과 하루 차이가 날 수 있습니다.',
-      '경도·균시차 보정은 적용하지 않고 입력한 시간을 그대로 씁니다. '
-          '국내 만세력 다수와 같은 기준입니다.',
+        '밤 11시대 출생은 기준에 따라 일주가 갈립니다. 이 앱은 밤 11시부터 다음 날 '
+            '일주로 계산합니다. 다른 기준의 만세력과 하루 차이가 날 수 있습니다.',
+      '한국 표준시를 기준으로 하며 출생지 경도·균시차는 보정하지 않습니다. '
+          '입력한 시의 0분으로 계산하므로 절기 경계에서는 정확한 분에 따라 결과가 달라질 수 있습니다.',
+      if (!chart.hourKnown) '시간 모름은 정오를 기준으로 계산하며 시주는 표시하지 않습니다.',
       '사주 해설은 오락 목적의 창작 콘텐츠이며 어떠한 사실도 예측하거나 '
           '보장하지 않습니다.',
     ];

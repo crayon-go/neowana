@@ -1,27 +1,83 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/profile.dart';
 import 'day_key.dart';
 
-/// 로컬 저장소 래퍼. 이 앱의 유일한 영속 계층이다.
+/// 로컬 설정과 계정별 프로필 캐시. ProfileSession이 확인한 계정을 선택한다.
 class Prefs {
-  Prefs._(this._sp);
+  Prefs._(this._sp)
+      : _values = {
+          for (final key in _sp.getKeys()) key: _sp.get(key)!,
+        };
   final SharedPreferences _sp;
+  // SharedPreferences updates its cache before disk accepts a write. Only read
+  // these committed snapshots, including after switching away and back.
+  final Map<String, Object> _values;
+  Future<void> _pending = Future<void>.value();
+  String? _activeUid;
+  final _profileChanges = ValueNotifier<int>(0);
+
+  String? get activeUid => _activeUid;
+  ValueListenable<int> get profileChanges => _profileChanges;
+
+  static String storageKey(String base, String? uid) =>
+      uid == null ? base : '$base::${Uri.encodeComponent(uid)}';
+
+  /// Omitted/null uid selects the active scope. Use storageKey(base, null)
+  /// to explicitly address guest data while an account is active.
+  String scopedKey(String base, {String? uid}) =>
+      storageKey(base, uid ?? _activeUid);
+
+  /// Memory-only selector. ProfileSession owns verified account identity.
+  Future<void> activateAccount(String? uid) async {
+    if (_activeUid == uid) return;
+    _activeUid = uid;
+    _profileChanges.value++;
+  }
+
+  Future<T> _enqueue<T>(Future<T> Function() operation) {
+    final result = _pending.then((_) => operation());
+    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  Future<void> _write(String key, Object value) async {
+    final bool saved;
+    if (value is String) {
+      saved = await _sp.setString(key, value);
+    } else if (value is bool) {
+      saved = await _sp.setBool(key, value);
+    } else if (value is int) {
+      saved = await _sp.setInt(key, value);
+    } else if (value is List<String>) {
+      saved = await _sp.setStringList(key, value);
+    } else {
+      throw StateError('Unsupported preference type');
+    }
+    if (!saved) throw StateError('설정을 저장하지 못했어요. 다시 시도해 주세요.');
+    _values[key] = value;
+  }
 
   static Prefs? _instance;
   static Prefs get instance => _instance!;
 
   static Future<void> init() async {
-    _instance = Prefs._(await SharedPreferences.getInstance());
+    final sp = await SharedPreferences.getInstance();
+    await sp.reload();
+    _instance = Prefs._(sp);
     await _instance!._migrateUnlocks();
   }
 
   static const _kProfile = 'profile';
+  static const _kProfileRecovery = 'profile_recovery_v1';
+  static const _kProfileConflicts = 'profile_conflicts_v1';
   static const _kUnlockPrefix = 'unlock_';
   static const _kLegacyUnlockedDates = 'unlocked_dates';
   static const _kNotifyHour = 'notify_hour';
+  static const _kNotifyMinutesSinceMidnight = 'notify_minutes_since_midnight';
   static const _kNotifyEnabled = 'notify_enabled';
   static const _kTarotDrawDate = 'tarot_draw_date';
   static const _kStreak = 'streak';
@@ -31,18 +87,160 @@ class Prefs {
 
   // ── 프로필 ─────────────────────────────────────────────────
 
-  Profile? get profile {
-    final raw = _sp.getString(_kProfile);
-    if (raw == null) return null;
+  Object? get _profileRaw => _values[scopedKey(_kProfile)];
+
+  static ({Profile? profile, int? revision, bool needsSync})? _parseProfile(
+      Object? raw) {
+    if (raw is! String) return null;
     try {
-      return Profile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      if (!json.containsKey('profile')) {
+        return (
+          profile: Profile.fromJson(json),
+          revision: null,
+          needsSync: true,
+        );
+      }
+      if (json['profile'] is! Map<String, dynamic> ||
+          json['needsSync'] is! bool ||
+          (json['revision'] != null && json['revision'] is! int)) {
+        return null;
+      }
+      Profile? profile;
+      try {
+        profile = Profile.fromJson(json['profile'] as Map<String, dynamic>);
+      } catch (_) {
+        // Malformed server data still has committed revision/sync metadata.
+      }
+      return (
+        profile: profile,
+        revision: json['revision'] as int?,
+        needsSync: json['needsSync'] as bool,
+      );
     } catch (_) {
-      return null; // 스키마가 바뀐 구버전 데이터는 버린다
+      return null;
     }
   }
 
-  Future<void> saveProfile(Profile p) =>
-      _sp.setString(_kProfile, jsonEncode(p.toJson()));
+  static String? _validationError(Profile p) {
+    try {
+      return p.validationError;
+    } catch (_) {
+      return '프로필 정보를 확인하고 다시 입력해 주세요.';
+    }
+  }
+
+  /// Calendar-invalid drafts remain readable so that the user can repair them.
+  Profile? get profile => _parseProfile(_profileRaw)?.profile;
+  bool get hasProfileData => _profileRaw != null;
+  bool get profileNeedsSync => _parseProfile(_profileRaw)?.needsSync ?? false;
+  int? get profileRevision => _parseProfile(_profileRaw)?.revision;
+  String? get profileError {
+    if (!hasProfileData) return null;
+    final p = profile;
+    return p == null
+        ? '저장된 프로필을 읽지 못했어요. 정보를 다시 입력해 주세요.'
+        : _validationError(p);
+  }
+
+  Future<void> saveProfile(Profile p,
+      {bool needsSync = true, int? revision}) async {
+    final error = _validationError(p);
+    if (error != null) throw FormatException(error);
+    return _commitProfileData(p.toJson(),
+        needsSync: needsSync, revision: revision, server: false);
+  }
+
+  Future<void> restoreProfile(Profile p, {required int revision}) =>
+      cacheServerProfile(p, revision: revision);
+
+  Future<void> cacheServerProfile(Profile p, {int? revision}) =>
+      cacheServerProfileData(p.toJson(), revision: revision);
+
+  /// Preserve JSON fields verbatim, even when Profile.fromJson rejects them.
+  Future<void> cacheServerProfileData(Map<String, dynamic> data,
+          {int? revision}) =>
+      _commitProfileData(data,
+          needsSync: false, revision: revision, server: true);
+
+  /// Back up a remote version before keeping/editing the local version.
+  /// Does not replace the active profile or notify profile listeners.
+  Future<void> preserveProfileSource(Map<String, dynamic> data,
+      {int? revision}) async {
+    final uid = _activeUid;
+    final raw = _profileEnvelope(data, needsSync: false, revision: revision);
+    return _enqueue(() => _backupProfile(raw, uid));
+  }
+
+  static String _profileEnvelope(Map<String, dynamic> data,
+      {required bool needsSync, required int? revision}) {
+    try {
+      return jsonEncode({
+        'profile': data,
+        'revision': revision,
+        'needsSync': needsSync,
+      }, toEncodable: (_) {
+        throw const FormatException('Unsupported JSON value');
+      });
+    } catch (_) {
+      throw const FormatException('프로필 원본에 저장할 수 없는 형식이 있어요.');
+    }
+  }
+
+  Future<void> _backupProfile(Object raw, String? uid) async {
+    if (raw is! String) {
+      throw StateError('저장된 프로필의 형식을 보존할 수 없어요.');
+    }
+    final recoveryKey = storageKey(_kProfileRecovery, uid);
+    final conflictsKey = storageKey(_kProfileConflicts, uid);
+    final recovery = _values[recoveryKey];
+    final conflicts = _values[conflictsKey];
+    if ((recovery != null && recovery is! String) ||
+        (conflicts != null && conflicts is! List<String>)) {
+      throw StateError('프로필 원본보관공간을 확인해 주세요. 저장 형식이 올바르지 않아요.');
+    }
+    final entries = conflicts as List<String>? ?? const <String>[];
+    if (recovery == raw || entries.contains(raw)) return;
+    if (recovery == null) {
+      await _write(recoveryKey, raw);
+    } else {
+      if (entries.length >= 10) {
+        throw StateError('프로필 원본보관공간을 확인해 주세요. 기존 원본은 자동 삭제하지 않아요.');
+      }
+      await _write(conflictsKey, [...entries, raw]);
+    }
+  }
+
+  Future<void> _commitProfileData(Map<String, dynamic> data,
+      {required bool needsSync,
+      required int? revision,
+      required bool server}) async {
+    final uid = _activeUid;
+    final key = storageKey(_kProfile, uid);
+    final next =
+        _profileEnvelope(data, needsSync: needsSync, revision: revision);
+    final nextProfile = _parseProfile(next)?.profile;
+    return _enqueue(() async {
+      final raw = _values[key];
+      final old = _parseProfile(raw);
+      final oldProfile = old?.profile;
+      final sameProfile = oldProfile != null &&
+          nextProfile != null &&
+          mapEquals(oldProfile.toJson(), nextProfile.toJson());
+      if (raw != null &&
+          (oldProfile == null ||
+              _validationError(oldProfile) != null ||
+              (server &&
+                  !sameProfile &&
+                  (old!.needsSync ||
+                      nextProfile == null ||
+                      _validationError(nextProfile) != null)))) {
+        await _backupProfile(raw, uid);
+      }
+      await _write(key, next);
+      if (_activeUid == uid) _profileChanges.value++;
+    });
+  }
 
   // ── 리워드 광고 잠금 해제 ───────────────────────────────────
   //
@@ -59,28 +257,34 @@ class Prefs {
   static const featureRelation = 'relation';
 
   bool isUnlocked(String feature, DateTime date) =>
-      (_sp.getStringList(_kUnlockPrefix + feature) ?? const [])
+      (_values[scopedKey(_kUnlockPrefix + feature)] as List<String>? ??
+              const [])
           .contains(dayKey(date));
 
-  Future<void> unlock(String feature, DateTime date) async {
-    final storageKey = _kUnlockPrefix + feature;
-    final list = _sp.getStringList(storageKey) ?? <String>[];
-    final key = dayKey(date);
-    if (list.contains(key)) return;
-    list.add(key);
-    // 최근 14일만 유지 — 무한히 쌓일 필요가 없다
-    if (list.length > 14) list.removeRange(0, list.length - 14);
-    await _sp.setStringList(storageKey, list);
+  Future<void> unlock(String feature, DateTime date) {
+    final key = scopedKey(_kUnlockPrefix + feature);
+    return _enqueue(() async {
+      final list = List<String>.of(_values[key] as List<String>? ?? []);
+      final dateKey = dayKey(date);
+      if (list.contains(dateKey)) return;
+      list.add(dateKey);
+      // 최근 14일만 유지 — 무한히 쌓일 필요가 없다
+      if (list.length > 14) list.removeRange(0, list.length - 14);
+      await _write(key, list);
+    });
   }
 
   /// 기능별로 나뉘기 전에 저장된 값을 상세운세 쪽으로 한 번 옮긴다.
   Future<void> _migrateUnlocks() async {
-    final legacy = _sp.getStringList(_kLegacyUnlockedDates);
-    if (legacy == null) return;
-    if (_sp.getStringList(_kUnlockPrefix + featureDetail) == null) {
-      await _sp.setStringList(_kUnlockPrefix + featureDetail, legacy);
+    final legacy = _values[_kLegacyUnlockedDates];
+    if (legacy is! List<String>) return;
+    if (!_values.containsKey(_kUnlockPrefix + featureDetail)) {
+      await _write(_kUnlockPrefix + featureDetail, legacy);
     }
-    await _sp.remove(_kLegacyUnlockedDates);
+    if (!await _sp.remove(_kLegacyUnlockedDates)) {
+      throw StateError('잠금 해제 기록을 옮기지 못했어요.');
+    }
+    _values.remove(_kLegacyUnlockedDates);
   }
 
   // ── 궁합 상대 목록 ─────────────────────────────────────────
@@ -94,81 +298,143 @@ class Prefs {
   static const partnerLimit = 5;
 
   List<Profile> get partners {
-    final raw = _sp.getStringList(_kPartners) ?? const <String>[];
+    final raw = _partnerEntries(scopedKey(_kPartners));
     final out = <Profile>[];
     for (final s in raw) {
-      try {
-        out.add(Profile.fromJson(jsonDecode(s) as Map<String, dynamic>));
-      } catch (_) {
-        // 한 항목이 깨져도 나머지는 살린다
-      }
+      final p = _parsePartner(s);
+      if (p != null) out.add(p);
     }
     return out;
   }
 
-  /// 최근 본 상대를 목록 맨 앞에 올린다. 이름과 생일이 같으면 같은 사람으로
-  /// 보고 갱신한다(시간만 나중에 채워 넣는 경우가 흔하다).
-  Future<void> rememberPartner(Profile p) async {
-    final key = '${p.name}|${dayKey(p.birth)}';
-    final kept = partners.where((o) => '${o.name}|${dayKey(o.birth)}' != key);
-    final next = [p, ...kept].take(partnerLimit).toList();
-    await _sp.setStringList(
-      _kPartners,
-      next.map((o) => jsonEncode(o.toJson())).toList(),
-    );
+  List<String> _partnerEntries(String key) {
+    final raw = _values[key];
+    if (raw == null) return const [];
+    if (raw is! List<String>) {
+      throw StateError('저장된 상대 목록의 형식을 확인해 주세요.');
+    }
+    return raw;
   }
 
-  Future<void> forgetPartner(Profile p) async {
-    final key = '${p.name}|${dayKey(p.birth)}';
-    final next = partners
-        .where((o) => '${o.name}|${dayKey(o.birth)}' != key)
-        .map((o) => jsonEncode(o.toJson()))
-        .toList();
-    await _sp.setStringList(_kPartners, next);
+  static Profile? _parsePartner(String raw) {
+    try {
+      final p = Profile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return _validationError(p) == null ? p : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static bool _samePartner(Profile a, Profile b) =>
+      a.name == b.name &&
+      a.birth.dateKey == b.birth.dateKey &&
+      a.lunar == b.lunar &&
+      a.leapMonth == b.leapMonth;
+
+  /// 최근 본 상대를 목록 맨 앞에 올린다. 이름, 달력과 생일이 같으면 같은 사람으로
+  /// 보고 갱신한다(시간만 나중에 채워 넣는 경우가 흔하다).
+  Future<void> rememberPartner(Profile p) async {
+    final key = scopedKey(_kPartners);
+    final error = _validationError(p);
+    if (error != null) throw FormatException(error);
+    return _enqueue(() async {
+      final next = [jsonEncode(p.toJson())];
+      var validCount = 1;
+      for (final raw in _partnerEntries(key)) {
+        final old = _parsePartner(raw);
+        if (old == null) {
+          next.add(
+              raw); // Unreadable entries are not part of the five-item cap.
+        } else if (!_samePartner(old, p) && validCount < partnerLimit) {
+          next.add(raw);
+          validCount++;
+        }
+      }
+      await _write(key, next);
+    });
+  }
+
+  Future<void> forgetPartner(Profile p) {
+    final key = scopedKey(_kPartners);
+    return _enqueue(() async {
+      final next = _partnerEntries(key).where((raw) {
+        final old = _parsePartner(raw);
+        return old == null || !_samePartner(old, p);
+      }).toList();
+      await _write(key, next);
+    });
   }
 
   /// 첫 로그인 때 궁합 상대 목록을 인연 지도 연락처로 가져갈지 한 번만 묻는다.
-  bool get partnersImported => _sp.getBool(_kPartnersImported) ?? false;
-  Future<void> markPartnersImported() => _sp.setBool(_kPartnersImported, true);
+  bool get partnersImported =>
+      _values[scopedKey(_kPartnersImported)] as bool? ?? false;
+  Future<void> markPartnersImported() {
+    final key = scopedKey(_kPartnersImported);
+    return _enqueue(() => _write(key, true));
+  }
 
   // ── 타로 1일 1회 ───────────────────────────────────────────
 
   bool canDrawTarot(DateTime date) =>
-      _sp.getString(_kTarotDrawDate) != dayKey(date);
+      _values[scopedKey(_kTarotDrawDate)] != dayKey(date);
 
-  Future<void> markTarotDrawn(DateTime date) =>
-      _sp.setString(_kTarotDrawDate, dayKey(date));
+  Future<void> markTarotDrawn(DateTime date) {
+    final key = scopedKey(_kTarotDrawDate);
+    return _enqueue(() => _write(key, dayKey(date)));
+  }
 
   // ── 알림 설정 ──────────────────────────────────────────────
 
-  bool get notifyEnabled => _sp.getBool(_kNotifyEnabled) ?? true;
-  Future<void> setNotifyEnabled(bool v) => _sp.setBool(_kNotifyEnabled, v);
+  bool get notifyEnabled => _values[_kNotifyEnabled] as bool? ?? true;
+  Future<void> setNotifyEnabled(bool v) =>
+      _enqueue(() => _write(_kNotifyEnabled, v));
 
-  int get notifyHour => _sp.getInt(_kNotifyHour) ?? 8;
-  Future<void> setNotifyHour(int h) => _sp.setInt(_kNotifyHour, h);
+  int get _notifyMinutesSinceMidnight {
+    final minutes = _values[_kNotifyMinutesSinceMidnight];
+    if (minutes is int && minutes >= 0 && minutes < 24 * 60) return minutes;
+    final hour = _values[_kNotifyHour];
+    return (hour is int && hour >= 0 && hour < 24 ? hour : 8) * 60;
+  }
+
+  int get notifyHour => _notifyMinutesSinceMidnight ~/ 60;
+  int get notifyMinute => _notifyMinutesSinceMidnight % 60;
+
+  Future<void> setNotifyTime(int hour, int minute) async {
+    RangeError.checkValueInInterval(hour, 0, 23, 'hour');
+    RangeError.checkValueInInterval(minute, 0, 59, 'minute');
+    return _enqueue(
+        () => _write(_kNotifyMinutesSinceMidnight, hour * 60 + minute));
+  }
+
+  Future<void> setNotifyHour(int h) => setNotifyTime(h, notifyMinute);
 
   // ── 연속 출석 ──────────────────────────────────────────────
   //
   // 연속 방문일 표시는 붙이는 비용이 거의 없는데 리텐션 효과가 크다.
   // "3일 연속"을 본 사용자는 4일째에 돌아올 이유가 하나 더 생긴다.
 
-  int get streak => _sp.getInt(_kStreak) ?? 0;
+  int get streak => _values[scopedKey(_kStreak)] as int? ?? 0;
 
   /// 마지막 방문일 키. [touchStreak]가 오늘로 덮어쓰기 **전에** 읽어야
   /// "어제 앱을 열었는가"를 판단할 수 있다.
-  String? get lastOpenKey => _sp.getString(_kLastOpen);
+  String? get lastOpenKey => _values[scopedKey(_kLastOpen)] as String?;
 
   /// 앱 진입 시 한 번 호출. 갱신된 연속일수를 돌려준다.
-  Future<int> touchStreak(DateTime today) async {
-    final last = _sp.getString(_kLastOpen);
-    final todayKey = dayKey(today);
-    if (last == todayKey) return streak;
+  Future<int> touchStreak(DateTime today) {
+    final lastKey = scopedKey(_kLastOpen);
+    final streakKey = scopedKey(_kStreak);
+    return _enqueue(() async {
+      final last = _values[lastKey];
+      final todayKey = dayKey(today);
+      final count = _values[streakKey] as int? ?? 0;
+      if (last == todayKey) return count;
 
-    final yesterdayKey = dayKey(today.subtract(const Duration(days: 1)));
-    final next = (last == yesterdayKey) ? streak + 1 : 1;
+      final yesterdayKey = dayKey(today.subtract(const Duration(days: 1)));
+      final next = (last == yesterdayKey) ? count + 1 : 1;
 
-    await _sp.setInt(_kStreak, next);
-    await _sp.setString(_kLastOpen, todayKey);
-    return next;
+      await _write(streakKey, next);
+      await _write(lastKey, todayKey);
+      return next;
+    });
   }
 }

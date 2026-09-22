@@ -3,39 +3,89 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../core/theme.dart';
+import '../../core/auth_service.dart';
+import '../../core/inyeon_theme.dart';
+import '../../core/prefs.dart';
 import '../../data/profile.dart';
+import '../../data/remote/connection_repo.dart';
 import '../../data/remote/invite_repo.dart';
-import '../../widgets/ui.dart';
+import '../../widgets/contact_ui.dart';
+import '../profile_gate.dart';
 
-/// 초대 — 내 코드 보여주기 + 받은 코드 입력하기.
-///
-/// 딥링크 대신 6자 코드를 쓴다. Firebase Dynamic Links는 종료됐고,
-/// 코드는 말로도 전화로도 전달되는 가장 낮은 마찰의 통로다.
-/// QR은 표시만 한다 — 스캔 기능을 넣으면 카메라 권한이 생겨
-/// 스토어 심사 항목만 늘어난다(상대가 코드를 눈으로 읽으면 된다).
-class InviteScreen extends StatefulWidget {
+/// 코드로 연결하고, QR은 선택적으로 표시한다. 앱 내 스캔 기능은 없다.
+class InviteScreen extends StatelessWidget {
   const InviteScreen({super.key, required this.profile});
 
   final Profile profile;
 
   @override
-  State<InviteScreen> createState() => _InviteScreenState();
+  Widget build(BuildContext context) =>
+      InyeonTheme.wrap(_InviteContent(profile: profile));
 }
 
-class _InviteScreenState extends State<InviteScreen> {
-  final _codeInput = TextEditingController();
-  String? _myCode;
-  bool _redeeming = false;
+class _InviteContent extends StatefulWidget {
+  const _InviteContent({required this.profile});
+  final Profile profile;
 
   @override
-  void initState() {
-    super.initState();
-    InviteRepo.instance.ensureMyCode(widget.profile).then((code) {
-      if (mounted) setState(() => _myCode = code);
-    }).catchError((e) {
-      if (mounted) _toast('초대코드를 불러오지 못했어요. 네트워크를 확인해 주세요.');
+  State<_InviteContent> createState() => _InviteScreenState();
+}
+
+class _InviteScreenState extends State<_InviteContent> {
+  final _codeInput = TextEditingController();
+  final _shareKey = GlobalKey();
+  String? _viewerUid;
+  bool _started = false;
+  String? _myCode;
+  bool _loadingCode = false;
+  String? _codeError;
+  bool _redeeming = false;
+  bool _sending = false;
+  InviteException? _incomplete;
+  String? _connectionNotice;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      // An open screen never adopts a later account's identity or invitation.
+      _viewerUid = ProfileSessionScope.of(context)?.uid;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadCode();
+      });
+    }
+  }
+
+  bool get _canUseInvite {
+    if (!mounted || _viewerUid == null) return false;
+    final session = ProfileSessionScope.of(context);
+    return session?.canUseSocial == true &&
+        session?.uid == _viewerUid &&
+        Prefs.instance.activeUid == _viewerUid &&
+        AuthService.instance.user?.uid == _viewerUid;
+  }
+
+  Future<void> _loadCode() async {
+    if (_loadingCode || !_canUseInvite) return;
+    setState(() {
+      _loadingCode = true;
+      _codeError = null;
     });
+    try {
+      final code =
+          await InviteRepo.instance.ensureMyCode(expectedUid: _viewerUid!);
+      if (!_canUseInvite) return;
+      setState(() => _myCode = code);
+    } on InviteException catch (error) {
+      if (_canUseInvite) setState(() => _codeError = contactUserError(error));
+    } catch (_) {
+      if (_canUseInvite) {
+        setState(() => _codeError = '초대코드를 불러오지 못했어요. 계정과 네트워크 상태를 확인해 주세요.');
+      }
+    } finally {
+      if (mounted) setState(() => _loadingCode = false);
+    }
   }
 
   @override
@@ -45,42 +95,125 @@ class _InviteScreenState extends State<InviteScreen> {
   }
 
   void _toast(String message) {
-    if (!mounted) return;
+    if (!_canUseInvite) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _copy() async {
     final code = _myCode;
-    if (code == null) return;
-    await Clipboard.setData(ClipboardData(text: code));
-    _toast('초대코드를 복사했어요');
+    if (code == null || _sending || !_canUseInvite) return;
+    setState(() => _sending = true);
+    try {
+      await Clipboard.setData(ClipboardData(text: code));
+      if (!_canUseInvite) return;
+      _toast('초대코드를 복사했어요');
+    } catch (_) {
+      _toast('복사하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _share() async {
     final code = _myCode;
-    if (code == null) return;
+    if (code == null || _sending || !_canUseInvite) return;
     final name = widget.profile.name.isEmpty ? '친구' : widget.profile.name;
-    await SharePlus.instance.share(ShareParams(
-      text: '$name님이 \'너와 나의 운세\'에 초대했어요.\n'
-          '앱에서 초대코드 [$code]를 입력하면 우리 둘의 오늘 궁합과 '
-          '인연 지도를 볼 수 있어요.\n'
-          'https://play.google.com/store/apps/details?id=com.mintchoco.neowana',
-    ));
+    final box = _shareKey.currentContext?.findRenderObject() as RenderBox?;
+    final origin = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    setState(() => _sending = true);
+    try {
+      final result = await SharePlus.instance.share(ShareParams(
+        text: '$name님이 \'너와 나의 운세\'에 초대했어요.\n'
+            '앱에서 초대코드 [$code]를 입력하면 우리 둘의 궁합과 '
+            '인연 지도를 볼 수 있어요.\n'
+            'https://play.google.com/store/apps/details?id=com.mintchoco.neowana',
+        sharePositionOrigin: origin,
+      ));
+      if (!_canUseInvite) return;
+      if (result.status == ShareResultStatus.success) _toast('초대코드를 공유했어요');
+    } catch (_) {
+      _toast('초대코드를 보내지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _redeem() async {
-    if (_redeeming) return;
+    if (_redeeming || !_canUseInvite) return;
     setState(() => _redeeming = true);
     try {
-      final owner =
-          await InviteRepo.instance.redeem(_codeInput.text, widget.profile);
-      if (!mounted) return;
-      Navigator.pop(context, owner.name);
+      final owner = await InviteRepo.instance
+          .redeem(_codeInput.text, expectedUid: _viewerUid!);
+      if (!mounted || !_canUseInvite) return;
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context, owner.name);
+      }
     } on InviteException catch (e) {
-      _toast(e.message);
+      if (_canUseInvite) {
+        setState(() {
+          _incomplete =
+              e.reason == InviteFailure.incompleteConnection ? e : null;
+          _connectionNotice = contactUserError(e);
+        });
+      }
     } catch (_) {
-      _toast('연결에 실패했어요. 잠시 후 다시 시도해 주세요.');
+      if (_canUseInvite) {
+        setState(() =>
+            _connectionNotice = '연결 결과를 아직 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.');
+      }
+    } finally {
+      if (mounted) setState(() => _redeeming = false);
+    }
+  }
+
+  Future<void> _cleanConnection() async {
+    final issue = _incomplete;
+    final uid = _viewerUid;
+    if (_redeeming ||
+        !_canUseInvite ||
+        issue?.incompletePeerUid == null ||
+        uid == null) {
+      return;
+    }
+    setState(() => _redeeming = true);
+    try {
+      final baseline = await ConnectionRepo.instance
+          .prepareDisconnect(issue!.incompletePeerUid!, expectedUid: uid);
+      if (!mounted || !_canUseInvite) return;
+      final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => ContactOwnerView(
+              uid: uid,
+              builder: (context, canWrite) => AlertDialog(
+                    title: const Text('연결 정보를 정리할까요?'),
+                    content: Text(
+                        '현재 서버에서 다시 확인한 ${issue.safePeerName ?? '상대방'}님과의 연결을 정리해요. 연결 원본과 양쪽 목록의 연결 정보를 모두 삭제해요. 입력한 코드는 유지되며, 정리 후 직접 연결 버튼을 눌러야 다시 연결돼요.'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(dialog, false),
+                          child: const Text('돌아가기')),
+                      TextButton(
+                          onPressed: canWrite
+                              ? () => Navigator.pop(dialog, true)
+                              : null,
+                          child: const Text('연결 정보 정리')),
+                    ],
+                  )));
+      if (confirmed != true || !_canUseInvite) return;
+      await ConnectionRepo.instance.disconnect(issue.incompletePeerUid!,
+          baseline: baseline, expectedUid: uid);
+      if (!_canUseInvite) return;
+      setState(() {
+        _incomplete = null;
+        _connectionNotice = '연결 정보를 정리했어요. 코드를 확인하고 연결 버튼을 다시 눌러 주세요.';
+      });
+    } catch (error) {
+      if (_canUseInvite) {
+        setState(() => _connectionNotice = contactUserError(error));
+      }
     } finally {
       if (mounted) setState(() => _redeeming = false);
     }
@@ -89,124 +222,149 @@ class _InviteScreenState extends State<InviteScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final code = _myCode;
+    final colors = Theme.of(context).colorScheme;
+    final session = ProfileSessionScope.of(context);
+    final canUse = _canUseInvite;
+    final code = canUse ? _myCode : null;
 
     return Scaffold(
       appBar: AppBar(title: const Text('인연 초대')),
-      body: SafeArea(
-        child: ListView(
-          padding: Sp.pageInsets,
-          children: [
-            // ── 내 코드 ────────────────────────────────
-            AppCard(
-              accent: true,
-              padding: const EdgeInsets.all(Sp.xxl),
-              child: Column(
-                children: [
-                  const Eyebrow('내 초대코드'),
-                  const SizedBox(height: Sp.md),
-                  if (code == null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: Sp.xl),
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    )
-                  else ...[
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: _copy,
-                        borderRadius: BorderRadius.circular(Rad.inner),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Sp.lg,
-                            vertical: Sp.sm,
+      body: ContactOwnerView(
+          uid: _viewerUid ?? '',
+          builder: (context, _) => SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+                      children: [
+                        Text('코드로 인연을 연결해요', style: t.headlineSmall),
+                        const SizedBox(height: 10),
+                        Text('내 코드를 보내거나, 상대방에게 받은 코드를 입력해 주세요.',
+                            style: t.bodyLarge),
+                        const SizedBox(height: 28),
+                        if (!canUse)
+                          ProfileNotice(
+                            message: session?.error ??
+                                '계정과 서버 프로필을 확인한 뒤 초대 화면을 다시 열어 주세요.',
+                            session: session,
+                          )
+                        else ...[
+                          Material(
+                            color: colors.surfaceContainer,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text('내 초대코드', style: t.titleMedium),
+                                    const SizedBox(height: 16),
+                                    if (_codeError != null) ...[
+                                      Text(_codeError!, style: t.bodyMedium),
+                                      const SizedBox(height: 12),
+                                      OutlinedButton(
+                                          onPressed: _loadCode,
+                                          child: const Text('다시 시도')),
+                                    ] else if (_loadingCode)
+                                      const Center(
+                                          child: CircularProgressIndicator())
+                                    else if (code == null)
+                                      OutlinedButton(
+                                          onPressed: _loadCode,
+                                          child: const Text('내 초대코드 확인'))
+                                    else ...[
+                                      Semantics(
+                                        label: '내 초대코드 $code',
+                                        excludeSemantics: true,
+                                        child: Wrap(
+                                          spacing: 8,
+                                          runSpacing: 4,
+                                          children: [
+                                            for (final character
+                                                in code.split(''))
+                                              Text(character,
+                                                  style: t.headlineLarge
+                                                      ?.copyWith(
+                                                          color:
+                                                              colors.primary)),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 20),
+                                      OutlinedButton(
+                                        onPressed: _sending ? null : _copy,
+                                        child: const Text('초대코드 복사'),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      FilledButton(
+                                        key: _shareKey,
+                                        onPressed: _sending ? null : _share,
+                                        child: const Text('초대코드 보내기'),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      ExpansionTile(
+                                        tilePadding: EdgeInsets.zero,
+                                        title: Text('QR 코드 보기',
+                                            style: t.bodyLarge),
+                                        children: [
+                                          QrImageView(
+                                              data: code,
+                                              size: 132,
+                                              backgroundColor: Colors.white),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                              '초대코드를 표시하는 QR이에요. 앱 내 스캔 기능은 없어요.',
+                                              style: t.bodySmall),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                )),
                           ),
-                          child: Text(
-                            code.split('').join(' '),
-                            style: const TextStyle(
-                              color: AppTheme.goldSoft,
-                              fontSize: 36,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 2,
+                          const SizedBox(height: 28),
+                          Text('받은 초대코드가 있나요?', style: t.titleMedium),
+                          const SizedBox(height: 16),
+                          TextField(
+                            enabled: !_redeeming,
+                            controller: _codeInput,
+                            textCapitalization: TextCapitalization.characters,
+                            maxLength: InviteRepo.codeLength,
+                            autocorrect: false,
+                            style: t.titleMedium,
+                            decoration: const InputDecoration(
+                              labelText: '초대코드',
+                              floatingLabelBehavior:
+                                  FloatingLabelBehavior.always,
+                              hintText: 'ABCDEF',
+                              counterText: '',
                             ),
                           ),
+                          const SizedBox(height: 12),
+                          FilledButton(
+                            onPressed: _redeeming ? null : _redeem,
+                            child: Text(_redeeming ? '연결 중' : '초대코드로 연결'),
+                          ),
+                          if (_connectionNotice != null)
+                            Text(_connectionNotice!),
+                          if (_incomplete?.incompletePeerUid != null)
+                            OutlinedButton(
+                                onPressed: _redeeming ? null : _cleanConnection,
+                                child: const Text('연결 정보 정리')),
+                        ],
+                        const SizedBox(height: 24),
+                        Text(
+                          '연결하면 이름과 사주 요약(일간·띠·오행)이 상대에게 공유돼요. '
+                          '상대의 연결된 친구도 지도에서 내 이름과 요약을 볼 수 있어요. '
+                          '생년월일 원본은 공개되지 않아요.',
+                          style: t.bodySmall,
                         ),
-                      ),
-                    ),
-                    Text('탭하면 복사돼요', style: t.labelSmall),
-                    const SizedBox(height: Sp.xl),
-                    Container(
-                      padding: const EdgeInsets.all(Sp.md),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(Rad.inner),
-                      ),
-                      child: QrImageView(
-                        data: code,
-                        size: 140,
-                        backgroundColor: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: Sp.xl),
-                    FilledButton.icon(
-                      onPressed: _share,
-                      icon: const Icon(Icons.ios_share_rounded, size: 20),
-                      label: const Text('초대장 보내기'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-
-            const SizedBox(height: Sp.section),
-
-            // ── 받은 코드 입력 ─────────────────────────
-            const SectionHeader('받은 초대코드가 있나요?'),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _codeInput,
-                    textCapitalization: TextCapitalization.characters,
-                    maxLength: InviteRepo.codeLength,
-                    style: const TextStyle(
-                      color: AppTheme.text,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 3,
-                    ),
-                    decoration: const InputDecoration(
-                      counterText: '',
-                      hintText: 'ABC123',
-                      hintStyle: TextStyle(
-                        color: AppTheme.textDim,
-                        fontSize: 20,
-                        letterSpacing: 3,
-                      ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(width: Sp.md),
-                FilledButton(
-                  onPressed: _redeeming ? null : _redeem,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(96, 56),
-                    padding: const EdgeInsets.symmetric(horizontal: Sp.xl),
-                  ),
-                  child: _redeeming ? const ButtonSpinner() : const Text('연결'),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: Sp.xxl),
-            const Footnote(
-              '연결되면 서로의 지도에 상대가 나타나고, 이름과 사주 요약'
-              '(일간·띠·오행)이 공유돼요. 생년월일은 공개되지 않아요.',
-            ),
-          ],
-        ),
-      ),
+              )),
     );
   }
 }

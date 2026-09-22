@@ -7,6 +7,8 @@ import 'package:neowana/data/profile.dart';
 import 'package:neowana/data/record_stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'record_test_support.dart';
+
 DayRecord _rec(String key, {Hit? hit, String? diary, int? total}) =>
     DayRecord(key: key, hit: hit, diary: diary, total: total);
 
@@ -86,9 +88,9 @@ void main() {
       expect(_rec('20260822', diary: '').toJson(), isEmpty);
     });
 
-    test('모르는 hit 값은 null로 떨어진다 (구버전 데이터 방어)', () {
-      final back = DayRecord.fromJson('20260822', {'h': 'maybe'});
-      expect(back.hit, isNull);
+    test('모르는 hit 값은 원본 보존을 위해 파싱을 거부한다', () {
+      expect(() => DayRecord.fromJson('20260822', {'h': 'maybe'}),
+          throwsFormatException);
     });
 
     test('date는 키를 되돌린다', () {
@@ -97,9 +99,9 @@ void main() {
   });
 
   group('RecordStore — 저장', () {
+    late RecordPreferencesFake fake;
     setUp(() async {
-      SharedPreferences.setMockInitialValues({});
-      await Prefs.init();
+      fake = RecordPreferencesFake({})..install();
       await RecordStore.init();
     });
 
@@ -107,7 +109,8 @@ void main() {
       await RecordStore.instance.setHit('20260821', Hit.yes, total: 82);
       await RecordStore.instance.setDiary('20260821', '면접이 잘 됐다');
 
-      await RecordStore.init(); // 앱을 다시 켠 상황
+      fake.install(); // 새 플러그인 인스턴스에서 디스크 내용을 다시 읽는다.
+      await RecordStore.init();
       final r = RecordStore.instance.get('20260821');
       expect(r!.hit, Hit.yes);
       expect(r.diary, '면접이 잘 됐다');
@@ -269,7 +272,7 @@ void main() {
       final got = Prefs.instance.partners;
       expect(got.length, 1);
       expect(got.first.name, '민지');
-      expect(got.first.birth, DateTime(1990, 1, 15));
+      expect(got.first.birth.dateKey, '19900115');
       expect(got.first.birthHour, 9);
     });
 

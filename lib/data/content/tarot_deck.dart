@@ -180,4 +180,4 @@ const tarotDeck = <TarotCard>[
 ];
 
 /// 3장 스프레드의 위치별 의미
-const spreadPositions = <String>['과거 · 흐름의 원인', '현재 · 지금의 상황', '미래 · 다가올 결과'];
+const spreadPositions = <String>['과거 · 돌아볼 점', '현재 · 참고할 점', '미래 · 생각해볼 방향'];

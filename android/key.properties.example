@@ -1,0 +1,15 @@
+# Placeholder template only. Never commit real signing properties or keystores.
+# Default location: android/key.properties.
+# Override: ./gradlew :app:validateReleaseSigning -PneowanaSigningProperties=<path>
+# An override replaces the default completely, even if missing or invalid.
+# Relative override paths resolve from android/; absolute paths are also accepted.
+# Release builds fail without a readable properties file, all four non-blank fields,
+# and an existing readable keystore. They never fall back to debug signing.
+# Debug builds do not require release signing configuration.
+# Validation alone checks configuration/keystore availability, not passwords or key contents.
+# storeFile is absolute or relative to android/app/, NOT to this properties file.
+# Use Java .properties escaping for backslashes and special characters as needed.
+storeFile=REPLACE_WITH_UPLOAD_KEYSTORE.jks
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyAlias=REPLACE_WITH_KEY_ALIAS
+keyPassword=REPLACE_WITH_KEY_PASSWORD

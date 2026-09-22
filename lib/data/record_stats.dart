@@ -41,7 +41,8 @@ class RecordStats {
     var totalCount = 0;
 
     for (final r in records) {
-      if (!r.isEmpty) recorded++;
+      if (r.isEmpty) continue;
+      recorded++;
       if (r.hit != null) {
         rated++;
         hitSum += r.hit!.weight;

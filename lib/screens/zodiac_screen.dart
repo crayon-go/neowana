@@ -92,7 +92,6 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
                     style: t.labelMedium,
                   ),
                   const SizedBox(height: Sp.md),
-
                   _MyCard(
                     sign: mine,
                     rank: myRank,
@@ -100,7 +99,6 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
                     total: board.signs.length,
                   ),
                   const SizedBox(height: Sp.section),
-
                   SectionHeader(
                     '오늘의 ${_kind.label} 순위',
                     subtitle: '눌러서 12개 모두 볼 수 있어요.',
@@ -112,9 +110,9 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
                       mine: board.signs[i].label == _myLabel,
                       onTap: () => _openSheet(board.signs[i], i + 1),
                     ),
-                    if (i < board.signs.length - 1) const SizedBox(height: Sp.sm),
+                    if (i < board.signs.length - 1)
+                      const SizedBox(height: Sp.sm),
                   ],
-
                   const SizedBox(height: Sp.xxl),
                   _Footnote(kind: _kind),
                 ],
@@ -144,31 +142,44 @@ class _KindToggle extends StatelessWidget {
         color: AppTheme.inkSoft,
         borderRadius: BorderRadius.circular(Rad.button),
       ),
-      child: Row(
+      child: IntrinsicHeight(
+          child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final kind in SignKind.values)
             Expanded(
-              child: GestureDetector(
-                onTap: () => onChanged(kind),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: kind == value ? AppTheme.inkLift : Colors.transparent,
-                    borderRadius: BorderRadius.circular(Rad.inner - 2),
-                  ),
-                  child: Text(
-                    kind == SignKind.animal ? '띠 운세' : '별자리 운세',
-                    style: t.labelLarge?.copyWith(
-                      color: kind == value ? AppTheme.goldSoft : AppTheme.textDim,
-                    ),
-                  ),
-                ),
-              ),
+              child: Semantics(
+                  button: true,
+                  selected: kind == value,
+                  child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => onChanged(kind),
+                        borderRadius: BorderRadius.circular(Rad.inner - 2),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 10),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: kind == value
+                                ? AppTheme.inkLift
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(Rad.inner - 2),
+                          ),
+                          child: Text(
+                            kind == SignKind.animal ? '띠 운세' : '별자리 운세',
+                            style: t.labelLarge?.copyWith(
+                              color: kind == value
+                                  ? AppTheme.goldSoft
+                                  : AppTheme.textDim,
+                            ),
+                          ),
+                        ),
+                      ))),
             ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -268,12 +279,12 @@ class _SignDetail extends StatelessWidget {
                   ],
                 ),
               ),
-              Pill('$rank위', color: rank <= 3 ? AppTheme.gold : AppTheme.textDim),
+              Pill('$rank위',
+                  color: rank <= 3 ? AppTheme.gold : AppTheme.textDim),
             ],
           ),
           const SizedBox(height: Sp.xl),
         ],
-
         Center(
           child: ScoreRing(
             score: sign.score,
@@ -344,7 +355,8 @@ class _Row extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: Text(value, style: t.bodySmall?.copyWith(color: AppTheme.text)),
+          child:
+              Text(value, style: t.bodySmall?.copyWith(color: AppTheme.text)),
         ),
       ],
     );
@@ -369,53 +381,73 @@ class _SignRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final color = AppTheme.tierColor(sign.score);
+    final large = MediaQuery.textScalerOf(context).scale(16) > 20;
     return AppCard(
       onTap: onTap,
       accent: mine,
       padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 24,
-            child: Text(
-              '$rank',
-              textAlign: TextAlign.center,
-              style: t.titleSmall?.copyWith(
-                color: rank <= 3 ? AppTheme.gold : AppTheme.textDim,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: Sp.md),
-          Text(sign.symbol, style: const TextStyle(fontSize: 22)),
-          const SizedBox(width: Sp.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+      child: large
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(
+                  spacing: Sp.md,
+                  runSpacing: Sp.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(sign.label, style: t.titleSmall),
-                    if (mine) ...[
-                      const SizedBox(width: Sp.sm),
-                      const Pill('내 것'),
+                    Text('$rank위', style: t.titleSmall),
+                    Text(sign.label, style: t.titleMedium),
+                    if (mine) const Pill('내 것'),
+                    Text('${sign.score}점',
+                        style: t.titleMedium?.copyWith(color: color)),
+                  ]),
+              const SizedBox(height: Sp.sm),
+              Text(sign.headline, style: t.bodySmall),
+            ])
+          : Row(
+              children: [
+                SizedBox(
+                  width: 24,
+                  child: Text(
+                    '$rank',
+                    textAlign: TextAlign.center,
+                    style: t.titleSmall?.copyWith(
+                      color: rank <= 3 ? AppTheme.gold : AppTheme.textDim,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Sp.md),
+                Text(sign.symbol, style: const TextStyle(fontSize: 22)),
+                const SizedBox(width: Sp.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: Sp.sm,
+                        runSpacing: Sp.xs,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(sign.label, style: t.titleSmall),
+                          if (mine) ...[
+                            const Pill('내 것'),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sign.headline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.bodySmall,
+                      ),
                     ],
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  sign.headline,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.bodySmall,
-                ),
+                const SizedBox(width: Sp.md),
+                Text('${sign.score}',
+                    style: t.titleMedium?.copyWith(color: color)),
               ],
             ),
-          ),
-          const SizedBox(width: Sp.md),
-          Text('${sign.score}', style: t.titleMedium?.copyWith(color: color)),
-        ],
-      ),
     );
   }
 }
@@ -430,13 +462,13 @@ class _Footnote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = kind == SignKind.animal
-        ? '띠는 달력 해(1월 1일)를 기준으로 봅니다. 사주는 입춘을 기준으로 해가 '
+        ? '띠는 양력 연도(1월 1일)를 기준으로 봅니다. 사주는 입춘을 기준으로 해가 '
             '바뀌므로, 1~2월 초에 태어났다면 내 사주 원국의 연지와 다를 수 있어요.\n\n'
             '점수는 오늘의 일진과 각 띠의 관계(삼합·육합·충·원진)와 오행 생극으로 '
-            '계산합니다. 같은 날 다시 보면 순위는 그대로예요.'
-        : '별자리 날짜는 널리 쓰이는 기준을 따랐습니다. 사주는 오행으로 보고 '
-            '별자리는 4원소로 보기 때문에, 이 앱에서는 원소를 오행에 맞춰 오늘의 '
-            '일진과 견줍니다.\n\n'
+            '계산하고 날짜별 고정 변동값(-5~+5점)을 반영해요. 같은 날 다시 보면 순위는 그대로예요.'
+        : '별자리는 앱에 정한 양력 날짜표로 분류해요. 4원소를 오행에 대응시켜 '
+            '오늘의 일진과 비교하고 날짜별 고정 변동값(-5~+5점)을 반영해요. '
+            '천체의 위치를 직접 계산하는 방식은 아니에요.\n\n'
             '같은 날 다시 보면 순위는 그대로예요.';
     return Footnote(text);
   }

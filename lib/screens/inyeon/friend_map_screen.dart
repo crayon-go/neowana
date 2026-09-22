@@ -1,130 +1,262 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../../core/theme.dart';
+import '../../core/firebase_boot.dart';
+import '../../core/inyeon_theme.dart';
+import '../../core/prefs.dart';
+import '../../core/profile_session.dart';
 import '../../core/today.dart';
+import '../../data/content/relation_reading.dart';
 import '../../data/profile.dart';
 import '../../data/relation_role.dart';
 import '../../data/remote/connection_repo.dart';
+import '../../data/remote/people_snapshot.dart';
+import '../../widgets/inyeon_map_view.dart';
 import '../../widgets/relation_map.dart';
-import '../../widgets/ui.dart';
+import '../profile_gate.dart';
 
-/// 친구의 인연 지도. 여기가 끝 — 친구의 친구를 눌러도 간단한 정보 시트만
-/// 열리고 그 사람의 지도로는 못 들어간다(1-depth). UI에서 안 여는 것에
-/// 더해, 서버 규칙이 애초에 그 사람의 links 읽기를 거부한다.
-class FriendMapScreen extends StatelessWidget {
+/// One-depth view: every person opens only a basic sheet, never another map.
+class FriendMapScreen extends StatefulWidget {
   const FriendMapScreen({
     super.key,
     required this.friend,
     required this.myProfile,
+    this.viewStream,
   });
 
   final LinkPerson friend;
+
+  /// Retained for existing callers. The live session, not this snapshot,
+  /// authorizes access to member data.
   final Profile myProfile;
+
+  @visibleForTesting
+  final Stream<PeopleSnapshot<LinkPerson>> Function(String uid)? viewStream;
+
+  @override
+  State<FriendMapScreen> createState() => _FriendMapScreenState();
+}
+
+class _FriendMapScreenState extends State<FriendMapScreen> {
+  late final String? _viewerUid;
+  late final Stream<User?>? _authChanges;
+  Stream<PeopleSnapshot<LinkPerson>>? _links;
+  String? _friendUid;
+  int _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = FirebaseBoot.ready ? FirebaseAuth.instance : null;
+    _viewerUid = auth?.currentUser?.uid;
+    _authChanges = auth?.authStateChanges();
+  }
+
+  bool _canRead(ProfileSession? session) {
+    if (!mounted || !FirebaseBoot.ready || _viewerUid == null) return false;
+    final user = FirebaseAuth.instance.currentUser;
+    return user != null &&
+        !user.isAnonymous &&
+        user.uid == _viewerUid &&
+        Prefs.instance.activeUid == _viewerUid &&
+        session?.uid == _viewerUid &&
+        session?.canUseSocial == true;
+  }
+
+  Widget _closed() => const SingleChildScrollView(
+        padding: EdgeInsets.all(24),
+        child: Text('계정과 프로필을 확인한 뒤 친구의 인연을 다시 열어 주세요.'),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final today = Today.instance.date;
-    final myUid = FirebaseAuth.instance.currentUser?.uid;
-
-    return Scaffold(
-      appBar: AppBar(title: Text('${friend.displayName}님의 인연 지도')),
-      body: SafeArea(
-        child: StreamBuilder<List<LinkPerson>>(
-          stream: ConnectionRepo.instance.watchLinks(friend.uid),
-          builder: (context, snap) {
-            if (snap.hasError) {
-              return Center(
-                child: Text('지도를 불러오지 못했어요', style: t.bodyMedium),
-              );
+    final session = ProfileSessionScope.of(context);
+    return InyeonTheme.wrap(Builder(builder: (context) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('친구의 인연 지도')),
+        body: StreamBuilder<User?>(
+          stream: _authChanges,
+          builder: (context, authSnapshot) {
+            if (authSnapshot.hasError || !_canRead(session)) {
+              _links = null;
+              return _closed();
             }
-            if (!snap.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(strokeWidth: 2.4),
-              );
+            if (_friendUid != widget.friend.uid) {
+              _friendUid = widget.friend.uid;
+              _links = null;
+              _attempt++;
             }
-
-            final nodes = [
-              for (final person in snap.data!)
-                MapNode(
-                  id: person.uid,
-                  name: person.name,
-                  card: person.card,
-                  isMe: person.uid == myUid,
-                  // 역할은 친구 기준 — 친구의 카드가 지도의 중심이다.
-                  relation: dailyRelationOf(
-                    me: friend.card,
-                    other: person.card,
-                    pairKey: connIdOf(friend.uid, person.uid),
-                    date: today,
-                  ),
-                  link: person,
-                ),
-            ];
-
-            return ListView(
-              padding: Sp.pageInsets,
-              children: [
-                Footnote('방향과 역할은 ${friend.displayName}님 기준이에요', center: true),
-                const SizedBox(height: Sp.sm),
-                RelationMap(
-                  centerLabel: friend.name,
-                  centerCard: friend.card,
-                  nodes: nodes,
-                  onTapNode: (node) => _showPersonSheet(context, node),
-                ),
-                if (nodes.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Sp.xxl),
-                    child: Text(
-                      '아직 연결된 인연이 없어요',
-                      textAlign: TextAlign.center,
-                      style: t.bodyMedium,
+            // Keep one stream per friend across rebuilds; retry is explicit.
+            if (_links == null) {
+              try {
+                _links = (widget.viewStream ??
+                    ConnectionRepo.instance.watchLinks)(widget.friend.uid);
+              } catch (error, stack) {
+                _links = Stream.error(error, stack);
+              }
+            }
+            return StreamBuilder<PeopleSnapshot<LinkPerson>>(
+              key: ValueKey('${widget.friend.uid}:$_attempt'),
+              stream: _links,
+              builder: (context, snapshot) {
+                if (!_canRead(session)) return _closed();
+                if (snapshot.hasError) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('인연을 불러오지 못했어요.',
+                            style: Theme.of(context).textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        const Text('연결 상태와 친구 연결 여부를 확인한 뒤 다시 시도해 주세요.'),
+                        const SizedBox(height: 16),
+                        OutlinedButton(
+                          onPressed: () {
+                            if (!_canRead(session)) return;
+                            setState(() {
+                              _links = null;
+                              _attempt++;
+                            });
+                          },
+                          child: const Text('다시 시도'),
+                        ),
+                      ],
                     ),
-                  ),
-              ],
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final friend = widget.friend;
+                final nodes = [
+                  for (final person in snapshot.data!.items)
+                    MapNode(
+                      id: person.uid,
+                      name: person.name,
+                      card: person.card,
+                      isMe: person.uid == _viewerUid,
+                      relation: dailyRelationOf(
+                        me: friend.card,
+                        other: person.card,
+                        pairKey: connIdOf(friend.uid, person.uid),
+                        date: Today.instance.date,
+                      ),
+                      link: person,
+                    ),
+                ];
+                final report = snapshot.data!;
+                return Column(children: [
+                  if (report.fromCache ||
+                      report.hasPendingWrites ||
+                      report.issues.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * .3),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (report.fromCache)
+                                const Text('기기에 저장된 목록을 표시하고 있어요. 서버 확인 중이에요.'),
+                              if (report.hasPendingWrites)
+                                const Text(
+                                    '서버에서 확인되지 않은 변경이 있어요. 저장 완료를 뜻하지 않아요.'),
+                              if (report.issues.isNotEmpty) ...[
+                                Text('정보 확인이 필요한 인연 ${report.issues.length}명'),
+                                for (final issue in report.issues)
+                                  Text('${issue.safeName} · ${issue.label}'),
+                                const Text(
+                                    '친구에게 해당 인연의 프로필 확인을 요청한 뒤 다시 시도해 주세요.'),
+                                TextButton(
+                                    onPressed: () {
+                                      if (!_canRead(session)) return;
+                                      setState(() {
+                                        _links = null;
+                                        _attempt++;
+                                      });
+                                    },
+                                    child: const Text('목록 다시 확인')),
+                              ],
+                            ]),
+                      ),
+                    ),
+                  Expanded(
+                      child: InyeonMapView(
+                    centerLabel: friend.displayName,
+                    centerCard: friend.card,
+                    centerCaption:
+                        '방향과 대화 제안은 ${friend.displayName}님 기준이에요. 이름을 누르면 기본 정보만 볼 수 있어요.',
+                    nodes: nodes,
+                    onTapNode: (node) {
+                      if (_canRead(session)) {
+                        _showPersonSheet(context, session!, node);
+                      }
+                    },
+                  )),
+                ]);
+              },
             );
           },
         ),
-      ),
-    );
+      );
+    }));
   }
 
-  void _showPersonSheet(BuildContext context, MapNode node) {
-    final t = Theme.of(context).textTheme;
+  void _showPersonSheet(
+      BuildContext context, ProfileSession session, MapNode node) {
+    final friend = widget.friend;
     showModalBottomSheet<void>(
       context: context,
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: sheetInsets,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(node.isMe ? '나' : node.displayName, style: t.titleMedium),
-              const SizedBox(height: Sp.xs),
-              Text(
-                '${node.card.gan.label}${node.card.gan.ohaeng.label}'
-                '(${node.card.gan.ohaeng.hanja}) 일간 · ${node.card.animal}띠',
-                style: t.bodySmall,
+      isScrollControlled: true,
+      builder: (context) => InyeonTheme.wrap(
+        SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+            child: StreamBuilder<User?>(
+              stream: _authChanges,
+              builder: (context, authSnapshot) => ListenableBuilder(
+                listenable: session,
+                builder: (context, _) {
+                  if (authSnapshot.hasError ||
+                      !_canRead(session) ||
+                      widget.friend.uid != friend.uid) {
+                    return _closed();
+                  }
+                  final text = Theme.of(context).textTheme;
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('${node.displayName}${node.isMe ? ' (나)' : ''}',
+                            style: text.titleLarge),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${node.card.gan.label}${node.card.gan.ohaeng.label} 일간 · ${node.card.animal}띠',
+                          style: text.bodyMedium,
+                        ),
+                        const SizedBox(height: 24),
+                        Text('${friend.displayName}님 기준의 대화 제안',
+                            style: text.bodyMedium),
+                        const SizedBox(height: 8),
+                        Text(node.relation.sector.readingTitle,
+                            style: text.titleMedium),
+                        const SizedBox(height: 8),
+                        Text(node.relation.sector.readingAdvice,
+                            style: text.bodyLarge),
+                        const SizedBox(height: 24),
+                        Text('기본 정보만 볼 수 있어요. 이 화면에서는 다른 사람의 인연 지도로 이동하지 않아요.',
+                            style: text.bodySmall),
+                      ],
+                    ),
+                  );
+                },
               ),
-              const SizedBox(height: Sp.xl),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(Sp.lg),
-                decoration: BoxDecoration(
-                  color: AppTheme.inkLift,
-                  borderRadius: BorderRadius.circular(Rad.inner),
-                ),
-                child: Text(
-                  '오늘 ${friend.displayName}님에게 「${node.relation.roleLabel}」',
-                  style: t.bodyLarge?.copyWith(color: AppTheme.goldSoft),
-                ),
-              ),
-              const SizedBox(height: Sp.lg),
-              const Footnote('여기까지만 보여드려요. 인연 지도는 서로 연결된 사이에서만 열려요.'),
-            ],
+            ),
           ),
         ),
       ),

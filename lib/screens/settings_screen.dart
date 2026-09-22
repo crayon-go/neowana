@@ -1,18 +1,23 @@
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../core/auth_service.dart';
 import '../core/consent.dart';
 import '../core/firebase_boot.dart';
 import '../core/notifications.dart';
 import '../core/prefs.dart';
+import '../core/record_store.dart';
 import '../core/theme.dart';
-import '../data/remote/connection_repo.dart';
 import '../data/remote/user_repo.dart';
 import '../widgets/ui.dart';
+import '../widgets/record_export.dart';
 import 'legal_screen.dart';
 import 'login_screen.dart';
 import 'onboarding_screen.dart';
+import 'profile_gate.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.onProfileChanged});
@@ -26,18 +31,90 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notify = Prefs.instance.notifyEnabled;
   late int _hour = Prefs.instance.notifyHour;
+  late int _minute = Prefs.instance.notifyMinute;
+  bool _notificationBusy = false;
+  String? _notificationError;
+  bool? _retryNotificationEnabled;
+  TimeOfDay? _retryNotificationTime;
   bool _privacyOptionsRequired = false;
+  bool _deleting = false;
 
   @override
   void initState() {
     super.initState();
     ConsentManager.isPrivacyOptionsRequired().then((required) {
       if (mounted) setState(() => _privacyOptionsRequired = required);
+    }).catchError((Object error) {
+      debugPrint('광고 개인정보 설정 조회 실패: $error');
     });
   }
 
-  static String _ampm(int hour) =>
-      hour < 12 ? '오전 ${hour == 0 ? 12 : hour}시' : '오후 ${hour == 12 ? 12 : hour - 12}시';
+  static String _ampm(int hour, int minute) =>
+      '${hour < 12 ? '오전' : '오후'} ${hour % 12 == 0 ? 12 : hour % 12}시'
+      '${minute == 0 ? '' : ' $minute분'}';
+
+  Future<void> _applyNotifications({bool? enabled, TimeOfDay? time}) async {
+    if (_notificationBusy) return;
+    setState(() {
+      _notificationBusy = true;
+      _notificationError = null;
+      _retryNotificationEnabled = enabled;
+      _retryNotificationTime = time;
+    });
+    var saved = false;
+    try {
+      if (enabled == true &&
+          !await Notifications.instance.requestPermission()) {
+        await Prefs.instance.setNotifyEnabled(false);
+        saved = true;
+        await Notifications.instance.cancelAll();
+        _retryNotificationEnabled = true;
+        _notificationError = '알림 권한이 없어요. 기기 설정에서 허용한 뒤 다시 켜 주세요.';
+        return;
+      }
+      if (time != null) {
+        await Prefs.instance.setNotifyTime(time.hour, time.minute);
+      }
+      if (enabled != null) await Prefs.instance.setNotifyEnabled(enabled);
+      _retryNotificationEnabled = null;
+      _retryNotificationTime = null;
+      saved = true;
+      final scheduled = await Notifications.instance.scheduleDaily();
+      if (Prefs.instance.notifyEnabled && !scheduled) {
+        await Prefs.instance.setNotifyEnabled(false);
+        _retryNotificationEnabled = true;
+        _notificationError = '알림을 예약하지 못했어요. 기기의 알림 권한과 지원 여부를 확인해 주세요.';
+      }
+    } catch (_) {
+      _notificationError = saved
+          ? '설정은 저장됐지만 알림 예약·취소 결과를 확인하지 못했어요. 다시 시도해 주세요.'
+          : '알림 설정을 저장하지 못했어요. 다시 시도해 주세요.';
+    } finally {
+      if (mounted) {
+        setState(() {
+          _notify = Prefs.instance.notifyEnabled;
+          _hour = Prefs.instance.notifyHour;
+          _minute = Prefs.instance.notifyMinute;
+          _notificationBusy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _pickNotificationTime() async {
+    if (_notificationBusy) return;
+    setState(() => _notificationBusy = true);
+    TimeOfDay? picked;
+    try {
+      picked = await showTimePicker(
+          context: context,
+          initialTime: TimeOfDay(hour: _hour, minute: _minute),
+          helpText: '알림 받을 시간 (한국시간)');
+    } finally {
+      if (mounted) setState(() => _notificationBusy = false);
+    }
+    if (mounted && picked != null) await _applyNotifications(time: picked);
+  }
 
   static String _accountLabel(User user) {
     if (user.email != null && user.email!.isNotEmpty) return user.email!;
@@ -51,74 +128,189 @@ class _SettingsScreenState extends State<SettingsScreen> {
     };
   }
 
-  /// 프로필을 고치면 서버 원본과 친구들 지도의 내 카드에도 전파한다.
-  Future<void> _syncProfileToServer() async {
-    final updated = Prefs.instance.profile;
-    if (updated == null ||
-        !FirebaseBoot.ready ||
-        !AuthService.instance.signedIn) {
-      return;
-    }
-    try {
-      await UserRepo.instance.upsertProfile(updated);
-      await ConnectionRepo.instance.syncMyCard(updated);
-    } catch (_) {
-      // 오프라인 — 다음 인연 탭 진입 때 다시 전파된다.
-    }
-  }
-
   Future<void> _signOut() async {
+    if (_deleting) return;
     await AuthService.instance.signOut();
     if (mounted) setState(() {});
   }
 
   Future<void> _deleteAccount() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('계정을 삭제할까요?'),
-        content: const Text(
-          '친구 연결, 초대코드, 등록한 지인 등 서버의 모든 데이터가 '
-          '즉시 삭제되며 되돌릴 수 없어요.\n\n'
-          '이 기기에 저장된 운세 기록은 남아 있어요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('삭제', style: TextStyle(color: AppTheme.gold)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
+    if (_deleting) return;
+    final actor = AuthService.instance.user;
+    if (actor == null) return;
+    final uid = actor.uid;
+    final records = RecordStore.current;
+    final canExport = records != null &&
+        records.ownerUid == uid &&
+        Prefs.instance.activeUid == uid &&
+        records.hasExportData;
+    setState(() => _deleting = true);
+    var accepted = false;
+    var requesting = false;
+    const acceptedMessage = '삭제 요청이 접수됐어요. 앱을 닫아도 서버에서 정리하고 '
+        '실패한 작업은 재시도해요. 이 기기의 운세 기록은 남아 있어요.';
     try {
-      // 순서 중요 — Auth 계정이 먼저 사라지면 규칙상 Firestore를 못 지운다.
-      await UserRepo.instance.deleteAllData();
-      await AuthService.instance.deleteAccount();
-      if (mounted) setState(() {});
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      final message = e.code == 'requires-recent-login'
-          ? '보안을 위해 다시 로그인한 뒤 삭제할 수 있어요. 로그아웃 후 로그인해 주세요.'
-          : '계정을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.';
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('계정을 삭제하지 못했어요. 네트워크를 확인해 주세요.')),
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('계정을 삭제할까요?'),
+          content: Text(
+            '친구 연결, 초대코드, 등록한 지인 등 서버 정보의 '
+            '삭제를 요청해요. 접수 후 서버에서 정리하며 되돌릴 수 없어요.\n\n'
+            '삭제 완료 후 재생성 방지를 위한 최소 처리 기록은 30일간 '
+            '보관해요. 기기의 기록을 자동으로 지우지는 않지만, 계정을 삭제하면 '
+            '해당 계정의 기록은 앱에서 다시 열 수 없어요.'
+            '${canExport ? '\n\n필요한 기록은 먼저 내보내 주세요. 내보내기 후 삭제를 원하면 다시 삭제를 선택해 주세요.' : ''}',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('취소'),
+            ),
+            if (canExport)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'export'),
+                child: const Text('기록 내보내기'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'delete'),
+              child: const Text('삭제', style: TextStyle(color: AppTheme.gold)),
+            ),
+          ],
+        ),
       );
+      AuthService.instance.requireUser(uid);
+      if (!mounted) return;
+      if (choice == 'export' && canExport) {
+        await showRecordExport(context, store: records);
+        return; // Sharing must never automatically continue into account deletion.
+      }
+      if (choice != 'delete') return;
+      final providers = actor.providerData
+          .map((p) => p.providerId)
+          .where(
+            (id) =>
+                id == 'password' ||
+                id == 'google.com' ||
+                id == 'apple.com' ||
+                id.startsWith('oidc.'),
+          )
+          .toSet();
+      if (providers.isEmpty) {
+        throw FirebaseAuthException(code: 'unsupported-provider');
+      }
+      final provider = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('본인 확인 방법'),
+          children: [
+            for (final id in providers)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, id),
+                child: Text(switch (id) {
+                  'password' => '이메일 · 비밀번호',
+                  'google.com' => 'Google',
+                  'apple.com' => 'Apple',
+                  'oidc.kakao' => '카카오',
+                  _ => id,
+                }),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('취소'),
+            ),
+          ],
+        ),
+      );
+      AuthService.instance.requireUser(uid);
+      if (provider == null || !mounted) return;
+      String? password;
+      try {
+        if (provider == 'password') {
+          password = await showDialog<String>(
+            context: context,
+            builder: (_) => _DeletionPasswordDialog(email: actor.email ?? ''),
+          );
+          AuthService.instance.requireUser(uid);
+          if (password == null || !mounted) return;
+        }
+        await AuthService.instance.reauthenticateForDeletion(
+          expectedUid: uid,
+          providerId: provider,
+          password: password,
+        );
+      } finally {
+        password = null;
+      }
+      AuthService.instance.requireUser(uid);
+      if (!mounted) return;
+      requesting = true;
+      await UserRepo.instance.requestAccountDeletion(expectedUid: uid);
+      accepted = true;
+      AuthService.instance.requireUser(uid);
+      // 접수 성공은 로그아웃 실패와 별개이며, 삭제 완료를 뜻하지 않는다.
+      _showMessage(acceptedMessage);
+      await AuthService.instance.signOut(expectedUid: uid);
+    } on FirebaseAuthException catch (e) {
+      _showMessage(accepted
+          ? '$acceptedMessage 로그아웃 상태를 확인해 주세요.'
+          : switch (e.code) {
+              'account-changed' => '로그인 계정이 변경됐어요. 현재 계정을 확인해 주세요.'
+                  '${requesting ? ' 이전 계정의 삭제 접수 여부는 확인하지 못했어요.' : ''}',
+              'wrong-password' ||
+              'invalid-credential' =>
+                '비밀번호 또는 인증 정보가 맞지 않아요. 다시 시도해 주세요.',
+              'unsupported-provider' =>
+                '이 계정의 본인 확인 방법은 지원하지 않아요. 삭제 요청을 보내지 않았어요.',
+              'web-context-canceled' ||
+              'popup-closed-by-user' ||
+              'canceled' =>
+                '본인 확인을 취소했어요. 삭제 요청을 보내지 않았어요.',
+              _ => '본인 확인에 실패했어요. 삭제 요청을 보내지 않았어요. 다시 시도해 주세요.',
+            });
+    } on SignInWithAppleAuthorizationException catch (e) {
+      _showMessage(e.code == AuthorizationErrorCode.canceled
+          ? '본인 확인을 취소했어요. 삭제 요청을 보내지 않았어요.'
+          : 'Apple 본인 확인에 실패했어요. 삭제 요청을 보내지 않았어요.');
+    } on GoogleSignInException catch (e) {
+      _showMessage(e.code == GoogleSignInExceptionCode.canceled
+          ? '본인 확인을 취소했어요. 삭제 요청을 보내지 않았어요.'
+          : 'Google 본인 확인에 실패했어요. 삭제 요청을 보내지 않았어요.');
+    } on FirebaseFunctionsException catch (e) {
+      _showMessage(switch (e.code) {
+        'not-found' ||
+        'unimplemented' =>
+          '서버 삭제 기능이 아직 배포되지 않았거나 사용할 수 없어요. 삭제 요청에 실패했어요.',
+        'unauthenticated' ||
+        'failed-precondition' =>
+          '최근 본인 확인이 필요해요. 다시 인증하고 삭제 요청을 재시도해 주세요.',
+        'permission-denied' => '로그인 계정이 변경됐거나 인증 계정이 일치하지 않아요. '
+            '이번 삭제 요청은 접수되지 않았어요. 이전에 접수된 작업은 취소되지 않아요.',
+        _ => '삭제 요청 접수를 확인하지 못했어요. 같은 계정으로 재시도해 주세요.',
+      });
+    } catch (_) {
+      _showMessage(accepted
+          ? '$acceptedMessage 로그아웃하지 못했어요.'
+          : requesting
+              ? '삭제 요청 접수를 확인하지 못했어요. 같은 계정으로 재시도해 주세요.'
+              : '본인 확인에 실패했어요. 삭제 요청을 보내지 않았어요. 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => _deleting = false);
     }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
   Widget build(BuildContext context) {
     final profile = Prefs.instance.profile;
+    final saveProfile = profileSaveFor(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('설정')),
@@ -133,22 +325,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : '${profile.birth.year}.${profile.birth.month}.${profile.birth.day}'
                     '${profile.lunar ? ' (음력)' : ''}'
                     '${profile.sajuHour == null ? '' : ' ${profile.sajuHour!.label}'}'
-                    ' · ${profile.zodiacAnimal}띠 · ${profile.starSign}',
+                    '${profile.isValid ? ' · ${profile.zodiacAnimal}띠 · ${profile.starSign}' : ' · 생일 확인 필요'}',
             onTap: () async {
               await Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => OnboardingScreen(
+                  builder: (routeContext) => OnboardingScreen(
                     initial: profile,
+                    onSave: saveProfile,
                     onDone: () {
-                      Navigator.pop(context);
+                      if (!mounted ||
+                          !routeContext.mounted ||
+                          ModalRoute.of(routeContext)?.isCurrent != true) {
+                        return;
+                      }
+                      Navigator.pop(routeContext);
                       widget.onProfileChanged();
                     },
                   ),
                 ),
               );
               if (mounted) setState(() {});
-              await _syncProfileToServer();
             },
           ),
 
@@ -159,11 +356,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: '로그인됨',
                 subtitle: _accountLabel(AuthService.instance.user!),
               ),
-              _Row(title: '로그아웃', onTap: _signOut),
+              _Row(title: '로그아웃', onTap: _deleting ? null : _signOut),
               _Row(
                 title: '계정 삭제',
-                subtitle: '연결·초대코드 등 서버의 모든 데이터가 지워져요',
-                onTap: _deleteAccount,
+                subtitle: _deleting
+                    ? '본인 확인 · 삭제 접수 진행 중'
+                    : '연결·초대코드 등 서버 데이터 삭제를 요청해요',
+                onTap: _deleting ? null : _deleteAccount,
               ),
             ] else
               _Row(
@@ -184,34 +383,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: _notify,
             activeThumbColor: AppTheme.gold,
             title: const Text('매일 운세 알림'),
-            subtitle: const Text('아침에 오늘의 운세를 알려드려요'),
-            onChanged: (v) async {
-              setState(() => _notify = v);
-              await Prefs.instance.setNotifyEnabled(v);
-              if (v) {
-                await Notifications.instance.requestPermission();
-                await Notifications.instance.scheduleDaily();
-              } else {
-                await Notifications.instance.cancelAll();
-              }
-            },
+            subtitle: Text(_notificationBusy
+                ? '알림 설정 확인 중'
+                : '한국시간 기준 · 기기 절전 상태에 따라 늦게 도착할 수 있어요'),
+            onChanged: _notificationBusy
+                ? null
+                : (v) => _applyNotifications(enabled: v),
           ),
           if (_notify)
             _Row(
               title: '알림 시간',
-              subtitle: _ampm(_hour),
-              onTap: () async {
-                final picked = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay(hour: _hour, minute: 0),
-                  helpText: '알림 받을 시간',
-                );
-                if (picked == null) return;
-                setState(() => _hour = picked.hour);
-                await Prefs.instance.setNotifyHour(picked.hour);
-                await Notifications.instance.scheduleDaily();
-              },
+              subtitle: '${_ampm(_hour, _minute)} · 한국시간',
+              onTap: _notificationBusy ? null : _pickNotificationTime,
             ),
+          if (_notificationError != null)
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.page),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_notificationError!),
+                      TextButton(
+                          onPressed: _notificationBusy
+                              ? null
+                              : () => _applyNotifications(
+                                  enabled: _retryNotificationEnabled,
+                                  time: _retryNotificationTime),
+                          child: const Text('알림 설정 다시 시도')),
+                    ])),
 
           const _SectionLabel('약관 및 정보'),
           // 앱 안에서 바로 보여준다. Play Console에 제출하는 공개 URL은
@@ -238,7 +437,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: Footnote(
               '본 서비스에서 제공하는 운세·타로·인연 지도 결과는 엔터테인먼트 목적의 '
               '콘텐츠이며, 어떠한 사실이나 미래도 보장하지 않습니다. '
-              '인연 지도(로그인)를 사용하지 않으면 입력한 정보는 이 기기에만 저장됩니다. '
+              '로그인 없이 입력한 운세 정보와 기록은 앱에서 Firebase 서버로 '
+              '업로드하지 않으며, 광고 SDK 통신과 기기 백업은 별도입니다. '
               '자세한 내용은 개인정보처리방침을 확인해 주세요.',
             ),
           ),
@@ -247,6 +447,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+class _DeletionPasswordDialog extends StatefulWidget {
+  const _DeletionPasswordDialog({required this.email});
+  final String email;
+
+  @override
+  State<_DeletionPasswordDialog> createState() =>
+      _DeletionPasswordDialogState();
+}
+
+class _DeletionPasswordDialogState extends State<_DeletionPasswordDialog> {
+  final _password = TextEditingController();
+
+  void _close({bool submit = false}) {
+    final value = submit ? _password.text : null;
+    if (submit && value!.isEmpty) return;
+    _password.clear();
+    Navigator.pop(context, value);
+  }
+
+  @override
+  void dispose() {
+    _password.clear();
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('비밀번호로 본인 확인'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(widget.email),
+            TextField(
+              controller: _password,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(labelText: '비밀번호'),
+              onSubmitted: (_) => _close(submit: true),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: _close, child: const Text('취소')),
+          TextButton(
+              onPressed: () => _close(submit: true), child: const Text('인증')),
+        ],
+      );
 }
 
 class _SectionLabel extends StatelessWidget {
@@ -278,7 +528,8 @@ class _Row extends StatelessWidget {
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: onTap == null
           ? null
-          : const Icon(Icons.chevron_right_rounded, color: AppTheme.textDim, size: 22),
+          : const Icon(Icons.chevron_right_rounded,
+              color: AppTheme.textDim, size: 22),
     );
   }
 }

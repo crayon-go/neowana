@@ -3,497 +3,683 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth_service.dart';
 import '../../core/firebase_boot.dart';
+import '../../core/inyeon_theme.dart';
 import '../../core/prefs.dart';
-import '../../core/theme.dart';
 import '../../core/today.dart';
+import '../../data/content/relation_reading.dart';
 import '../../data/profile.dart';
 import '../../data/relation_role.dart';
 import '../../data/remote/connection_repo.dart';
 import '../../data/remote/contact_repo.dart';
-import '../../data/remote/invite_repo.dart';
-import '../../data/remote/user_repo.dart';
+import '../../data/remote/people_snapshot.dart';
 import '../../data/saju_card.dart';
 import '../../widgets/banner_ad_slot.dart';
-import '../../widgets/ohaeng_character.dart';
+import '../../widgets/contact_pending_panel.dart';
+import '../../widgets/contact_ui.dart';
+import '../../widgets/person_read_issue_tile.dart';
+import '../../widgets/inyeon_map_view.dart';
 import '../../widgets/relation_map.dart';
-import '../../widgets/ui.dart';
 import '../login_screen.dart';
 import '../onboarding_screen.dart';
+import '../profile_gate.dart';
 import 'invite_screen.dart';
 import 'person_input_sheet.dart';
 import 'relation_detail_screen.dart';
 
-/// 인연 탭 — 이 앱의 차별점.
-///
-/// 상태 셋: Firebase 미구성 → 안내 / 미로그인 → 소개 + 로그인 유도 /
-/// 로그인 → 지도. 지도는 links(회원 연결) + contacts(수동 등록)를 합쳐
-/// 그린다. 날짜가 바뀌면 main.dart가 트리를 새로 만들므로 여기서는
-/// 자정 처리를 신경 쓰지 않는다.
-class InyeonMapScreen extends StatefulWidget {
+/// The default Inyeon view is a directory; the diagram is a secondary route.
+class InyeonMapScreen extends StatelessWidget {
   const InyeonMapScreen({super.key});
 
   @override
-  State<InyeonMapScreen> createState() => _InyeonMapScreenState();
+  Widget build(BuildContext context) => InyeonTheme.wrap(const _Directory());
 }
 
-class _InyeonMapScreenState extends State<InyeonMapScreen> {
-  Future<void> _startLogin() async {
-    final ok = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-    if (ok != true || !mounted) return;
-
-    final profile = Prefs.instance.profile;
-    if (profile == null) return;
-    try {
-      await UserRepo.instance.upsertProfile(profile);
-      await InviteRepo.instance.ensureMyCode(profile);
-      // 재설치·재로그인 복구 경로 — 그 사이 로컬에서 바뀐 이름·카드를
-      // 초대장과 친구들 지도에 다시 맞춘다.
-      await ConnectionRepo.instance.syncMyCard(profile);
-    } catch (_) {
-      // 네트워크 문제 — 다음 진입 때 다시 시도된다.
-    }
-    if (mounted) await _maybeImportPartners();
-  }
-
-  /// 궁합 화면에서 보던 상대들을 지도 연락처로 한 번만 가져오기를 권한다.
-  Future<void> _maybeImportPartners() async {
-    final partners = Prefs.instance.partners;
-    if (partners.isEmpty || Prefs.instance.partnersImported) return;
-    await Prefs.instance.markPartnersImported();
-
-    if (!mounted) return;
-    final import_ = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('궁합 상대를 가져올까요?'),
-        content: Text(
-          '궁합에서 보던 ${partners.length}명을 인연 지도에 올려드릴게요. '
-          '지금처럼 나만 볼 수 있어요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('나중에'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('가져오기', style: TextStyle(color: AppTheme.gold)),
-          ),
-        ],
-      ),
-    );
-    if (import_ != true) return;
-    for (final partner in partners) {
-      await ContactRepo.instance.add(partner);
-    }
-  }
-
-  Future<void> _addContact() async {
-    final person = await showPersonInputSheet(context);
-    if (person == null) return;
-    await ContactRepo.instance.add(person);
-  }
-
-  Future<void> _openInvite(Profile profile) async {
-    final connectedName = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(builder: (_) => InviteScreen(profile: profile)),
-    );
-    if (connectedName != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$connectedName님과 연결됐어요 🎉')),
-      );
-    }
-  }
-
-  Future<void> _editProfile(Profile profile) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => OnboardingScreen(
-          initial: profile,
-          onDone: () => Navigator.pop(context),
-        ),
-      ),
-    );
-    if (!mounted) return;
-    setState(() {});
-    final updated = Prefs.instance.profile;
-    if (updated != null && AuthService.instance.signedIn) {
-      try {
-        await UserRepo.instance.upsertProfile(updated);
-        await ConnectionRepo.instance.syncMyCard(updated);
-      } catch (_) {}
-    }
-  }
-
+class _Directory extends StatefulWidget {
+  const _Directory();
   @override
-  Widget build(BuildContext context) {
-    if (!FirebaseBoot.ready) return const _UnavailableView();
+  State<_Directory> createState() => _DirectoryState();
+}
 
-    return StreamBuilder<User?>(
-      stream: AuthService.instance.authState,
-      builder: (context, snap) {
-        final user = snap.data;
-        if (user == null) return _LoginPitch(onStart: _startLogin);
-        return _mapBody(user.uid);
+class _DirectoryState extends State<_Directory> {
+  Stream<User?>? _auth;
+  Stream<PeopleSnapshot<LinkPerson>>? _links;
+  Stream<PeopleSnapshot<ManualContact>>? _contacts;
+  String? _streamUid;
+  int _retry = 0;
+  bool _importing = false;
+  bool _adding = false;
+
+  void _subscribe(String uid) {
+    if (_streamUid == uid && _links != null && _contacts != null) return;
+    _streamUid = uid;
+    _links = ConnectionRepo.instance.watchLinks(uid);
+    _contacts = ContactRepo.instance.watch();
+  }
+
+  bool _canAct(String uid) {
+    final session = ProfileSessionScope.of(context);
+    return mounted &&
+        session?.uid == uid &&
+        session?.canUseSocial == true &&
+        AuthService.instance.user?.uid == uid &&
+        Prefs.instance.activeUid == uid;
+  }
+
+  void _toast(String text) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Future<void> _add() async {
+    final uid = _streamUid;
+    if (_adding || uid == null || !_canAct(uid)) return;
+    _adding = true;
+    try {
+      final choice = await showModalBottomSheet<String>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheet) => SafeArea(
+            child: SingleChildScrollView(
+                child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('인연 추가', style: Theme.of(sheet).textTheme.headlineSmall),
+                const SizedBox(height: 12),
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.person_add_alt_outlined),
+                    title: const Text('지인 직접 등록'),
+                    subtitle: const Text('상대방의 동의를 받고 정보를 입력해요.'),
+                    onTap: () => Navigator.pop(sheet, 'contact')),
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.link_outlined),
+                    title: const Text('초대코드로 연결'),
+                    subtitle: const Text('앱을 사용하는 친구와 서로 연결해요.'),
+                    onTap: () => Navigator.pop(sheet, 'invite')),
+              ]),
+        ))),
+      );
+      if (!mounted || !_canAct(uid)) return;
+      if (choice == 'contact') {
+        await _editContact(uid);
+        return;
+      }
+      if (choice == 'invite') {
+        final name = await InyeonTheme.push<String>(
+            context, InviteScreen(profile: Prefs.instance.profile!));
+        if (mounted && _canAct(uid) && name != null) _toast('$name님과 연결됐어요.');
+      }
+    } finally {
+      _adding = false;
+    }
+  }
+
+  Future<void> _editContact(String uid, [ManualContact? contact]) async {
+    if (!_canAct(uid)) return;
+    final creationId =
+        contact == null ? ContactRepo.instance.allocateCreateId(uid) : null;
+    await showPersonInputSheet(
+      context,
+      expectedUid: uid,
+      initial: contact?.profile,
+      title: contact == null ? '지인 등록' : '지인 생일 확인',
+      onContactSave: (profile) async {
+        if (!_canAct(uid)) throw StateError('계정과 프로필을 다시 확인해 주세요.');
+        if (contact == null) {
+          return ContactRepo.instance
+              .add(profile, creationId: creationId!, expectedUid: uid);
+        } else {
+          return ContactRepo.instance.update(contact.id, profile,
+              expectedBase: contact, expectedUid: uid);
+        }
       },
     );
   }
 
-  Widget _mapBody(String uid) {
-    final profile = Prefs.instance.profile!;
-    final myCard = SajuCard.of(profile);
-    final today = Today.instance.date;
-    final yesterday = today.subtract(const Duration(days: 1));
+  void _retryReads() => setState(() {
+        _links = null;
+        _contacts = null;
+        _retry++;
+      });
 
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Expanded(
-            child: StreamBuilder<List<LinkPerson>>(
-              stream: ConnectionRepo.instance.watchLinks(uid),
-              builder: (context, linkSnap) {
-                return StreamBuilder<List<ManualContact>>(
-                  stream: ContactRepo.instance.watch(),
-                  builder: (context, contactSnap) {
-                    if (!linkSnap.hasData && !linkSnap.hasError ||
-                        !contactSnap.hasData && !contactSnap.hasError) {
-                      return const Center(
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      );
+  Future<void> _editProfile() async {
+    final uid = _streamUid;
+    if (uid == null || !_canAct(uid)) return;
+    final save = profileSaveFor(context);
+    await InyeonTheme.push<void>(
+        context,
+        Builder(
+            builder: (route) => OnboardingScreen(
+                  initial: Prefs.instance.profile,
+                  onSave: save,
+                  onDone: () {
+                    if (route.mounted &&
+                        ModalRoute.of(route)?.isCurrent == true) {
+                      Navigator.pop(route);
                     }
-
-                    final nodes = _buildNodes(
-                      uid: uid,
-                      myCard: myCard,
-                      profile: profile,
-                      links: linkSnap.data ?? const [],
-                      contacts: contactSnap.data ?? const [],
-                      today: today,
-                      yesterday: yesterday,
-                    );
-                    return _mapList(profile, nodes, today);
                   },
-                );
-              },
-            ),
-          ),
-          const BannerAdSlot(),
-        ],
-      ),
-    );
+                )));
   }
 
-  List<MapNode> _buildNodes({
-    required String uid,
-    required SajuCard myCard,
-    required Profile profile,
-    required List<LinkPerson> links,
-    required List<ManualContact> contacts,
-    required DateTime today,
-    required DateTime yesterday,
-  }) {
-    MapNode node({
-      required String id,
-      required String name,
-      required SajuCard card,
-      required String pairKey,
-      LinkPerson? link,
-      ManualContact? contact,
-    }) {
-      final now = dailyRelationOf(
-          me: myCard, other: card, pairKey: pairKey, date: today);
-      final before = dailyRelationOf(
-          me: myCard, other: card, pairKey: pairKey, date: yesterday);
-      return MapNode(
-        id: id,
-        name: name,
-        card: card,
-        relation: now,
-        changed: now.roleLabel != before.roleLabel,
-        isContact: contact != null,
-        link: link,
-        contact: contact,
-      );
-    }
-
-    return [
-      for (final person in links)
-        node(
-          id: person.uid,
-          name: person.name,
-          card: person.card,
-          pairKey: connIdOf(uid, person.uid),
-          link: person,
-        ),
-      for (final contact in contacts)
-        node(
-          id: 'contact:${contact.id}',
-          name: contact.profile.name,
-          card: SajuCard.of(contact.profile),
-          pairKey: 'c|${contact.id}',
-          contact: contact,
-        ),
-    ];
-  }
-
-  Widget _mapList(Profile profile, List<MapNode> nodes, DateTime today) {
-    final t = Theme.of(context).textTheme;
-    final sorted = [...nodes]
-      ..sort((a, b) => b.relation.score.compareTo(a.relation.score));
-
-    return ListView(
-      padding: Sp.pageInsets,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${today.month}월 ${today.day}일', style: t.labelMedium),
-                  const SizedBox(height: Sp.xs),
-                  Text('오늘의 인연 지도', style: t.titleLarge),
+  Future<void> _importPartners() async {
+    final uid = _streamUid;
+    if (_importing || uid == null || !_canAct(uid)) return;
+    final partners = Prefs.instance.partners;
+    if (partners.isEmpty || Prefs.instance.partnersImported) return;
+    setState(() => _importing = true);
+    try {
+      final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+                title: const Text('궁합 상대를 가져올까요?'),
+                content: Text(
+                    '이 계정에서 보던 ${partners.length}명의 정보를 비공개 지인으로 등록해요. 상대방의 동의를 받은 정보만 가져와 주세요.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, false),
+                      child: const Text('나중에')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(dialog, true),
+                      child: const Text('가져오기')),
                 ],
-              ),
-            ),
-            IconButton(
-              tooltip: '지인 등록',
-              icon: const Icon(Icons.person_add_alt_outlined,
-                  color: AppTheme.textDim, size: 24),
-              onPressed: _addContact,
-            ),
-            IconButton(
-              tooltip: '초대',
-              icon: const Icon(Icons.qr_code_2_rounded,
-                  color: AppTheme.gold, size: 26),
-              onPressed: () => _openInvite(profile),
-            ),
-          ],
-        ),
-
-        if (profile.name.trim().isEmpty) ...[
-          const SizedBox(height: Sp.lg),
-          _NoticeCard(
-            text: '이름을 설정하면 연결된 친구의 지도에 내 이름이 보여요.',
-            actionLabel: '이름 설정',
-            onTap: () => _editProfile(profile),
-          ),
-        ],
-
-        const SizedBox(height: Sp.md),
-
-        if (nodes.isEmpty)
-          _EmptyState(
-            onInvite: () => _openInvite(profile),
-            onAddContact: _addContact,
-          )
-        else ...[
-          RelationMap(
-            centerLabel: profile.name,
-            centerCard: SajuCard.of(profile),
-            nodes: nodes,
-            onTapNode: _openDetail,
-            // 지도에 자리가 없어 빠진 사람도 아래 '오늘의 관계'에는 다 있다.
-            overflowSuffix: "아래 '오늘의 관계'에 있어요",
-          ),
-          const SizedBox(height: Sp.md),
-          const Footnote(
-            '가까울수록 오늘 궁합이 좋은 사람이에요. 방향은 사주가 정한 관계라 '
-            '바뀌지 않고, 역할은 그날의 일진에 따라 매일 달라져요.',
-          ),
-          const SizedBox(height: Sp.section),
-          const SectionHeader('오늘의 관계'),
-          for (final node in sorted) ...[
-            _NodeTile(node: node, onTap: () => _openDetail(node)),
-            if (node != sorted.last) const SizedBox(height: Sp.sm),
-          ],
-        ],
-      ],
-    );
+              ));
+      if (!mounted || confirmed != true || !_canAct(uid)) return;
+      await ContactRepo.instance.importPartners(partners, expectedUid: uid);
+      if (!mounted || !_canAct(uid)) return;
+      await Prefs.instance.markPartnersImported();
+      if (mounted && _canAct(uid)) _toast('궁합 상대를 가져왔어요.');
+    } catch (_) {
+      if (mounted && _canAct(uid)) _toast('가져오기를 완료하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => _importing = false);
+    }
   }
 
-  void _openDetail(MapNode node) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => RelationDetailScreen(
-          me: Prefs.instance.profile!,
-          node: node,
-          date: Today.instance.date,
-        ),
-      ),
+  void _detail(MapNode node, Profile profile, DateTime date) {
+    final uid = _streamUid;
+    if (uid == null || !_canAct(uid)) return;
+    InyeonTheme.push<void>(
+        context, RelationDetailScreen(me: profile, node: node, date: date));
+  }
+
+  void _map(List<MapNode> nodes, Profile profile, DateTime date) {
+    final uid = _streamUid;
+    if (uid == null || !_canAct(uid)) return;
+    InyeonTheme.push<void>(context, Builder(builder: (route) {
+      final session = ProfileSessionScope.of(route);
+      final allowed = session?.uid == uid &&
+          session?.canUseSocial == true &&
+          AuthService.instance.user?.uid == uid &&
+          Prefs.instance.activeUid == uid;
+      return Scaffold(
+        appBar: AppBar(title: const Text('인연 지도')),
+        body: !allowed
+            ? ProfileNotice(
+                message: session?.error ?? '계정과 프로필을 다시 확인해 주세요.',
+                session: session)
+            : InyeonMapView(
+                centerLabel: profile.name,
+                centerCard: SajuCard.of(profile),
+                nodes: nodes,
+                centerCaption:
+                    '${date.month}월 ${date.day}일 기준 · 방향은 중심 인물 기준이에요.',
+                onTapNode: (node) {
+                  if (!route.mounted ||
+                      session?.uid != uid ||
+                      session?.canUseSocial != true ||
+                      AuthService.instance.user?.uid != uid ||
+                      Prefs.instance.activeUid != uid) {
+                    return;
+                  }
+                  InyeonTheme.push<void>(
+                      route,
+                      RelationDetailScreen(
+                          me: profile, node: node, date: date));
+                }),
+      );
+    }));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = ProfileSessionScope.of(context);
+    if (session?.uid != null &&
+        (!session!.initialized || !session.canUseSocial)) {
+      return _MessagePage(
+          title: '프로필을 확인해 주세요',
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ProfileNotice(
+                message: session.error ??
+                    session.notice ??
+                    '서버 프로필을 확인하면 인연을 이용할 수 있어요.',
+                session: session),
+            if (contactOwnerIsCurrent(context, session.uid!))
+              ContactPendingPanel(
+                  key: ValueKey(session.uid), uid: session.uid!),
+          ]));
+    }
+    if (!FirebaseBoot.ready) {
+      return const _MessagePage(
+          title: '지금은 인연에 연결할 수 없어요',
+          child: Text(
+              '서버 연결을 준비하지 못했어요. 앱을 다시 열어 주세요.\n오늘의 운세와 기록은 계속 이용할 수 있어요.'));
+    }
+    _auth ??= AuthService.instance.authState;
+    return StreamBuilder<User?>(
+      stream: _auth,
+      initialData: AuthService.instance.user,
+      builder: (context, auth) {
+        if (auth.hasError) {
+          return const _MessagePage(
+              title: '로그인 상태를 확인하지 못했어요',
+              child: Text('앱을 다시 열어 로그인 상태를 확인해 주세요.'));
+        }
+        final user = auth.data;
+        if (user == null) {
+          return _MessagePage(
+              title: '함께 살펴볼 인연을 등록해 보세요',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('로그인하면 지인을 직접 등록하거나 초대코드로 친구와 연결할 수 있어요.'),
+                  const SizedBox(height: 24),
+                  FilledButton(
+                      onPressed: () =>
+                          InyeonTheme.push<bool>(context, const LoginScreen()),
+                      child: const Text('로그인하고 인연 보기')),
+                  const SizedBox(height: 16),
+                  Text(
+                      '연결된 친구와 그 친구의 인연 지도에 이름과 사주 요약이 보여요. 생년월일 원본은 다른 이용자에게 공개되지 않아요.',
+                      style: Theme.of(context).textTheme.bodyMedium),
+                ],
+              ));
+        }
+        if (session == null ||
+            !session.initialized ||
+            session.uid != user.uid ||
+            !session.canUseSocial ||
+            Prefs.instance.activeUid != user.uid) {
+          return _MessagePage(
+              title: '프로필을 확인해 주세요',
+              child: ProfileNotice(
+                  message: session?.error ??
+                      session?.notice ??
+                      '서버 프로필을 확인한 뒤 인연을 이용할 수 있어요.',
+                  session: session));
+        }
+        _subscribe(user.uid);
+        final profile = Prefs.instance.profile!;
+        final date = Today.instance.date;
+        return SafeArea(
+            bottom: false,
+            child: Column(children: [
+              Expanded(
+                  child: StreamBuilder<PeopleSnapshot<LinkPerson>>(
+                key: ValueKey(('links', user.uid, _retry)),
+                stream: _links,
+                builder: (context, links) =>
+                    StreamBuilder<PeopleSnapshot<ManualContact>>(
+                  key: ValueKey(('contacts', user.uid, _retry)),
+                  stream: _contacts,
+                  builder: (context, contacts) {
+                    if (links.hasError || contacts.hasError) {
+                      return _MessagePage(
+                          title: '인연을 불러오지 못했어요',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                  '네트워크와 로그인 상태를 확인해 주세요. 계정 삭제를 요청했다면 인연 이용이 제한돼요.'),
+                              ContactPendingPanel(uid: user.uid),
+                              const SizedBox(height: 16),
+                              OutlinedButton(
+                                  onPressed: _retryReads,
+                                  child: const Text('다시 시도')),
+                            ],
+                          ));
+                    }
+                    if (!links.hasData || !contacts.hasData) {
+                      return SingleChildScrollView(
+                          child: Column(children: [
+                        ContactPendingPanel(uid: user.uid),
+                        const Center(child: CircularProgressIndicator()),
+                      ]));
+                    }
+                    final mine = SajuCard.of(profile);
+                    final nodes = <MapNode>[
+                      for (final person in links.data!.items)
+                        MapNode(
+                            id: person.uid,
+                            name: person.name,
+                            card: person.card,
+                            link: person,
+                            relation: dailyRelationOf(
+                                me: mine,
+                                other: person.card,
+                                pairKey: connIdOf(user.uid, person.uid),
+                                date: date)),
+                      for (final contact in contacts.data!.items)
+                        if (contact.profile.isValid)
+                          MapNode(
+                              id: 'contact:${contact.id}',
+                              name: contact.profile.name,
+                              card: SajuCard.of(contact.profile),
+                              contact: contact,
+                              isContact: true,
+                              relation: dailyRelationOf(
+                                  me: mine,
+                                  other: SajuCard.of(contact.profile),
+                                  pairKey: 'c|${contact.id}',
+                                  date: date)),
+                    ];
+                    return _PeopleList(
+                        key: ValueKey(user.uid),
+                        profile: profile,
+                        uid: user.uid,
+                        nodes: nodes,
+                        issues: [
+                          ...links.data!.issues,
+                          ...contacts.data!.issues
+                        ],
+                        fromCache:
+                            links.data!.fromCache || contacts.data!.fromCache,
+                        hasPendingWrites: links.data!.hasPendingWrites ||
+                            contacts.data!.hasPendingWrites,
+                        date: date,
+                        importing: _importing,
+                        onAdd: _add,
+                        onEditProfile: _editProfile,
+                        onImport: _importPartners,
+                        onRetry: _retryReads,
+                        onOpen: (node) => _detail(node, profile, date),
+                        onMap: () => _map(nodes, profile, date));
+                  },
+                ),
+              )),
+              const BannerAdSlot(),
+            ]));
+      },
     );
   }
 }
 
-class _NodeTile extends StatelessWidget {
-  const _NodeTile({required this.node, required this.onTap});
+class _PeopleList extends StatefulWidget {
+  const _PeopleList(
+      {super.key,
+      required this.profile,
+      required this.uid,
+      required this.nodes,
+      required this.issues,
+      required this.fromCache,
+      required this.hasPendingWrites,
+      required this.date,
+      required this.onAdd,
+      required this.onOpen,
+      required this.onMap,
+      required this.onRetry,
+      required this.onEditProfile,
+      required this.onImport,
+      required this.importing});
+  final Profile profile;
+  final String uid;
+  final List<MapNode> nodes;
+  final List<PersonReadIssue> issues;
+  final bool fromCache, hasPendingWrites;
+  final DateTime date;
+  final VoidCallback onAdd, onMap, onEditProfile, onImport, onRetry;
+  final ValueChanged<MapNode> onOpen;
+  final bool importing;
+  @override
+  State<_PeopleList> createState() => _PeopleListState();
+}
 
-  final MapNode node;
-  final VoidCallback onTap;
+class _PeopleListState extends State<_PeopleList> {
+  final _search = TextEditingController();
+  bool? _contact;
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _normalized(String value) =>
+      value.toLowerCase().replaceAll(RegExp(r'\s+'), '');
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final color = AppTheme.tierColor(node.relation.score);
-    return EntryTile(
-      onTap: onTap,
-      // 지도와 같은 얼굴 — 목록에서도 누가 누군지 얼굴로 찾을 수 있다.
-      leading: OhaengCharacter(
-        element: node.card.gan.ohaeng,
-        seed: node.id,
-        size: 40,
-        ring: color,
-        dashedRing: node.isContact,
-        sparkle: node.relation.score >= 80,
-      ),
-      title: node.changed ? '${node.displayName} ✨' : node.displayName,
-      subtitle: node.relation.roleLabel,
-      subtitleMaxLines: 1,
-      trailing: Text(
-        '${node.relation.score}',
-        style: t.titleMedium?.copyWith(color: color),
-      ),
-    );
-  }
-}
-
-class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({
-    required this.text,
-    required this.actionLabel,
-    required this.onTap,
-  });
-
-  final String text;
-  final String actionLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      accent: true,
-      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.md, Sp.sm, Sp.md),
-      child: Row(
-        children: [
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodySmall)),
-          TextButton(
-            onPressed: onTap,
-            child: Text(actionLabel, style: const TextStyle(color: AppTheme.gold)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.onInvite, required this.onAddContact});
-
-  final VoidCallback onInvite;
-  final VoidCallback onAddContact;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: Sp.section),
-      child: Column(
-        children: [
-          const Text('🌌', style: TextStyle(fontSize: 48)),
-          const SizedBox(height: Sp.lg),
-          Text('아직 지도가 비어 있어요', style: t.titleLarge),
-          const SizedBox(height: Sp.sm),
-          Text(
-            '가족, 친구, 동료를 초대하면 나를 중심으로\n'
-            '매일 달라지는 인연 지도가 그려져요.',
-            textAlign: TextAlign.center,
-            style: t.bodyMedium,
-          ),
-          const SizedBox(height: Sp.section),
-          FilledButton.icon(
-            onPressed: onInvite,
-            icon: const Icon(Icons.ios_share_rounded, size: 20),
-            label: const Text('첫 인연 초대하기'),
-          ),
-          const SizedBox(height: Sp.md),
-          OutlinedButton(
-            onPressed: onAddContact,
-            child: const Text('아직 가입 안 한 지인 올리기'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LoginPitch extends StatelessWidget {
-  const _LoginPitch({required this.onStart});
-
-  final VoidCallback onStart;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(Sp.page, 48, Sp.page, 40),
-        children: [
-          const Text('🧭', style: TextStyle(fontSize: 48)),
-          const SizedBox(height: Sp.xl),
-          Text('나를 중심으로 펼쳐지는\n오늘의 인연 지도', style: t.displaySmall),
-          const SizedBox(height: Sp.lg),
-          Text(
-            '가족·친구·동료를 초대해 연결하면, 사주로 계산한 관계가 '
-            '360도 지도에 그려져요.\n\n'
-            '오늘 나를 돕는 귀인은 누구인지, 내가 힘이 되어줄 사람은 누구인지 — '
-            '일진이 바뀌는 매일 아침, 지도가 다시 그려집니다.',
-            style: t.bodyLarge,
-          ),
-          const SizedBox(height: Sp.section),
-          FilledButton(onPressed: onStart, child: const Text('시작하기')),
-          const SizedBox(height: Sp.lg),
-          const Footnote(
-            '친구에게는 이름과 사주 요약만 보여요. 생년월일은 공개되지 않아요.',
-            center: true,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UnavailableView extends StatelessWidget {
-  const _UnavailableView();
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    final query = _normalized(_search.text);
+    final sorted = [...widget.nodes]..sort((a, b) {
+        final unnamed = (a.name.trim().isEmpty ? 1 : 0)
+            .compareTo(b.name.trim().isEmpty ? 1 : 0);
+        if (unnamed != 0) return unnamed;
+        final name =
+            _normalized(a.displayName).compareTo(_normalized(b.displayName));
+        return name == 0 ? a.id.compareTo(b.id) : name;
+      });
+    final people = sorted
+        .where((p) =>
+            (_contact == null || p.isContact == _contact) &&
+            _normalized(p.displayName).contains(query))
+        .toList();
+    final issues = widget.issues
+        .where((p) =>
+            (_contact == null ||
+                (p.kind == PersonReadKind.contact) == _contact) &&
+            _normalized(p.safeName).contains(query))
+        .toList();
+    final total = sorted.length + widget.issues.length;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(Sp.section),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('🔌', style: TextStyle(fontSize: 44)),
-            const SizedBox(height: Sp.lg),
-            Text('인연 지도를 준비 중이에요', style: t.titleLarge),
-            const SizedBox(height: Sp.sm),
-            Text(
-              '지금은 서버에 연결할 수 없어요.\n오늘의 운세와 타로는 그대로 볼 수 있어요.',
-              textAlign: TextAlign.center,
-              style: t.bodyMedium,
-            ),
-          ],
-        ),
-      ),
-    );
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView(
+              key: const PageStorageKey('inyeon-directory-scroll'),
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+              children: [
+                Row(children: [
+                  Expanded(child: Text('인연', style: t.headlineLarge)),
+                  FilledButton.icon(
+                      onPressed: widget.onAdd,
+                      icon: const Icon(Icons.add, size: 19),
+                      label: const Text('추가')),
+                ]),
+                const SizedBox(height: 10),
+                Text(
+                    '${widget.date.month}월 ${widget.date.day}일 ${const [
+                      '월요일',
+                      '화요일',
+                      '수요일',
+                      '목요일',
+                      '금요일',
+                      '토요일',
+                      '일요일'
+                    ][widget.date.weekday - 1]}',
+                    style: t.bodyMedium),
+                if (widget.profile.name.trim().isEmpty) ...[
+                  const SizedBox(height: 16),
+                  TextButton(
+                      onPressed: widget.onEditProfile,
+                      child: const Text('친구에게 보일 이름 설정')),
+                ],
+                const SizedBox(height: 24),
+                ContactPendingPanel(uid: widget.uid),
+                if (widget.fromCache)
+                  const Text('기기에 저장된 목록을 표시하고 있어요. 서버 확인 중이에요.'),
+                if (widget.hasPendingWrites)
+                  const Text('서버에서 확인되지 않은 변경이 있어요. 저장 완료를 뜻하지 않아요.'),
+                if (widget.issues.isNotEmpty)
+                  Text('정보 확인이 필요한 인연 ${widget.issues.length}명'),
+                if (total > 0) ...[
+                  TextField(
+                      key: const ValueKey('inyeon-search'),
+                      controller: _search,
+                      onChanged: (_) => setState(() {}),
+                      style: t.bodyLarge,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                          labelText: '이름 검색',
+                          prefixIcon: const Icon(Icons.search, size: 22),
+                          suffixIcon: _search.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: '검색어 지우기',
+                                  onPressed: () => setState(_search.clear),
+                                  icon: const Icon(Icons.close)))),
+                  const SizedBox(height: 14),
+                  Wrap(spacing: 8, runSpacing: 4, children: [
+                    for (final choice in <(String, bool?)>[
+                      ('전체 $total', null),
+                      ('친구 연결', false),
+                      ('직접 등록', true)
+                    ])
+                      ChoiceChip(
+                          label: Text(choice.$1),
+                          selected: _contact == choice.$2,
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                              fontSize: 14,
+                              color: _contact == choice.$2
+                                  ? colors.onPrimary
+                                  : colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w600),
+                          selectedColor: colors.primary,
+                          backgroundColor: colors.surface,
+                          side: BorderSide(
+                              color: _contact == choice.$2
+                                  ? colors.primary
+                                  : colors.outlineVariant),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          onSelected: (_) =>
+                              setState(() => _contact = choice.$2)),
+                  ]),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: Text('내 인연', style: t.titleMedium)),
+                    TextButton(
+                        onPressed: sorted.isEmpty ? null : widget.onMap,
+                        child: const Text('지도로 보기'))
+                  ]),
+                  const Divider(),
+                ],
+                for (final person in people)
+                  Semantics(
+                      button: true,
+                      child: InkWell(
+                        key: ValueKey('person-${person.id}'),
+                        onTap: () => widget.onOpen(person),
+                        child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 19),
+                            child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ExcludeSemantics(
+                                      child: CircleAvatar(
+                                          radius: 22,
+                                          backgroundColor:
+                                              colors.surfaceContainer,
+                                          foregroundColor: colors.primary,
+                                          child: Text(
+                                              person.name.trim().isEmpty
+                                                  ? '?'
+                                                  : person.displayName
+                                                      .characters.first,
+                                              style: const TextStyle(
+                                                  fontSize: 17,
+                                                  fontWeight:
+                                                      FontWeight.w600)))),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        Text(person.displayName,
+                                            style: t.titleMedium),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                            person.relation.sector.readingTitle,
+                                            style: t.bodyMedium),
+                                        const SizedBox(height: 7),
+                                        Text(
+                                            '${person.isContact ? '직접 등록' : '친구 연결'} · 오늘 궁합 ${person.relation.score}점',
+                                            style: t.labelMedium),
+                                      ])),
+                                  const SizedBox(width: 4),
+                                  Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Icon(Icons.chevron_right,
+                                          size: 20,
+                                          color: colors.onSurfaceVariant)),
+                                ])),
+                      )),
+                for (final issue in issues)
+                  PersonReadIssueTile(
+                      key: ValueKey((issue.kind, issue.id)),
+                      uid: widget.uid,
+                      issue: issue,
+                      onRetry: widget.onRetry),
+                if (total == 0) ...[
+                  const SizedBox(height: 32),
+                  Text('첫 인연을 추가해 보세요', style: t.headlineSmall),
+                  const SizedBox(height: 12),
+                  Text('지인을 직접 등록하거나 초대코드로 친구와 연결할 수 있어요.', style: t.bodyLarge),
+                  const SizedBox(height: 24),
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton(
+                          onPressed: widget.onAdd, child: const Text('인연 추가'))),
+                ] else if (people.isEmpty && issues.isEmpty) ...[
+                  const SizedBox(height: 32),
+                  Text('검색 결과가 없어요', style: t.titleMedium),
+                  const SizedBox(height: 12),
+                  Text('이름이나 선택한 분류를 확인해 주세요.', style: t.bodyMedium),
+                ],
+                if (Prefs.instance.partners.isNotEmpty &&
+                    !Prefs.instance.partnersImported) ...[
+                  const SizedBox(height: 20),
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                          onPressed: widget.importing ? null : widget.onImport,
+                          child: Text(
+                              widget.importing ? '가져오는 중' : '궁합 상대 가져오기'))),
+                ],
+                const SizedBox(height: 24),
+                Text('사주 규칙으로 만든 오락용 해석이에요.\n점수는 실제 관계의 가치나 확률을 뜻하지 않아요.',
+                    style: t.labelMedium),
+              ],
+            )));
   }
+}
+
+class _MessagePage extends StatelessWidget {
+  const _MessagePage({required this.title, required this.child});
+  final String title;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => SafeArea(
+          child: Center(
+              child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.headlineSmall),
+                const SizedBox(height: 16),
+                child
+              ],
+            )),
+      )));
 }

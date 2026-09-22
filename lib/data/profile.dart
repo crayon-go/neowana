@@ -1,19 +1,30 @@
-/// 사용자 프로필. 서버에 보내지 않고 기기에만 저장한다.
-///
-/// 개인정보를 서버로 보내지 않는 설계는 비용 절감이 아니라 심사 통과를 위한
-/// 선택이다. 생년월일을 수집·전송하면 Play Console 데이터 세이프티 신고 항목이
-/// 늘어나고 개인정보처리방침 요구사항도 무거워진다.
+import '../core/today.dart';
+import 'birth_date.dart';
+
+/// 입력한 달력과 원시 생일을 보존하는 프로필.
 class Profile {
-  const Profile({
+  Profile({
+    required this.name,
+    required DateTime birth,
+    required this.gender,
+    this.birthHour,
+    this.lunar = false,
+    this.leapMonth = false,
+    this.birthTimeNeedsReview = false,
+  }) : birth = BirthDate.fromDateTime(birth);
+
+  const Profile.fromBirthDate({
     required this.name,
     required this.birth,
     required this.gender,
     this.birthHour,
     this.lunar = false,
+    this.leapMonth = false,
+    this.birthTimeNeedsReview = false,
   });
 
   final String name;
-  final DateTime birth;
+  final BirthDate birth;
   final Gender gender;
 
   /// 태어난 시(0~23). 모르는 경우 null — 사주에서 '시 모름'은 흔한 케이스다.
@@ -24,16 +35,47 @@ class Profile {
 
   /// 음력 생일 여부
   final bool lunar;
+  final bool leapMonth;
+  final bool birthTimeNeedsReview;
+
+  DateTime get solarBirth => birth.toSolar(lunar: lunar, leapMonth: leapMonth);
+
+  String? get validationError {
+    final error = birth.validationError(lunar: lunar, leapMonth: leapMonth);
+    if (error != null) return error;
+    if (birthHour != null && (birthHour! < 0 || birthHour! > 23)) {
+      return '태어난 시간은 0시부터 23시까지 선택해 주세요.';
+    }
+    if (name.runes.length > 12) return '이름은 12자 이내로 입력해 주세요.';
+    if (solarBirth.isAfter(Today.instance.date)) return '미래의 생일은 입력할 수 없어요.';
+    return null;
+  }
+
+  bool get isValid => validationError == null;
 
   /// 12간지
   String get zodiacAnimal {
-    const animals = ['원숭이', '닭', '개', '돼지', '쥐', '소', '호랑이', '토끼', '용', '뱀', '말', '양'];
-    return animals[birth.year % 12];
+    const animals = [
+      '원숭이',
+      '닭',
+      '개',
+      '돼지',
+      '쥐',
+      '소',
+      '호랑이',
+      '토끼',
+      '용',
+      '뱀',
+      '말',
+      '양'
+    ];
+    return animals[solarBirth.year % 12];
   }
 
   /// 별자리
   String get starSign {
-    final md = birth.month * 100 + birth.day;
+    final solar = solarBirth;
+    final md = solar.month * 100 + solar.day;
     if (md >= 322 && md <= 419) return '양자리';
     if (md >= 420 && md <= 520) return '황소자리';
     if (md >= 521 && md <= 621) return '쌍둥이자리';
@@ -54,18 +96,32 @@ class Profile {
         'gender': gender.name,
         'birthHour': birthHour,
         'lunar': lunar,
+        'leapMonth': leapMonth,
+        'birthTimeNeedsReview': birthTimeNeedsReview,
       };
 
-  static Profile fromJson(Map<String, dynamic> json) => Profile(
-        name: json['name'] as String,
-        birth: DateTime.parse(json['birth'] as String),
-        gender: Gender.values.firstWhere(
-          (g) => g.name == json['gender'],
-          orElse: () => Gender.unspecified,
-        ),
-        birthHour: json['birthHour'] as int?,
-        lunar: json['lunar'] as bool? ?? false,
-      );
+  static Profile fromJson(Map<String, dynamic> json) {
+    if (json['name'] is! String ||
+        json['birth'] is! String ||
+        json['gender'] is! String ||
+        !Gender.values.any((g) => g.name == json['gender']) ||
+        (json['birthHour'] != null && json['birthHour'] is! int) ||
+        ['lunar', 'leapMonth', 'birthTimeNeedsReview'].any(
+          (key) => json.containsKey(key) && json[key] is! bool,
+        )) {
+      throw const FormatException('프로필 정보 형식이 올바르지 않아요.');
+    }
+    return Profile.fromBirthDate(
+      name: json['name'] as String,
+      birth: BirthDate.parse(json['birth'] as String),
+      gender: Gender.values.firstWhere((g) => g.name == json['gender']),
+      birthHour: json['birthHour'] as int?,
+      lunar: json['lunar'] as bool? ?? false,
+      leapMonth: json['leapMonth'] as bool? ?? false,
+      birthTimeNeedsReview:
+          json['birthTimeNeedsReview'] as bool? ?? (json['birthHour'] != null),
+    );
+  }
 }
 
 enum Gender {
@@ -79,9 +135,7 @@ enum Gender {
 
 /// 12지시(시진).
 ///
-/// 사주는 하루를 두 시간씩 열둘로 나눠 본다. 그래서 태어난 시간을 분 단위까지
-/// 받아도 정확도가 올라가지 않는다 — 같은 시진에 들어가면 같은 값이 된다.
-/// 입력을 12칸으로 줄이면 이탈도 줄고, 사용자가 "왜 시간 단위인지"도 알게 된다.
+/// 시 단위로 계산한다. 절기 경계에서는 정확한 분에 따라 결과가 달라질 수 있다.
 enum SajuHour {
   ja('자시', '밤 11시 ~ 새벽 1시', 23),
   chuk('축시', '새벽 1시 ~ 3시', 1),
@@ -105,5 +159,8 @@ enum SajuHour {
   final int startHour;
 
   /// 자시가 23시에 시작하므로 한 시간 밀어서 나눈다.
-  static SajuHour of(int hour) => values[((hour + 1) % 24) ~/ 2];
+  static SajuHour of(int hour) {
+    RangeError.checkValueInInterval(hour, 0, 23, 'hour');
+    return values[((hour + 1) % 24) ~/ 2];
+  }
 }

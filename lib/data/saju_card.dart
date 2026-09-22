@@ -56,11 +56,33 @@ class SajuCard {
         'elements': elementCounts,
       };
 
-  static SajuCard fromJson(Map<String, dynamic> json) => SajuCard(
-        name: json['name'] as String,
-        gan: Gan.values[json['gan'] as int],
-        yearZhi: Zhi.values[json['yearZhi'] as int],
-        elementCounts:
-            (json['elements'] as List).map((e) => e as int).toList(),
-      );
+  static SajuCard fromJson(Map<String, dynamic> json) {
+    final name = json['name'];
+    final gan = json['gan'];
+    final year = json['yearZhi'];
+    final elements = json['elements'];
+    if (name is! String ||
+        name.runes.length > 12 ||
+        gan is! int ||
+        gan < 0 ||
+        gan >= Gan.values.length ||
+        year is! int ||
+        year < 0 ||
+        year >= Zhi.values.length ||
+        elements is! List ||
+        elements.length != 5 ||
+        elements.any((e) => e is! int || e < 0 || e > 8)) {
+      throw const FormatException('사주 요약 정보를 확인할 수 없어요.');
+    }
+    final counts = elements.cast<int>();
+    final total = counts.fold(0, (sum, count) => sum + count);
+    if (total != 6 && total != 8) {
+      throw const FormatException('사주 요약의 오행 분포를 확인할 수 없어요.');
+    }
+    return SajuCard(
+        name: name,
+        gan: Gan.values[gan],
+        yearZhi: Zhi.values[year],
+        elementCounts: List<int>.unmodifiable(counts));
+  }
 }

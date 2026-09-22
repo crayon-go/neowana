@@ -35,7 +35,9 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = true);
     try {
       await flow();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context, true);
+      }
     } on FirebaseAuthException catch (e) {
       _toast(_authMessage(e));
     } catch (e) {
@@ -96,6 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('로그인')),
@@ -103,14 +106,13 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Sp.page, Sp.lg, Sp.page, 40),
           children: [
-            Text('나와 주변 사람들의\n인연 지도를 만들어요', style: t.displaySmall),
+            Text('인연을 계정에\n보관해요', style: t.displaySmall),
             const SizedBox(height: Sp.md),
             Text(
-              '계정이 있어야 친구와 연결되고, 폰을 바꿔도\n인연 지도가 그대로 돌아옵니다.',
+              '로그인하면 등록한 인연을 불러오고, 초대코드로 친구와 연결할 수 있어요.',
               style: t.bodyMedium,
             ),
             const SizedBox(height: Sp.section),
-
             _ProviderButton(
               label: 'Google로 계속하기',
               icon: Icons.g_mobiledata_rounded,
@@ -138,7 +140,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     : () => _run(() => AuthService.instance.signInWithKakao()),
               ),
             ],
-
             const SizedBox(height: Sp.xxl),
             Row(children: [
               const Expanded(child: Divider()),
@@ -149,13 +150,12 @@ class _LoginScreenState extends State<LoginScreen> {
               const Expanded(child: Divider()),
             ]),
             const SizedBox(height: Sp.xxl),
-
             if (!_showEmailForm)
               TextButton(
                 onPressed: () => setState(() => _showEmailForm = true),
-                child: const Text(
+                child: Text(
                   '이메일로 계속하기',
-                  style: TextStyle(color: AppTheme.goldSoft, fontSize: 16),
+                  style: TextStyle(color: colors.primary, fontSize: 16),
                 ),
               )
             else ...[
@@ -164,14 +164,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
                 style: t.bodyLarge,
-                decoration: const InputDecoration(hintText: '이메일'),
+                decoration: const InputDecoration(labelText: '이메일'),
               ),
               const SizedBox(height: Sp.md),
               TextField(
                 controller: _password,
                 obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
                 style: t.bodyLarge,
-                decoration: const InputDecoration(hintText: '비밀번호 (6자 이상)'),
+                decoration: const InputDecoration(
+                    labelText: '비밀번호', helperText: '6자 이상'),
               ),
               const SizedBox(height: Sp.lg),
               FilledButton(
@@ -179,13 +182,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: const Text('이메일로 로그인'),
               ),
               const SizedBox(height: Sp.sm),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
                 children: [
                   TextButton(
                     onPressed: _busy ? null : () => _emailFlow(register: true),
-                    child: const Text('가입하기',
-                        style: TextStyle(color: AppTheme.goldSoft)),
+                    child:
+                        Text('가입하기', style: TextStyle(color: colors.primary)),
                   ),
                   Text('·', style: t.labelMedium),
                   TextButton(
@@ -195,7 +200,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ],
               ),
             ],
-
             if (_busy) ...[
               const SizedBox(height: Sp.xl),
               const Center(
@@ -206,11 +210,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ],
-
             const SizedBox(height: Sp.section),
             const Footnote(
-              '로그인하면 이름과 사주 요약(일간·띠·오행)이 연결된 친구에게 '
-              '보여집니다. 생년월일 자체는 누구에게도 공개되지 않습니다.',
+              '친구와 연결하면 이름과 사주 요약(일간·띠·오행)이 공유됩니다. '
+              '친구의 친구도 지도에서 요약을 볼 수 있습니다. '
+              '생년월일 원본은 다른 이용자에게 공개되지 않습니다.',
             ),
           ],
         ),
@@ -234,7 +238,8 @@ class _ProviderButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return OutlinedButton.icon(
       onPressed: onPressed,
-      icon: Icon(icon, color: AppTheme.text, size: 24),
+      icon:
+          Icon(icon, color: Theme.of(context).colorScheme.onSurface, size: 24),
       label: Text(label),
     );
   }

@@ -9,14 +9,51 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// 릴리스 서명 키 정보. android/key.properties에 넣는다 (절대 커밋하지 말 것).
-// 파일이 없으면 릴리스도 debug 키로 서명된다 — 로컬 테스트는 되지만
-// Play Store 업로드는 거부된다. 실제 출시 전에는 반드시 이 파일을 만들어야 한다.
+// Defaults to android/key.properties; never commit signing secrets.
+// -PneowanaSigningProperties=<path> replaces the default (no fallback).
+// Relative override paths resolve from android/; storeFile still resolves from android/app/.
+// Defer errors until release validation so debug builds need no signing configuration.
 val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-val hasSigningKey = keystorePropertiesFile.exists()
-if (hasSigningKey) {
-    keystoreProperties.load(keystorePropertiesFile.inputStream())
+val signingPropertiesLoaded = runCatching {
+    val signingPropertiesFile = rootProject.file(
+        providers.gradleProperty("neowanaSigningProperties").getOrElse("key.properties")
+    )
+    require(signingPropertiesFile.isFile)
+    signingPropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}.isSuccess
+val releaseStoreFile = keystoreProperties.getProperty("storeFile")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { runCatching { file(it) }.getOrNull() }
+
+val validateReleaseSigning = tasks.register("validateReleaseSigning") {
+    group = "verification"
+    description = "Checks release signing properties and keystore availability without building a release."
+    doLast {
+        if (!signingPropertiesLoaded) {
+            throw GradleException(
+                "Release signing requires a readable, valid signing properties file. " +
+                    "Provide android/key.properties or -PneowanaSigningProperties=<path>; " +
+                    "see android/key.properties.example. Debug signing is never used for release."
+            )
+        }
+        val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+            .filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Release signing properties are missing required non-blank fields: ${missing.joinToString()}."
+            )
+        }
+        if (releaseStoreFile?.isFile != true || !releaseStoreFile.canRead()) {
+            throw GradleException(
+                "Release signing storeFile must point to an existing, readable keystore file. " +
+                    "Relative storeFile paths resolve from android/app/, not the properties file directory."
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(validateReleaseSigning)
 }
 
 android {
@@ -47,30 +84,17 @@ android {
     }
 
     signingConfigs {
-        if (hasSigningKey) {
-            create("release") {
-                storeFile = file(keystoreProperties["storeFile"] as String)
-                storePassword = keystoreProperties["storePassword"] as String
-                keyAlias = keystoreProperties["keyAlias"] as String
-                keyPassword = keystoreProperties["keyPassword"] as String
-            }
+        create("release") {
+            storeFile = releaseStoreFile
+            storePassword = keystoreProperties.getProperty("storePassword")
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
         }
     }
 
     buildTypes {
         release {
-            // key.properties가 있으면 업로드 키로, 없으면 debug 키로 서명한다.
-            // 빌드 로그에 어느 쪽으로 서명됐는지 찍어서 debug 키로 만든 AAB를
-            // Play Console에 올리려다 반려되는 일을 막는다.
-            signingConfig = if (hasSigningKey) {
-                signingConfigs.getByName("release")
-            } else {
-                logger.warn(
-                    "[너와 나의 운세] android/key.properties가 없어 릴리스를 debug 키로 " +
-                        "서명합니다. 이 빌드는 Play Store에 업로드할 수 없습니다."
-                )
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.getByName("release")
 
             // 코드 축소 + 리소스 축소. 앱 용량이 줄고 디컴파일이 어려워진다.
             isMinifyEnabled = true

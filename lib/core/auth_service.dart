@@ -33,7 +33,10 @@ class AuthService {
 
   bool _googleReady = false;
 
-  Future<UserCredential> signInWithGoogle() async {
+  Future<UserCredential> signInWithGoogle() async =>
+      _auth.signInWithCredential(await _googleCredential());
+
+  Future<AuthCredential> _googleCredential({String? expectedUid}) async {
     final google = GoogleSignIn.instance;
     if (!_googleReady) {
       await google.initialize(
@@ -41,15 +44,18 @@ class AuthService {
             googleServerClientId.isEmpty ? null : googleServerClientId,
       );
       _googleReady = true;
+      if (expectedUid != null) requireUser(expectedUid);
     }
     final account = await google.authenticate();
-    final credential = GoogleAuthProvider.credential(
+    return GoogleAuthProvider.credential(
       idToken: account.authentication.idToken,
     );
-    return _auth.signInWithCredential(credential);
   }
 
-  Future<UserCredential> signInWithApple() async {
+  Future<UserCredential> signInWithApple() async =>
+      _auth.signInWithCredential(await _appleCredential());
+
+  Future<AuthCredential> _appleCredential() async {
     // nonce는 재전송 공격 방지용 — Apple에는 해시를, Firebase에는 원문을 준다.
     final rawNonce = _randomNonce();
     final apple = await SignInWithApple.getAppleIDCredential(
@@ -59,11 +65,10 @@ class AuthService {
       ],
       nonce: crypto.sha256.convert(utf8.encode(rawNonce)).toString(),
     );
-    final credential = OAuthProvider('apple.com').credential(
+    return OAuthProvider('apple.com').credential(
       idToken: apple.identityToken,
       rawNonce: rawNonce,
     );
-    return _auth.signInWithCredential(credential);
   }
 
   /// 카카오 로그인 — SDK 없이 Firebase의 OIDC 공급자로 브라우저 플로우를 탄다.
@@ -79,21 +84,73 @@ class AuthService {
   Future<void> sendPasswordReset(String email) =>
       _auth.sendPasswordResetEmail(email: email);
 
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut({String? expectedUid}) async {
+    if (expectedUid != null) requireUser(expectedUid);
+    try {
+      await _auth.signOut();
+    } finally {
+      if (expectedUid != null && user != null) requireUser(expectedUid);
+    }
+  }
 
-  /// Firebase 계정 자체를 지운다. **호출 전에 Firestore 데이터부터 지울 것**
-  /// (UserRepo.deleteAllData) — 계정이 먼저 사라지면 규칙상 아무것도 못 지운다.
-  /// 로그인한 지 오래됐으면 requires-recent-login이 나는데, 그때는
-  /// 재로그인 후 다시 시도하게 안내한다.
-  Future<void> deleteAccount() async {
-    await user?.delete();
+  /// 삭제 흐름의 시작 계정과 달라졌다면 새 계정으로 작업을 이어가지 않는다.
+  User requireUser(String expectedUid) {
+    final current = user;
+    if (current == null || current.uid != expectedUid) {
+      throw FirebaseAuthException(code: 'account-changed');
+    }
+    return current;
+  }
+
+  /// 토큰 갱신만으로는 auth_time이 바뀌지 않는다. 반드시 실제 재인증한다.
+  Future<void> reauthenticateForDeletion({
+    required String expectedUid,
+    required String providerId,
+    String? password,
+  }) async {
+    final actor = requireUser(expectedUid);
+    if (!actor.providerData.any((p) => p.providerId == providerId)) {
+      throw FirebaseAuthException(code: 'unsupported-provider');
+    }
+    try {
+      if (providerId.startsWith('oidc.')) {
+        await actor.reauthenticateWithProvider(OAuthProvider(providerId));
+      } else {
+        final AuthCredential credential;
+        switch (providerId) {
+          case 'google.com':
+            credential = await _googleCredential(expectedUid: expectedUid);
+          case 'apple.com':
+            credential = await _appleCredential();
+          case 'password':
+            if (actor.email == null || password == null || password.isEmpty) {
+              throw FirebaseAuthException(code: 'invalid-credential');
+            }
+            credential = EmailAuthProvider.credential(
+              email: actor.email!,
+              password: password,
+            );
+          default:
+            throw FirebaseAuthException(code: 'unsupported-provider');
+        }
+        requireUser(expectedUid);
+        await actor.reauthenticateWithCredential(credential);
+      }
+      requireUser(expectedUid);
+      final token = await actor.getIdToken(true);
+      requireUser(expectedUid);
+      if (token == null || token.isEmpty) {
+        throw FirebaseAuthException(code: 'invalid-user-token');
+      }
+    } finally {
+      requireUser(expectedUid);
+    }
   }
 
   String _randomNonce() {
     const chars =
         'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
     final random = math.Random.secure();
-    return List.generate(32, (_) => chars[random.nextInt(chars.length)])
-        .join();
+    return List.generate(32, (_) => chars[random.nextInt(chars.length)]).join();
   }
 }

@@ -196,6 +196,9 @@ class SajuChart {
   ///
   /// [birth]는 **양력** 생년월일이어야 한다.
   static SajuChart compute({required DateTime birth, int? birthHour}) {
+    if (birthHour != null) {
+      RangeError.checkValueInInterval(birthHour, 0, 23, 'birthHour');
+    }
     // 시간을 모르면 정오로 본다. 자정·23시 경계에서 멀어 일주가 흔들리지 않고
     // 절기 경계에 걸릴 확률도 가장 낮다.
     final hour = birthHour ?? 12;
@@ -234,14 +237,7 @@ class SajuChart {
 }
 
 /// 음력으로 입력한 생일을 양력으로 바꾼다. 양력이면 그대로 돌려준다.
-///
-/// 윤달은 묻지 않으므로 평달로 해석한다(입력 화면에 윤달 선택이 없다).
-DateTime solarBirthOf(Profile profile) {
-  if (!profile.lunar) return profile.birth;
-  final b = profile.birth;
-  final solar = lc.Lunar.fromYmd(b.year, b.month, b.day).getSolar();
-  return DateTime(solar.getYear(), solar.getMonth(), solar.getDay());
-}
+DateTime solarBirthOf(Profile profile) => profile.solarBirth;
 
 /// 한국 표준시의 UTC 오프셋(분).
 ///

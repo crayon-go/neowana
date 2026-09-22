@@ -1,0 +1,262 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:neowana/core/notifications.dart';
+import 'package:neowana/core/prefs.dart';
+import 'package:neowana/data/profile.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late Notifications notifications;
+  late List<MethodCall> calls;
+  late Map<String, FutureOr<Object?> Function(MethodCall)> replies;
+
+  setUp(() async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.init();
+    notifications = Notifications.test();
+    calls = [];
+    replies = {
+      'initialize': (_) => true,
+      'areNotificationsEnabled': (_) => true,
+      'checkPermissions': (_) => {'isEnabled': true},
+      'requestNotificationsPermission': (_) => true,
+      'requestPermissions': (_) => true,
+      'zonedSchedule': (_) => null,
+      'cancelAll': (_) => null,
+    };
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      final reply = replies[call.method];
+      if (reply == null) throw StateError('Unexpected call: ${call.method}');
+      return await reply(call);
+    });
+    tzdata.initializeTimeZones();
+  });
+
+  tearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+    debugDefaultTargetPlatformOverride = null;
+    SharedPreferences.setMockInitialValues({});
+    tz.setLocalLocation(tz.UTC);
+  });
+
+  test('next minute is calculated in Seoul regardless of local timezone', () {
+    tz.setLocalLocation(tz.getLocation('America/New_York'));
+    final next = Notifications.nextDailyTime(
+        now: DateTime.utc(2026, 9, 21, 23, 14, 59), hour: 8, minute: 15);
+    expect(next.location.name, 'Asia/Seoul');
+    expect(next.toUtc(), DateTime.utc(2026, 9, 21, 23, 15));
+    expect(next.day, 22);
+  });
+
+  test('exact time and passed time advance across month/year boundaries', () {
+    for (final now in [
+      DateTime.utc(2026, 12, 30, 23, 15),
+      DateTime.utc(2026, 12, 31, 14, 59, 59),
+    ]) {
+      final next = Notifications.nextDailyTime(now: now, hour: 8, minute: 15);
+      expect(next.year, 2027);
+      expect(next.month, 1);
+      expect(next.day, 1);
+      expect(next.hour, 8);
+      expect(next.minute, 15);
+    }
+  });
+
+  test('initialization is single-flight and false/null/errors permit retry',
+      () async {
+    for (final failure in <Object?>[
+      false,
+      null,
+      StateError('native failure')
+    ]) {
+      notifications = Notifications.test();
+      calls.clear();
+      final gate = Completer<Object?>();
+      replies['initialize'] = (_) => gate.future;
+      final first = notifications.init();
+      final second = notifications.init();
+      expect(identical(first, second), isTrue);
+      final checks = [
+        expectLater(first, throwsA(anything)),
+        expectLater(second, throwsA(anything)),
+      ];
+      if (failure is StateError) {
+        gate.completeError(failure);
+      } else {
+        gate.complete(failure);
+      }
+      await Future.wait(checks);
+      expect(calls.map((c) => c.method), ['initialize']);
+      replies['initialize'] = (_) => true;
+      await notifications.init();
+      await notifications.init();
+      expect(calls.map((c) => c.method), ['initialize', 'initialize']);
+    }
+  });
+
+  test('missing platform implementation never claims scheduling or permission',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    // Android is still registered: resolving a usable iOS implementation fails.
+    expect(await notifications.scheduleDaily(), isFalse);
+    expect(await notifications.requestPermission(), isFalse);
+    await expectLater(notifications.init(), throwsStateError);
+    expect(calls, isEmpty);
+    IOSFlutterLocalNotificationsPlugin.registerWith();
+    await notifications.init();
+    expect(calls.single.method, 'initialize');
+  });
+
+  test('Android/iOS denied or unknown status cancels without prompting',
+      () async {
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      debugDefaultTargetPlatformOverride = platform;
+      if (platform == TargetPlatform.android) {
+        AndroidFlutterLocalNotificationsPlugin.registerWith();
+      } else {
+        IOSFlutterLocalNotificationsPlugin.registerWith();
+      }
+      for (final denied in <Object?>[false, null]) {
+        notifications = Notifications.test();
+        calls.clear();
+        final statusMethod = platform == TargetPlatform.android
+            ? 'areNotificationsEnabled'
+            : 'checkPermissions';
+        replies[statusMethod] = (_) =>
+            platform == TargetPlatform.iOS && denied != null
+                ? {'isEnabled': denied}
+                : denied;
+        expect(await notifications.scheduleDaily(), isFalse);
+        expect(calls.map((c) => c.method),
+            ['initialize', statusMethod, 'cancelAll']);
+      }
+    }
+  });
+
+  test('disabled settings cancel existing notifications without initialization',
+      () async {
+    await Prefs.instance.setNotifyEnabled(false);
+    expect(await notifications.scheduleDaily(), isFalse);
+    expect(calls.map((c) => c.method), ['cancelAll']);
+  });
+
+  test(
+      'fixed generic KST schedule overwrites same ID and failure never cancels',
+      () async {
+    await Prefs.instance.saveProfile(Profile(
+      name: 'private-name',
+      birth: DateTime(2000, 1, 1),
+      gender: Gender.unspecified,
+    ));
+    expect(Prefs.instance.profile!.name, 'private-name');
+    await Prefs.instance.setNotifyTime(8, 35);
+    await withClock(Clock.fixed(DateTime.utc(2026, 9, 21, 23, 34)), () async {
+      expect(await notifications.scheduleDaily(), isTrue);
+    });
+    final args = calls.last.arguments as Map;
+    expect(args['id'], 1001);
+    expect(args['title'], '오늘의 운세를 확인해보세요');
+    expect(args['body'], '총운·애정운·금전운을 확인해보세요');
+    expect(args['timeZoneName'], 'Asia/Seoul');
+    expect(args['scheduledDateTime'], '2026-09-22T08:35:00');
+    expect(args['matchDateTimeComponents'], DateTimeComponents.time.index);
+    expect((args['platformSpecifics'] as Map)['scheduleMode'],
+        'inexactAllowWhileIdle');
+    replies['zonedSchedule'] = (_) => throw PlatformException(code: 'failed');
+    await expectLater(
+        notifications.scheduleDaily(), throwsA(isA<PlatformException>()));
+    replies['zonedSchedule'] = (_) => null;
+    expect(await notifications.scheduleDaily(), isTrue);
+    expect(calls.where((c) => c.method == 'cancelAll'), isEmpty);
+    expect(
+        calls
+            .where((c) => c.method == 'zonedSchedule')
+            .map((c) => (c.arguments as Map)['id']),
+        [1001, 1001, 1001]);
+  });
+
+  test('queued schedule/cancel reads latest settings and rapid off wins',
+      () async {
+    final entered = Completer<void>();
+    final scheduled = Completer<void>();
+    replies['zonedSchedule'] = (_) {
+      entered.complete();
+      return scheduled.future;
+    };
+    final first = notifications.scheduleDaily();
+    await entered.future;
+    final cancel = notifications.cancelAll();
+    final staleOn = notifications.scheduleDaily();
+    await Prefs.instance.setNotifyEnabled(false);
+    final off = notifications.scheduleDaily();
+    expect(calls.where((c) => c.method == 'cancelAll'), isEmpty);
+    scheduled.complete();
+    expect(await first, isTrue);
+    await cancel;
+    expect(await staleOn, isFalse);
+    expect(await off, isFalse);
+    expect(calls.map((c) => c.method), [
+      'initialize',
+      'areNotificationsEnabled',
+      'zonedSchedule',
+      'cancelAll',
+      'cancelAll',
+      'cancelAll',
+    ]);
+  });
+
+  test('explicit permission API remains bool and iOS granted schedules',
+      () async {
+    replies['requestNotificationsPermission'] = (_) => null;
+    expect(await notifications.requestPermission(), isFalse);
+    replies['requestNotificationsPermission'] = (_) => true;
+    expect(await notifications.requestPermission(), isTrue);
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    IOSFlutterLocalNotificationsPlugin.registerWith();
+    notifications = Notifications.test();
+    calls.clear();
+    expect(await notifications.requestPermission(), isTrue);
+    expect(await notifications.scheduleDaily(), isTrue);
+    expect(calls.map((c) => c.method), [
+      'initialize',
+      'requestPermissions',
+      'checkPermissions',
+      'zonedSchedule'
+    ]);
+    final initialization = calls.first.arguments as Map;
+    expect(initialization['requestAlertPermission'], isFalse);
+    expect(initialization['requestBadgePermission'], isFalse);
+    expect(initialization['requestSoundPermission'], isFalse);
+  });
+
+  test('manifest declares private receivers without exact alarm permissions',
+      () {
+    final xml =
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    for (final receiver in [
+      'ScheduledNotificationReceiver',
+      'ScheduledNotificationBootReceiver',
+    ]) {
+      expect(RegExp('$receiver"\\s+android:exported="false"').hasMatch(xml),
+          isTrue);
+    }
+    expect(xml, contains('com.htc.intent.action.QUICKBOOT_POWERON'));
+    expect(xml, isNot(contains('android.permission.SCHEDULE_EXACT_ALARM')));
+    expect(xml, isNot(contains('android.permission.USE_EXACT_ALARM')));
+  });
+}

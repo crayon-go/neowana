@@ -18,7 +18,7 @@ class FortuneEngine {
   /// 쓰지 않으면 사용자를 속이는 셈이다.
   static math.Random _rng(Profile profile, DateTime date, String category) =>
       Seed.rng(
-        birth: profile.birth,
+        birth: profile.solarBirth,
         date: date,
         category: category,
         hourBlock: profile.sajuHour?.index,
@@ -148,8 +148,12 @@ class FortuneEngine {
       '${profile.zodiacAnimal}띠 ${profile.starSign}'
           '${saju == null ? '' : ' ${saju.label} 생'}에게 '
           '오늘은 ${totalTier.label}의 기운이 흐릅니다.',
-      '네 가지 흐름 가운데 ${best.kind.label}이 ${best.score}점으로 가장 강하게 열려 있습니다.',
-      '반대로 ${worst.kind.label}은 ${worst.score}점으로 힘이 약합니다. 이쪽에 큰 기대를 걸지 않는 편이 좋습니다.',
+      if (best.score == worst.score)
+        '${categories.map((c) => c.kind.label).join(' · ')}의 점수가 모두 ${best.score}점으로 같아요.'
+      else ...[
+        '네 분야 중 ${best.kind.label}이 ${best.score}점으로 가장 높아요.',
+        '${worst.kind.label}은 ${worst.score}점으로 상대적으로 낮아요. 이 분야를 조금 더 세심하게 챙겨보세요.',
+      ],
       _closing(totalTier, rng),
     ].join(' ');
 

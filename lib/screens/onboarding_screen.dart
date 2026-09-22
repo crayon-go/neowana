@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
+import '../widgets/birth_input.dart';
 import '../widgets/ui.dart';
 
 /// 온보딩.
@@ -11,9 +12,13 @@ import '../widgets/ui.dart';
 /// **최소한만 묻는다.** 이름은 선택, 태어난 시간은 선택, 필수는 생년월일뿐이다.
 /// 회원가입도 로그인도 없다.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, required this.onDone, this.initial});
+  const OnboardingScreen(
+      {super.key, required this.onDone, this.initial, this.onSave});
 
   final VoidCallback onDone;
+
+  /// Completes local/account persistence before onDone. Throw to retain the draft.
+  final Future<void> Function(Profile)? onSave;
 
   /// 설정에서 프로필을 수정할 때 기존 값
   final Profile? initial;
@@ -26,227 +31,128 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   late final TextEditingController _name =
       TextEditingController(text: widget.initial?.name ?? '');
 
-  late DateTime _birth = widget.initial?.birth ?? DateTime(1995, 1, 1);
+  late final _birthInput = BirthInputController(initial: widget.initial)
+    ..addListener(_changed);
   late Gender _gender = widget.initial?.gender ?? Gender.unspecified;
-  late bool _lunar = widget.initial?.lunar ?? false;
-  late int? _birthHour = widget.initial?.birthHour;
+  bool _saving = false;
+  String? _saveError;
 
   bool get _isEditing => widget.initial != null;
 
-  String get _hourLabel {
-    final h = _birthHour;
-    if (h == null) return '모름';
-    final saju = SajuHour.of(h);
-    return '${saju.label} · ${saju.range}';
-  }
+  void _changed() => setState(() => _saveError = null);
 
   @override
   void dispose() {
     _name.dispose();
+    _birthInput.dispose();
     super.dispose();
   }
 
-  Future<void> _pickBirth() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birth,
-      firstDate: DateTime(1930),
-      lastDate: DateTime.now(),
-      helpText: '생년월일을 선택하세요',
-      // 연도부터 고르게 한다. 기본값(일 단위)에서 1995년까지 스크롤하는 것은
-      // 사용자에게 고문이다.
-      initialDatePickerMode: DatePickerMode.year,
-    );
-    if (picked != null) setState(() => _birth = picked);
-  }
-
-  Future<void> _pickHour() async {
-    final picked = await showModalBottomSheet<int?>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const _HourPicker(),
-    );
-    if (picked != null) {
-      setState(() => _birthHour = picked == -1 ? null : picked);
-    }
-  }
-
   Future<void> _save() async {
-    final profile = Profile(
+    if (_saving) return;
+    final profile = _birthInput.profile(
       name: _name.text.trim(),
-      birth: _birth,
       gender: _gender,
-      birthHour: _birthHour,
-      lunar: _lunar,
     );
-    await Prefs.instance.saveProfile(profile);
-    widget.onDone();
+    if (profile == null || !profile.isValid) return;
+    setState(() {
+      _saving = true;
+      _saveError = null;
+    });
+    try {
+      if (widget.onSave != null) {
+        await widget.onSave!(profile);
+      } else {
+        await Prefs.instance.saveProfile(profile);
+      }
+      if (mounted) widget.onDone();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saveError = '저장에 실패했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final profile =
+        _birthInput.profile(name: _name.text.trim(), gender: _gender);
 
     return Scaffold(
       appBar: _isEditing ? AppBar(title: const Text('내 정보 수정')) : null,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(Sp.page, Sp.xxl, Sp.page, 40),
-          children: [
-            if (!_isEditing) ...[
+        child: AbsorbPointer(
+          absorbing: _saving,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(Sp.page, Sp.xxl, Sp.page, 40),
+            children: [
+              if (!_isEditing) ...[
+                const SizedBox(height: Sp.xxl),
+                const Text('🌙', style: TextStyle(fontSize: 48)),
+                const SizedBox(height: Sp.xl),
+                Text('오늘의 운세를\n확인해볼까요?', style: t.displaySmall),
+                const SizedBox(height: Sp.md),
+                Text(
+                  '생년월일을 선택해 주세요.\n로그인 없이 쓰는 정보는 기기에 저장해요. '
+                  '로그인하면 서버 정보를 먼저 확인하고, 새 계정의 정보는 직접 입력해 등록해요.',
+                  style: t.bodyMedium,
+                ),
+                const SizedBox(height: 40),
+              ],
+              BirthInputFields(controller: _birthInput),
+              const SizedBox(height: Sp.section),
+              const FieldLabel('이름 또는 닉네임'),
+              TextField(
+                controller: _name,
+                onChanged: (_) => _changed(),
+                maxLength: 12,
+                textInputAction: TextInputAction.done,
+                style: t.titleSmall,
+                decoration: const InputDecoration(
+                  hintText: '비워두어도 괜찮아요',
+                  counterText: '',
+                ),
+              ),
               const SizedBox(height: Sp.xxl),
-              const Text('🌙', style: TextStyle(fontSize: 48)),
-              const SizedBox(height: Sp.xl),
-              Text('오늘의 운세를\n확인해볼까요?', style: t.displaySmall),
-              const SizedBox(height: Sp.md),
-              Text(
-                '생년월일만 알려주시면 됩니다.\n입력한 정보는 이 기기에 저장되고, 나중에 인연 지도에 로그인할 때만 서버에 올라갑니다.',
-                style: t.bodyMedium,
+              const FieldLabel('성별'),
+              Row(
+                children: [
+                  for (final g in Gender.values) ...[
+                    SegmentChip(
+                      label: g.label,
+                      selected: _gender == g,
+                      idleColor: AppTheme.inkSoft,
+                      onTap: () => setState(() => _gender = g),
+                    ),
+                    if (g != Gender.values.last) const SizedBox(width: Sp.sm),
+                  ],
+                ],
               ),
               const SizedBox(height: 40),
+              if (_saveError != null || profile?.validationError != null)
+                Text(_saveError ?? profile!.validationError!,
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error)),
+              FilledButton(
+                onPressed: !_saving && profile?.isValid == true ? _save : null,
+                child: Text(_saving
+                    ? '저장 중'
+                    : _isEditing
+                        ? '저장하기'
+                        : '내 운세 보기'),
+              ),
+              const SizedBox(height: Sp.lg),
+              const Footnote(
+                '본 서비스는 엔터테인먼트 목적으로 제공되며, 결과는 어떠한 사실도 보장하지 않습니다.',
+                center: true,
+              ),
             ],
-
-            const FieldLabel('생년월일', required: true),
-            TappableField(
-              text: '${_birth.year}년 ${_birth.month}월 ${_birth.day}일',
-              icon: Icons.calendar_today_outlined,
-              onTap: _pickBirth,
-            ),
-            const SizedBox(height: Sp.sm),
-            Row(
-              children: [
-                SegmentChip(
-                  label: '양력',
-                  selected: !_lunar,
-                  idleColor: AppTheme.inkSoft,
-                  onTap: () => setState(() => _lunar = false),
-                ),
-                const SizedBox(width: Sp.sm),
-                SegmentChip(
-                  label: '음력',
-                  selected: _lunar,
-                  idleColor: AppTheme.inkSoft,
-                  onTap: () => setState(() => _lunar = true),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: Sp.section),
-            const FieldLabel('이름 또는 닉네임'),
-            TextField(
-              controller: _name,
-              maxLength: 12,
-              textInputAction: TextInputAction.done,
-              style: t.titleSmall,
-              decoration: const InputDecoration(
-                hintText: '비워두어도 괜찮아요',
-                counterText: '',
-              ),
-            ),
-
-            const SizedBox(height: Sp.xxl),
-            const FieldLabel('성별'),
-            Row(
-              children: [
-                for (final g in Gender.values) ...[
-                  SegmentChip(
-                    label: g.label,
-                    selected: _gender == g,
-                    idleColor: AppTheme.inkSoft,
-                    onTap: () => setState(() => _gender = g),
-                  ),
-                  if (g != Gender.values.last) const SizedBox(width: Sp.sm),
-                ],
-              ],
-            ),
-
-            const SizedBox(height: Sp.xxl),
-            const FieldLabel('태어난 시간'),
-            TappableField(
-              text: _hourLabel,
-              placeholder: _birthHour == null,
-              onTap: _pickHour,
-            ),
-            const SizedBox(height: Sp.sm),
-            const Footnote(
-              '사주는 하루를 두 시간씩 열두 시진으로 나눠 봅니다. '
-              '분 단위까지 몰라도 괜찮고, 모르면 비워두셔도 됩니다.',
-            ),
-
-            const SizedBox(height: 40),
-            FilledButton(
-              onPressed: _save,
-              child: Text(_isEditing ? '저장하기' : '내 운세 보기'),
-            ),
-            const SizedBox(height: Sp.lg),
-            const Footnote(
-              '본 서비스는 엔터테인먼트 목적으로 제공되며, 결과는 어떠한 사실도 보장하지 않습니다.',
-              center: true,
-            ),
-          ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _HourPicker extends StatelessWidget {
-  const _HourPicker();
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: ConstrainedBox(
-        // 13줄이라 제한하지 않으면 시트가 화면을 넘겨 위아래가 잘린다.
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.72),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(Sp.page, Sp.sm, Sp.page, Sp.sm),
-              child: Text('태어난 시간', style: Theme.of(context).textTheme.titleMedium),
-            ),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.only(bottom: Sp.md),
-                children: [
-                  const _HourTile(
-                    label: '모름',
-                    sub: '시간을 빼고 봅니다',
-                    value: -1,
-                  ),
-                  for (final saju in SajuHour.values)
-                    _HourTile(
-                      label: saju.label,
-                      sub: saju.range,
-                      value: saju.startHour,
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HourTile extends StatelessWidget {
-  const _HourTile({required this.label, required this.sub, required this.value});
-
-  final String label;
-  final String sub;
-  final int value;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      title: Text(label),
-      subtitle: Text(sub),
-      onTap: () => Navigator.pop(context, value),
     );
   }
 }

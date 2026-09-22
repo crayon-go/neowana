@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/theme.dart';
 import 'package:neowana/data/profile.dart';
@@ -61,8 +64,8 @@ void main() {
     final mine = board.byLabel('말띠');
 
     expect(find.text('내 띠 · 말띠'), findsOneWidget);
-    expect(find.textContaining('오늘 12개 중 ${board.rankOf('말띠')}위'),
-        findsOneWidget);
+    expect(
+        find.textContaining('오늘 12개 중 ${board.rankOf('말띠')}위'), findsOneWidget);
     expect(find.text(mine.headline), findsWidgets);
     expect(find.text(mine.basis), findsOneWidget);
     expect(find.text('${mine.score}'), findsWidgets); // 링 안의 숫자
@@ -71,8 +74,8 @@ void main() {
 
   /// 순위 목록의 한 줄. 이름만으로 찾으면 내 카드의 '오늘 잘 맞는 띠'까지
   /// 걸리므로 눌리는 줄(InkWell) 안쪽으로 좁힌다.
-  Finder rowOf(String label) => find.descendant(
-      of: find.byType(InkWell), matching: find.text(label));
+  Finder rowOf(String label) =>
+      find.descendant(of: find.byType(InkWell), matching: find.text(label));
 
   testWidgets('순위 목록을 끝까지 스크롤할 수 있다', (tester) async {
     await open(tester);
@@ -82,7 +85,7 @@ void main() {
     // 1위와 12위가 목록 양 끝에 있다.
     await scrollTo(tester, rowOf(board.signs.first.label));
     await scrollTo(tester, rowOf(board.signs.last.label));
-    await scrollTo(tester, find.textContaining('띠는 달력 해'));
+    await scrollTo(tester, find.textContaining('띠는 양력 연도'));
     expect(tester.takeException(), isNull);
   });
 
@@ -97,6 +100,39 @@ void main() {
     await scrollTo(tester, find.text('오늘의 별자리 순위'));
     await scrollTo(tester, rowOf('물고기자리'));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'zodiac toggle has 48px targets, selection semantics and keyboard support',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await open(tester);
+      for (final label in ['띠 운세', '별자리 운세']) {
+        final button = find
+            .ancestor(of: find.text(label), matching: find.byType(InkWell))
+            .first;
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        final data = tester.getSemantics(find.text(label)).getSemanticsData();
+        expect(data.flagsCollection.isButton, isTrue);
+        expect(data.flagsCollection.isSelected,
+            label == '띠 운세' ? ui.Tristate.isTrue : ui.Tristate.isFalse);
+      }
+      Focus.of(tester.element(find.text('별자리 운세'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('내 별자리 · 양자리'), findsOneWidget);
+      expect(
+          tester
+              .getSemantics(find.text('별자리 운세'))
+              .getSemanticsData()
+              .flagsCollection
+              .isSelected,
+          ui.Tristate.isTrue);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets('다른 띠를 누르면 그 띠의 운세가 열린다', (tester) async {

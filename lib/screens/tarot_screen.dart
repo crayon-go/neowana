@@ -27,7 +27,8 @@ class TarotScreen extends StatefulWidget {
 
 class _TarotScreenState extends State<TarotScreen> {
   /// 뒤집힌 카드 인덱스 (0,1,2 중 공개된 것)
-  final _revealed = <int>{};
+  late final _revealed =
+      Prefs.instance.canDrawTarot(_today) ? <int>{} : <int>{0, 1, 2};
 
   late final DateTime _today = Today.instance.date;
   late final List<_DrawnCard> _cards = _draw();
@@ -38,7 +39,7 @@ class _TarotScreenState extends State<TarotScreen> {
   /// 오늘의 카드는 시드로 정해진다 — 다시 들어와도 같은 카드가 나온다.
   List<_DrawnCard> _draw() {
     final rng = Seed.rng(
-      birth: widget.profile.birth,
+      birth: widget.profile.solarBirth,
       date: _today,
       category: 'tarot',
       hourBlock: widget.profile.sajuHour?.index,
@@ -63,26 +64,42 @@ class _TarotScreenState extends State<TarotScreen> {
     setState(() => _revealed.add(index));
 
     if (_revealed.length == 3) {
-      await Prefs.instance.markTarotDrawn(_today);
+      try {
+        await Prefs.instance.markTarotDrawn(_today);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content:
+                Text('카드는 확인했지만 뽑기 기록을 저장하지 못했어요. 같은 생년 정보로 다시 열면 같은 카드가 나와요.'),
+          ));
+        }
+      }
     }
   }
 
   Future<void> _unlockInterpretation() async {
+    if (_loadingAd || _interpretUnlocked) return;
     setState(() => _loadingAd = true);
-    final earned = await AdService.instance.showRewarded();
-    if (!mounted) return;
-    setState(() => _loadingAd = false);
-
-    if (earned || !AdService.instance.isRewardedReady) {
+    // 시작 전 재고 없음만 fail-open. 광고 취소·동의 철회와 구분한다.
+    final hadReadyAd = AdService.instance.isRewardedReady;
+    try {
+      final earned = await AdService.instance.showRewarded();
+      if (!mounted || (hadReadyAd && !earned)) return;
       await Prefs.instance.unlock(Prefs.featureTarot, _today);
-      if (mounted) {
-        setState(() => _interpretUnlocked = true);
-        if (!earned) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text(RewardGate.loadFailMessage)),
-          );
-        }
+      if (!mounted) return;
+      setState(() => _interpretUnlocked = true);
+      if (!earned) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(RewardGate.loadFailMessage)),
+        );
       }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('해석 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')));
+      }
+    } finally {
+      if (mounted) setState(() => _loadingAd = false);
     }
   }
 
@@ -110,28 +127,47 @@ class _TarotScreenState extends State<TarotScreen> {
                   const SizedBox(height: Sp.sm),
                   Text(
                     allRevealed
-                        ? '오늘 뽑은 카드는 자정까지 유지됩니다'
-                        : '마음을 정하고 순서대로 세 장을 뒤집으세요',
+                        ? '같은 생년 정보로 다시 보면 오늘의 카드는 같아요'
+                        : '세 장의 카드를 눌러 하나씩 확인해 보세요',
                     textAlign: TextAlign.center,
                     style: t.bodyMedium,
                   ),
                   const SizedBox(height: Sp.section),
-
-                  Row(
-                    children: [
-                      for (var i = 0; i < 3; i++) ...[
-                        Expanded(
-                          child: _CardTile(
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final vertical = constraints.maxWidth < 300 ||
+                          MediaQuery.textScalerOf(context).scale(16) > 16 * 1.2;
+                      final tiles = [
+                        for (var i = 0; i < 3; i++)
+                          _CardTile(
                             drawn: _cards[i],
                             revealed: _revealed.contains(i),
                             onTap: () => _reveal(i),
+                            naturalHeight: vertical,
                           ),
-                        ),
-                        if (i < 2) const SizedBox(width: Sp.md),
-                      ],
-                    ],
+                      ];
+                      return Flex(
+                        direction: vertical ? Axis.vertical : Axis.horizontal,
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: vertical
+                            ? CrossAxisAlignment.stretch
+                            : CrossAxisAlignment.start,
+                        children: [
+                          for (var i = 0; i < tiles.length; i++) ...[
+                            if (vertical)
+                              tiles[i]
+                            else
+                              Expanded(child: tiles[i]),
+                            if (i < tiles.length - 1)
+                              SizedBox(
+                                width: vertical ? 0 : Sp.md,
+                                height: vertical ? Sp.md : 0,
+                              ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
-
                   if (allRevealed) ...[
                     const SizedBox(height: Sp.section),
                     if (_interpretUnlocked)
@@ -146,16 +182,18 @@ class _TarotScreenState extends State<TarotScreen> {
                         padding: const EdgeInsets.all(Sp.xxl),
                         child: RewardGate(
                           title: '세 장의 해석이 준비됐어요',
-                          benefits: const ['과거 카드', '현재 카드', '미래 카드'],
+                          benefits: const ['카드의 의미', '정·역방향 해석'],
                           loading: _loadingAd,
                           onUnlock: _unlockInterpretation,
                           dense: true,
                         ),
                       ),
                   ],
-
                   const SizedBox(height: Sp.section),
-                  const Footnote('본 서비스는 엔터테인먼트 목적으로 제공됩니다.', center: true),
+                  const Footnote(
+                      '과거·현재·미래는 카드를 읽는 관점이에요. '
+                      '문구는 카드의 정·역방향에 따른 공통 해석이며, 실제 미래를 예측하지 않아요.',
+                      center: true),
                 ],
               ),
             ),
@@ -188,41 +226,75 @@ class _CardTile extends StatelessWidget {
     required this.drawn,
     required this.revealed,
     required this.onTap,
+    required this.naturalHeight,
   });
 
   final _DrawnCard drawn;
   final bool revealed;
   final VoidCallback onTap;
+  final bool naturalHeight;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AspectRatio(
-        aspectRatio: 0.6,
-        // 카드가 뒤집히는 연출은 이 화면의 유일한 재미 요소다.
-        // 즉시 결과를 보여주면 "그래서?"로 끝난다.
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: revealed ? 1 : 0),
-          duration: const Duration(milliseconds: 520),
-          curve: Curves.easeInOutCubic,
-          builder: (context, value, _) {
-            // 0.5를 넘어가면 앞면으로 교체 — 그래야 글자가 뒤집혀 보이지 않는다
-            final showFront = value >= 0.5;
-            return Transform(
-              alignment: Alignment.center,
-              transform: Matrix4.identity()
-                ..setEntry(3, 2, 0.0012) // 원근감
-                ..rotateY(value * 3.14159),
-              child: showFront
-                  ? Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()..rotateY(3.14159),
-                      child: _CardFront(drawn: drawn),
+    final Widget face = MediaQuery.disableAnimationsOf(context)
+        ? (revealed ? _CardFront(drawn: drawn) : const _CardBack())
+        : TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: revealed ? 1 : 0),
+            duration: const Duration(milliseconds: 520),
+            curve: Curves.easeInOutCubic,
+            builder: (context, value, _) {
+              // 0.5를 넘어가면 앞면으로 교체 — 그래야 글자가 뒤집혀 보이지 않는다
+              final showFront = value >= 0.5;
+              return Transform(
+                alignment: Alignment.center,
+                transform: Matrix4.identity()
+                  ..setEntry(3, 2, 0.0012) // 원근감
+                  ..rotateY(value * 3.14159),
+                child: showFront
+                    ? Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()..rotateY(3.14159),
+                        child: _CardFront(drawn: drawn),
+                      )
+                    : const _CardBack(),
+              );
+            },
+          );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      button: !revealed,
+      label: revealed
+          ? '${drawn.position} 카드, ${drawn.card.name}, ${drawn.orientation}'
+          : '${drawn.position} 카드, 공개 전',
+      hint: revealed ? null : '눌러서 카드 공개',
+      onTap: revealed ? null : onTap,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: revealed ? null : onTap,
+          canRequestFocus: !revealed,
+          excludeFromSemantics: true,
+          borderRadius: BorderRadius.circular(Rad.inner),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              naturalHeight
+                  ? ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 160),
+                      child: face,
                     )
-                  : const _CardBack(),
-            );
-          },
+                  : AspectRatio(aspectRatio: 0.6, child: face),
+              const SizedBox(height: Sp.sm),
+              // The caption also keeps focus feedback visible beside the face.
+              Text(
+                drawn.position,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -267,6 +339,7 @@ class _CardFront extends StatelessWidget {
         border: Border.all(color: AppTheme.gold.withValues(alpha: 0.55)),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text('${drawn.card.number}', style: t.labelMedium),
@@ -308,10 +381,12 @@ class _Interpretation extends StatelessWidget {
         children: [
           Eyebrow(drawn.position, color: AppTheme.goldSoft),
           const SizedBox(height: Sp.sm),
-          Row(
+          Wrap(
+            spacing: Sp.sm,
+            runSpacing: Sp.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(drawn.card.name, style: t.titleMedium),
-              const SizedBox(width: Sp.sm),
               Pill(
                 '${drawn.orientation} · ${drawn.card.keyword}',
                 color: AppTheme.textDim,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 
 import 'day_key.dart';
@@ -16,7 +17,7 @@ class Today extends ChangeNotifier {
 
   static final Today instance = Today._();
 
-  DateTime _date = dayStart(DateTime.now());
+  DateTime _date = dayStart(clock.now());
   Timer? _timer;
 
   /// 오늘 00:00
@@ -25,11 +26,11 @@ class Today extends ChangeNotifier {
   String get key => dayKey(_date);
 
   /// 시계 시각이 필요한 곳(인사말 등)에서만 쓴다. 날짜 판단에는 쓰지 말 것.
-  DateTime get now => DateTime.now();
+  DateTime get now => clock.now();
 
   /// 날짜가 넘어갔는지 확인한다. 넘어갔으면 알리고 true.
   bool refresh() {
-    final current = dayStart(DateTime.now());
+    final current = dayStart(clock.now());
     if (current == _date) return false;
     _date = current;
     notifyListeners();
@@ -42,11 +43,12 @@ class Today extends ChangeNotifier {
   /// 백그라운드에 있다가 돌아오는 경우는 [refresh]가 처리한다.
   void scheduleMidnightTick() {
     _timer?.cancel();
-    final now = DateTime.now();
+    final now = clock.now();
     // day + 1은 DateTime이 월·연 넘김까지 정규화해준다.
     final nextMidnight = DateTime(now.year, now.month, now.day + 1);
     // 경계에 정확히 맞추려다 한 틱 모자라 실패하는 것을 피해 몇 초 뒤에 깨운다.
-    _timer = Timer(nextMidnight.difference(now) + const Duration(seconds: 5), () {
+    _timer =
+        Timer(nextMidnight.difference(now) + const Duration(seconds: 5), () {
       refresh();
       scheduleMidnightTick();
     });

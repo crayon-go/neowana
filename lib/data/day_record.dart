@@ -26,8 +26,8 @@ enum Hit {
 
 /// 하루치 사용자 기록. **사용자가 직접 남긴 것만** 담는다.
 ///
-/// 운세 본문은 저장하지 않는다. `FortuneEngine.generate`가 순수 함수라
-/// 날짜만 있으면 그날 운세가 그대로 재생성된다.
+/// 운세 본문은 저장하지 않는다. 프로필이나 알고리즘이 바뀔 수 있으므로
+/// 재생성한 본문을 당시 기록인 것처럼 표시하지 않는다.
 class DayRecord {
   const DayRecord({
     required this.key,
@@ -49,7 +49,11 @@ class DayRecord {
   /// 그래프를 그릴 때 365일치 운세를 다시 만들지 않아도 된다.
   final int? total;
 
-  DateTime? get date => parseDayKey(key);
+  DateTime? get date {
+    if (!RegExp(r'^[0-9]{8}$').hasMatch(key)) return null;
+    final parsed = parseDayKey(key);
+    return parsed != null && dayKey(parsed) == key ? parsed : null;
+  }
 
   bool get isEmpty => hit == null && (diary == null || diary!.isEmpty);
 
@@ -67,10 +71,21 @@ class DayRecord {
         if (total != null) 't': total,
       };
 
-  factory DayRecord.fromJson(String key, Map<String, dynamic> json) => DayRecord(
-        key: key,
-        hit: Hit.byName(json['h'] as String?),
-        diary: json['d'] as String?,
-        total: json['t'] is int ? json['t'] as int : null,
-      );
+  factory DayRecord.fromJson(String key, Map<String, dynamic> json) {
+    final hit = json['h'];
+    final diary = json['d'];
+    final total = json['t'];
+    if (DayRecord(key: key).date == null ||
+        (hit != null && (hit is! String || Hit.byName(hit) == null)) ||
+        (diary != null && diary is! String) ||
+        (total != null && (total is! int || total < 0 || total > 100))) {
+      throw const FormatException('Invalid record');
+    }
+    return DayRecord(
+      key: key,
+      hit: Hit.byName(hit as String?),
+      diary: diary as String?,
+      total: total as int?,
+    );
+  }
 }

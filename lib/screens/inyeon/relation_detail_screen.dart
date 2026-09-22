@@ -1,28 +1,28 @@
 import 'package:flutter/material.dart';
 
 import '../../core/ad_service.dart';
+import '../../core/auth_service.dart';
+import '../../core/firebase_boot.dart';
+import '../../core/inyeon_theme.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../data/compatibility.dart';
+import '../../data/content/relation_reading.dart';
 import '../../data/profile.dart';
 import '../../data/relation_role.dart';
 import '../../data/remote/connection_repo.dart';
 import '../../data/remote/contact_repo.dart';
 import '../../data/saju_card.dart';
-import '../../widgets/ohaeng_character.dart';
+import '../../widgets/contact_pending_panel.dart';
+import '../../widgets/contact_ui.dart';
 import '../../widgets/relation_map.dart';
 import '../../widgets/reward_gate.dart';
-import '../../widgets/score_ring.dart';
-import '../../widgets/ui.dart';
+import '../profile_gate.dart';
 import 'friend_map_screen.dart';
 import 'person_input_sheet.dart';
 
-/// 지도의 노드 하나를 눌렀을 때 — 이 사람과 나의 오늘.
-///
-/// 심층 해설은 궁합 화면과 같은 리워드 게이트를 쓰되 잠금 키는 분리한다
-/// (기능별 분리 원칙 — prefs.dart 참고). 회원 연결은 카드만으로 해설을
-/// 만들고, 수동 연락처는 생일을 아니까 기존 궁합 엔진을 그대로 쓴다.
-class RelationDetailScreen extends StatefulWidget {
+/// 고정 오행의 대화 관점과 날짜별 궁합 점수를 구분해 보여준다.
+class RelationDetailScreen extends StatelessWidget {
   const RelationDetailScreen({
     super.key,
     required this.me,
@@ -35,13 +35,40 @@ class RelationDetailScreen extends StatefulWidget {
   final DateTime date;
 
   @override
-  State<RelationDetailScreen> createState() => _RelationDetailScreenState();
+  Widget build(BuildContext context) =>
+      InyeonTheme.wrap(_RelationDetailContent(me: me, node: node, date: date));
 }
 
-class _RelationDetailScreenState extends State<RelationDetailScreen> {
+class _RelationDetailContent extends StatefulWidget {
+  const _RelationDetailContent(
+      {required this.me, required this.node, required this.date});
+  final Profile me;
+  final MapNode node;
+  final DateTime date;
+
+  @override
+  State<_RelationDetailContent> createState() => _RelationDetailScreenState();
+}
+
+class _RelationDetailScreenState extends State<_RelationDetailContent> {
+  late final String? _viewerUid;
   late bool _unlocked =
       Prefs.instance.isUnlocked(Prefs.featureRelation, widget.date);
   bool _showingAd = false;
+  bool _managing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _viewerUid = Prefs.instance.activeUid;
+  }
+
+  bool get _viewerIsCurrent {
+    if (!mounted || Prefs.instance.activeUid != _viewerUid) return false;
+    final session = ProfileSessionScope.of(context);
+    if (session != null && session.uid != _viewerUid) return false;
+    return !FirebaseBoot.ready || AuthService.instance.user?.uid == _viewerUid;
+  }
 
   MapNode get node => widget.node;
 
@@ -58,208 +85,347 @@ class _RelationDetailScreenState extends State<RelationDetailScreen> {
   }
 
   Future<void> _unlock() async {
+    if (_showingAd || _managing || _unlocked || !_viewerIsCurrent) return;
     setState(() => _showingAd = true);
-    final earned = await AdService.instance.showRewarded();
-    if (!mounted) return;
-    setState(() => _showingAd = false);
-
-    if (earned) {
+    // 시작 전 재고 없음만 fail-open. 광고 취소·동의 철회와 구분한다.
+    final hadReadyAd = AdService.instance.isRewardedReady;
+    try {
+      final earned = await AdService.instance.showRewarded();
+      if (!_viewerIsCurrent || (hadReadyAd && !earned)) return;
       await Prefs.instance.unlock(Prefs.featureRelation, widget.date);
-      if (mounted) setState(() => _unlocked = true);
-      return;
-    }
-
-    // 궁합·상세운세와 같은 fail-open — 광고 재고 없음이 앱 고장으로 보이면 안 된다.
-    if (!AdService.instance.isRewardedReady) {
-      await Prefs.instance.unlock(Prefs.featureRelation, widget.date);
-      if (mounted) {
-        setState(() => _unlocked = true);
+      if (!mounted || !_viewerIsCurrent) return;
+      setState(() => _unlocked = true);
+      if (!earned) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text(RewardGate.loadFailMessage)),
         );
       }
+    } catch (_) {
+      if (mounted && _viewerIsCurrent) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('상세 해석을 열지 못했어요. 다시 시도해 주세요.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _showingAd = false);
     }
   }
 
   Future<void> _disconnect() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('연결을 끊을까요?'),
-        content: Text(
-          '${node.displayName}님과의 연결이 양쪽 지도에서 사라져요. '
-          '다시 연결하려면 초대코드가 필요해요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('연결 끊기', style: TextStyle(color: AppTheme.gold)),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    if (_managing || _showingAd || !_viewerIsCurrent) return;
+    final session = ProfileSessionScope.of(context);
+    if (session?.canUseSocial != true) return;
+    final uid = session!.uid!;
+    final link = node.link!;
+    setState(() => _managing = true);
     try {
-      await ConnectionRepo.instance.disconnect(node.link!.uid);
-      if (mounted) Navigator.pop(context);
-    } catch (_) {
-      if (mounted) {
+      final baseline = await ConnectionRepo.instance.prepareDisconnect(link.uid,
+          expectedUid: uid,
+          expectedCreatedAt: link.createdAt,
+          expectedLinkRaw: link.raw);
+      if (!mounted ||
+          !_viewerIsCurrent ||
+          !session.canUseSocial ||
+          session.uid != uid) {
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => ContactOwnerView(
+            uid: uid,
+            builder: (_, canWrite) => AlertDialog(
+                  title: const Text('연결을 끊을까요?'),
+                  content: Text(
+                    '${node.displayName}님과의 연결이 양쪽 인연 목록에서 사라져요. '
+                    '다시 연결하려면 초대코드가 필요해요.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('취소'),
+                    ),
+                    TextButton(
+                      onPressed:
+                          canWrite ? () => Navigator.pop(context, true) : null,
+                      child: const Text('연결 끊기'),
+                    ),
+                  ],
+                )),
+      );
+      if (confirmed != true || !_viewerIsCurrent) return;
+      AuthService.instance.requireUser(uid);
+      if (!session.canUseSocial || session.uid != uid) return;
+      await ConnectionRepo.instance
+          .disconnect(link.uid, baseline: baseline, expectedUid: uid);
+      if (mounted &&
+          _viewerIsCurrent &&
+          session.canUseSocial &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } catch (error) {
+      if (mounted && _viewerIsCurrent) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('연결을 끊지 못했어요. 잠시 후 다시 시도해 주세요.')),
+          SnackBar(content: Text(contactUserError(error))),
         );
       }
+    } finally {
+      if (mounted) setState(() => _managing = false);
     }
   }
 
   Future<void> _editContact() async {
-    final edited = await showPersonInputSheet(
-      context,
-      initial: node.contact!.profile,
-      title: '지인 정보 수정',
-    );
-    if (edited == null || !mounted) return;
-    await ContactRepo.instance.update(node.contact!.id, edited);
-    if (mounted) Navigator.pop(context);
+    if (_managing || _showingAd || !_viewerIsCurrent) return;
+    final session = ProfileSessionScope.of(context);
+    if (session?.canUseSocial != true) return;
+    final uid = session!.uid!;
+    Future<ContactWriteResult>? saving;
+    setState(() => _managing = true);
+    try {
+      final edited = await showPersonInputSheet(
+        context,
+        expectedUid: uid,
+        initial: node.contact!.profile,
+        title: '지인 정보 수정',
+        onContactSave: (profile) => saving = () async {
+          if (!_viewerIsCurrent ||
+              !session.canUseSocial ||
+              session.uid != uid) {
+            throw StateError('계정과 프로필을 다시 확인해 주세요.');
+          }
+          AuthService.instance.requireUser(uid);
+          final result = await ContactRepo.instance.update(
+              node.contact!.id, profile,
+              expectedBase: node.contact!, expectedUid: uid);
+          if (!_viewerIsCurrent ||
+              !session.canUseSocial ||
+              session.uid != uid) {
+            throw StateError('계정과 프로필을 다시 확인해 주세요.');
+          }
+          return result;
+        }(),
+      );
+      if (edited == null || !mounted || !_viewerIsCurrent) return;
+      if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+    } finally {
+      // Dismissing the sheet does not cancel its in-flight server write.
+      try {
+        await saving;
+      } catch (_) {
+        // The sheet owns save-error feedback and preserves the draft.
+      }
+      if (mounted) setState(() => _managing = false);
+    }
   }
 
   Future<void> _removeContact() async {
-    await ContactRepo.instance.remove(node.contact!.id);
-    if (mounted) Navigator.pop(context);
+    if (_managing || _showingAd || !_viewerIsCurrent) return;
+    final session = ProfileSessionScope.of(context);
+    if (session?.canUseSocial != true) return;
+    final uid = session!.uid!;
+    setState(() => _managing = true);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => ContactOwnerView(
+            uid: uid,
+            builder: (_, canWrite) => AlertDialog(
+                  title: const Text('지인을 삭제할까요?'),
+                  content:
+                      Text('${node.displayName}님의 직접 등록한 정보가 내 목록에서 삭제돼요.'),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('취소')),
+                    TextButton(
+                        onPressed: canWrite
+                            ? () => Navigator.pop(context, true)
+                            : null,
+                        child: const Text('삭제')),
+                  ],
+                )),
+      );
+      if (confirmed != true ||
+          !_viewerIsCurrent ||
+          !session.canUseSocial ||
+          session.uid != uid) {
+        return;
+      }
+      AuthService.instance.requireUser(uid);
+      final result = await ContactRepo.instance.remove(node.contact!.id,
+          expectedBase: node.contact!, expectedUid: uid);
+      if (mounted &&
+          _viewerIsCurrent &&
+          session.canUseSocial &&
+          session.uid == uid &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        if (result.status == ContactWriteStatus.superseded) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text(contactSupersededNotice)));
+        }
+        Navigator.pop(context);
+      }
+    } catch (error) {
+      if (mounted && _viewerIsCurrent) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(contactUserError(error)),
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _managing = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     final relation = node.relation;
+    final session = ProfileSessionScope.of(context);
+    if (!_viewerIsCurrent) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('관계 해석')),
+        body: const SafeArea(
+          child: Center(
+              child: ProfileNotice(
+            message: '계정이 변경됐어요. 인연 목록에서 다시 열어 주세요.',
+          )),
+        ),
+      );
+    }
+    final busy = _managing || _showingAd;
 
     return Scaffold(
-      appBar: AppBar(title: Text(node.displayName)),
+      appBar: AppBar(title: const Text('관계 해석')),
       body: SafeArea(
-        child: ListView(
-          padding: Sp.pageInsets,
-          children: [
-            // ── 오늘의 역할 ────────────────────────────
-            const SizedBox(height: Sp.sm),
-            Center(
-              child: OhaengCharacter(
-                element: node.card.gan.ohaeng,
-                seed: node.id,
-                size: 96,
-                ring: AppTheme.tierColor(relation.score),
-                dashedRing: node.isContact,
-                sparkle: relation.score >= 80,
-              ),
-            ),
-            const SizedBox(height: Sp.lg),
-            Center(child: Pill(relation.sector.title, color: AppTheme.goldSoft)),
-            const SizedBox(height: Sp.lg),
-            Text(
-              relation.roleLabel,
-              textAlign: TextAlign.center,
-              style: t.headlineSmall,
-            ),
-            const SizedBox(height: Sp.md),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
-              child: Text(relation.line,
-                  textAlign: TextAlign.center, style: t.bodyLarge),
-            ),
-            if (node.changed) ...[
-              const SizedBox(height: Sp.md),
-              Text(
-                '✨ 어제와 역할이 달라졌어요',
-                textAlign: TextAlign.center,
-                style: t.labelMedium?.copyWith(color: AppTheme.gold),
-              ),
-            ],
-
-            const SizedBox(height: Sp.section),
-            Center(
-                child: ScoreRing(
-                    score: relation.score, label: '오늘 궁합', size: 160)),
-            const SizedBox(height: Sp.section),
-
-            // ── 근거 — 이 앱의 차별점이므로 숨기지 않는다 ──
-            const SectionHeader('왜 이런 관계인가요?'),
-            AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.xs),
-              child: Column(
-                children: [
-                  for (final f in relation.compat.factors) ...[
-                    _FactorRow(factor: f),
-                    if (f != relation.compat.factors.last) const Divider(),
-                  ],
-                ],
-              ),
-            ),
-
-            const SizedBox(height: Sp.section),
-
-            // ── 심층 해설 (리워드) ─────────────────────
-            const SectionHeader('두 사람의 깊은 이야기'),
-            if (_unlocked)
-              Builder(builder: (context) {
-                final lines = _deepLines;
-                return AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final line in lines) ...[
-                        Text(line, style: t.bodyLarge),
-                        if (line != lines.last) const SizedBox(height: Sp.lg),
-                      ],
-                    ],
-                  ),
-                );
-              })
-            else
-              AppCard(
-                gradient: true,
-                accent: true,
-                padding: const EdgeInsets.all(Sp.xxl),
-                child: RewardGate(
-                  title: '오행이 만드는 케미, 조심할 순간까지',
-                  benefits: const ['오행 관계', '띠 관계', '오늘의 조언'],
-                  loading: _showingAd,
-                  onUnlock: _unlock,
-                  dense: true,
-                ),
-              ),
-
-            const SizedBox(height: Sp.section),
-
-            // ── 행동 ──────────────────────────────────
-            if (!node.isContact && node.link != null) ...[
-              FilledButton.icon(
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => FriendMapScreen(
-                      friend: node.link!,
-                      myProfile: widget.me,
+        child: Center(
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+                  children: [
+                    Text(node.displayName, style: t.headlineLarge),
+                    if (node.isContact && _viewerUid != null)
+                      ContactPendingPanel(
+                          uid: _viewerUid, contactId: node.contact!.id),
+                    const SizedBox(height: 6),
+                    Text(
+                        '${node.isContact ? '직접 등록' : '친구 연결'} · '
+                        '${widget.date.year}년 ${widget.date.month}월 ${widget.date.day}일',
+                        style: t.bodyMedium),
+                    const SizedBox(height: 30),
+                    Text('사주로 살펴본 대화의 관점',
+                        style: t.labelMedium?.copyWith(color: colors.primary)),
+                    const SizedBox(height: 10),
+                    Text(relation.sector.readingTitle, style: t.headlineSmall),
+                    const SizedBox(height: 14),
+                    Text(relation.sector.readingAdvice, style: t.bodyLarge),
+                    const SizedBox(height: 10),
+                    Text('두 사람의 고정된 오행 관계를 참고한 대화 제안이에요.',
+                        style: t.labelMedium),
+                    const SizedBox(height: 28),
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                          color: colors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(12)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('오늘 궁합', style: t.bodyMedium),
+                          const SizedBox(height: 8),
+                          Text.rich(TextSpan(children: [
+                            TextSpan(
+                                text: '${relation.score}',
+                                style: t.headlineLarge),
+                            TextSpan(text: ' / 100', style: t.bodyMedium),
+                          ])),
+                          const SizedBox(height: 10),
+                          Text(
+                              '생년 정보와 오늘의 일진을 바탕으로 계산했어요. 실제 관계를 평가하는 점수는 아니에요.',
+                              style: t.labelMedium),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                icon: const Icon(Icons.explore_outlined, size: 20),
-                label: Text('${node.displayName}님의 인연 지도 보기'),
-              ),
-              const SizedBox(height: Sp.sm),
-              TextButton(onPressed: _disconnect, child: const Text('연결 끊기')),
-            ] else if (node.isContact) ...[
-              OutlinedButton.icon(
-                onPressed: _editContact,
-                icon: const Icon(Icons.edit_outlined, size: 20),
-                label: const Text('정보 수정'),
-              ),
-              const SizedBox(height: Sp.sm),
-              TextButton(onPressed: _removeContact, child: const Text('지도에서 삭제')),
-            ],
-          ],
-        ),
+                    const SizedBox(height: 16),
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('점수 계산 기준', style: t.titleMedium),
+                      subtitle: Text('일간 오행 · 띠 관계 · 오행 보완 · 일진',
+                          style: t.labelMedium),
+                      children: [
+                        for (final factor in relation.compat.factors)
+                          _FactorRow(factor: factor)
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    Text('두 사람의 상세 해석', style: t.titleMedium),
+                    const SizedBox(height: 8),
+                    Text(
+                        node.isContact
+                            ? '입력한 생년 정보를 바탕으로 오행과 띠의 관계를 자세히 살펴봐요.'
+                            : '공유된 사주 요약으로 두 사람의 고정된 오행과 띠의 관계를 살펴봐요.',
+                        style: t.bodyMedium),
+                    const SizedBox(height: 16),
+                    if (_unlocked && _viewerIsCurrent)
+                      for (final line in _deepLines)
+                        Padding(
+                            padding: const EdgeInsets.only(bottom: 20),
+                            child: Text(line, style: t.bodyLarge))
+                    else
+                      FilledButton(
+                        onPressed: busy ? null : _unlock,
+                        child: Text(_showingAd ? '광고 확인 중' : '광고 후 상세 해석 보기'),
+                      ),
+                    const SizedBox(height: 24),
+                    if (!_viewerIsCurrent || session?.canUseSocial != true)
+                      ProfileNotice(
+                        message:
+                            session?.error ?? '서버 프로필을 확인한 뒤 인연을 이용할 수 있어요.',
+                        session: session,
+                      )
+                    else if (!node.isContact && node.link != null) ...[
+                      OutlinedButton.icon(
+                        onPressed: busy
+                            ? null
+                            : () {
+                                if (_managing ||
+                                    _showingAd ||
+                                    !_viewerIsCurrent ||
+                                    !session!.canUseSocial) {
+                                  return;
+                                }
+                                InyeonTheme.push(
+                                    context,
+                                    FriendMapScreen(
+                                      friend: node.link!,
+                                      myProfile: widget.me,
+                                    ));
+                              },
+                        icon: const Icon(Icons.explore_outlined, size: 20),
+                        label: Text('${node.displayName}님의 인연 지도 보기'),
+                      ),
+                      const SizedBox(height: Sp.sm),
+                      Text('인연 관리', style: t.titleMedium),
+                      const SizedBox(height: Sp.sm),
+                      OutlinedButton(
+                          onPressed: busy ? null : _disconnect,
+                          child: const Text('연결 끊기')),
+                    ] else if (node.isContact) ...[
+                      Text('인연 관리', style: t.titleMedium),
+                      const SizedBox(height: Sp.sm),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : _editContact,
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                        label: const Text('정보 수정'),
+                      ),
+                      const SizedBox(height: Sp.sm),
+                      OutlinedButton(
+                          onPressed: busy ? null : _removeContact,
+                          child: const Text('지도에서 삭제')),
+                    ],
+                  ],
+                ))),
       ),
     );
   }
@@ -272,6 +438,7 @@ class _FactorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     final positive = factor.delta >= 0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Sp.lg),
@@ -284,7 +451,7 @@ class _FactorRow extends StatelessWidget {
               children: [
                 Text(factor.label, style: t.labelMedium),
                 const SizedBox(height: Sp.xs),
-                Text(factor.text, style: t.bodyMedium?.copyWith(color: AppTheme.text)),
+                Text(factor.text, style: t.bodyMedium),
               ],
             ),
           ),
@@ -292,7 +459,7 @@ class _FactorRow extends StatelessWidget {
           Text(
             '${positive ? '+' : ''}${factor.delta}',
             style: t.titleSmall?.copyWith(
-              color: positive ? AppTheme.gold : AppTheme.tierCaution,
+              color: positive ? colors.primary : colors.error,
               fontWeight: FontWeight.w700,
             ),
           ),

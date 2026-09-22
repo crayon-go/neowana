@@ -1,13 +1,13 @@
 # 너와 나의 운세
 
 사주로 계산한 **나와 주변 사람들의 인연 지도**를 그려주는 앱.
-가족·친구·동료를 초대코드로 연결하면 나를 중심으로 한 360도 지도가 생기고,
-관계의 방향(귀인·조력·동료·주도·단련)은 원국이 정하되 **오늘의 역할과 거리는
-일진에 따라 매일 다시 그려진다** — 이것이 매일 열어볼 이유이자 이 앱의 차별점이다.
+가족·친구·동료를 초대코드로 연결하거나 직접 입력해 목록에서 관리한다.
+정적 보조 지도와 관계 해설을 제공하며, 오늘의 관계 역할은 일진을 반영한다.
 
 오늘의 운세·타로·사주·기록은 로그인 없이 기기 안에서 동작하고(오프라인 가능),
-인연 지도(로그인·친구 연결)만 Firebase(Auth + Firestore)를 쓴다.
-Cloud Functions는 없다 — 초대·연결 검증까지 전부 보안 규칙으로 해결한다.
+로그인·친구 연결은 Firebase(Auth + Firestore)를 쓴다.
+계정 삭제는 Cloud Functions의 서버 작업으로 처리하도록 구현되어 있다.
+새 규칙·Functions·클라이언트는 함께 검증해야 하며, 로컬 구현 완료가 운영 배포 완료를 뜻하지 않는다.
 
 수익 모델은 광고(배너 · 전면 · 리워드)이며, 리워드 광고가 주 수익원이다.
 
@@ -17,28 +17,32 @@ Cloud Functions는 없다 — 초대·연결 검증까지 전부 보안 규칙�
 
 | 문서 | 내용 |
 |---|---|
-| **[RELEASE.md](RELEASE.md)** | **← 여기부터 읽으면 된다.** 출시까지 직접 해야 할 일 전부 (Firebase 설정은 I단계) |
-| [DONE.md](DONE.md) | 이미 끝난 작업 목록 (확인용) |
-| [store/listing.md](store/listing.md) | Play Console에 그대로 붙여넣을 문구와 설문 답안 |
+| **[12단계 최종 판정·인수인계](docs/AUDIT_STAGE12.md)** | 로컬 개선 완료, 신규 출시 보류 사유와 해소 순서 |
+| **[개발·배포 준비](docs/DEVELOPMENT.md)** | 현재 도구 버전, 안전한 검증, CI 및 출시 차단 조건 |
+| [서버 계정 삭제](docs/ACCOUNT_DELETION.md) | 규칙·Functions·클라이언트의 동시 출시 조건과 운영 절차 |
+| [RELEASE.md](RELEASE.md) | 과거 출시 작업 안내. 완료 표시는 현재 상태를 재확인해야 함 |
+| [DONE.md](DONE.md) | 과거 작업 이력. 단계별 감사 문서와 대조할 것 |
+| [store/listing.md](store/listing.md) | 배포 빌드·정책 대조 및 승인 후 제출할 스토어 초안 |
 
 ---
 
 ## 개발 명령
 
-`flutter`가 PATH에 없으면 먼저 RELEASE.md A단계를 실행할 것.
+검증 기준은 Flutter 3.47.0 / Dart 3.13.0이다. 최소 버전과 준비 절차는 개발 문서를 참고한다.
+일반 `flutter run`은 운영 Firebase 설정을 사용하므로 격리 테스트 명령이 아니다.
 
 ```bash
-flutter pub get                    # 의존성 설치
-flutter run                        # 에뮬레이터/기기에서 실행
-flutter analyze                    # 코드 점검 (No issues found! 가 정상)
-flutter test                       # 테스트 (134개 통과가 정상)
-flutter build appbundle --release  # Play Store 업로드용 AAB
+flutter pub get --enforce-lockfile
+flutter analyze --no-pub
+flutter test --no-pub
+flutter build apk --debug --no-pub  # 서명 비밀 없이 컴파일 검증, 배포용 아님
 ```
 
 Firestore 보안 규칙 테스트 (규칙을 고쳤으면 반드시):
 
 ```bash
-cd tool/rules_test && npm install && npm run test   # 에뮬레이터에서 27개 통과가 정상
+npm ci --ignore-scripts --prefix tool/rules_test
+npm --prefix tool/rules_test test  # Java 21, firebase-tools 15.28.2 필요
 ```
 
 자료 재생성:
@@ -65,6 +69,7 @@ lib/
   widgets/    점수 링, 배너 슬롯, 360도 관계도(relation_map)
 tool/         아이콘 · 약관 HTML · 스크린샷 생성 + rules_test/(규칙 테스트)
 docs/         호스팅용 개인정보처리방침 · 이용약관
+functions/    서버 계정 삭제 작업 · 재시도 · 검증
 store/        Play Console 제출 자료
 firestore.rules   보안 규칙 — 데이터 모델 설명이 파일 머리말에 있다
 ```
@@ -78,6 +83,6 @@ A와 B의 기기에서 항상 같은 관계가 나온다 (`lib/data/relation_rol
 
 ### 인연 지도의 프라이버시 원칙
 
-생년월일 원본은 `users/{uid}`(본인만 접근)에만 있다. 친구에게 공유되는 것은
+내 프로필의 생년월일 원본은 `users/{uid}`(본인만 접근)에 있다. 친구에게 공유되는 것은
 사주 요약 카드(일간·년지·오행 분포, `lib/data/saju_card.dart`)뿐이고,
 친구의 친구 지도는 볼 수 있어도 그 너머로는 규칙이 읽기를 거부한다(1-depth).

@@ -12,8 +12,8 @@ import 'ui.dart';
 /// 1. **"광고"라고 분명히 쓴다.** 예전 문구는 "짧은 영상 하나"였는데, 무슨 영상인지
 ///    모르는 사용자는 누르지 않고 나간다. 광고라고 미리 알려주면 "그 정도야"
 ///    하고 본다 — 속았다는 느낌이 없어야 두 번째도 본다.
-/// 2. **길이를 숫자로 말한다.** "약 30초". 끝이 보이는 기다림은 견딜 수 있다.
-/// 3. **한 번이면 하루 종일**임을 말한다. 매번 봐야 하는 줄 알면 안 본다.
+/// 2. 광고 길이는 제공되는 광고마다 다르므로 고정 시간을 약속하지 않는다.
+/// 3. 해제 범위는 같은 기기·로그인 상태의 해당 기능이며, 오늘 자정까지다.
 ///
 /// 광고 재고가 없을 때는 호출하는 쪽이 그냥 열어주고 [loadFailMessage]를 띄운다.
 class RewardGate extends StatelessWidget {
@@ -40,9 +40,6 @@ class RewardGate extends StatelessWidget {
 
   /// 카드 안에 들어갈 때 여백을 줄인다.
   final bool dense;
-
-  /// 리워드 광고의 일반적인 길이. 실제 광고는 15~30초라 "약 30초"가 정직하다.
-  static const adDuration = '약 30초';
 
   static const loadFailMessage = '지금은 광고를 불러올 수 없어 그대로 열어드렸어요';
 
@@ -75,12 +72,15 @@ class RewardGate extends StatelessWidget {
           alignment: WrapAlignment.center,
           spacing: Sp.sm,
           runSpacing: Sp.sm,
-          children: [for (final b in benefits) Pill(b, color: AppTheme.goldSoft)],
+          children: [
+            for (final b in benefits) Pill(b, color: AppTheme.goldSoft)
+          ],
         ),
         const SizedBox(height: Sp.lg),
         Text(
-          '짧은 광고 영상 한 편($adDuration)을 보면 열려요.\n'
-          '한 번 보면 오늘 자정까지 다시 보지 않아도 돼요.',
+          '광고 한 편을 시청하면 이 기능의 해설이 열려요.\n'
+          '이 기기에서 로그인 상태·계정을 유지하면 오늘 자정까지 다시 볼 수 있어요.\n'
+          '광고 길이는 제공되는 광고마다 달라요.',
           textAlign: TextAlign.center,
           style: t.bodyMedium,
         ),
@@ -90,7 +90,7 @@ class RewardGate extends StatelessWidget {
           icon: loading
               ? const ButtonSpinner()
               : const Icon(Icons.play_circle_fill_rounded, size: 22),
-          label: Text(loading ? '광고를 불러오는 중…' : '광고 보고 열기 · $adDuration'),
+          label: Text(loading ? '광고 확인 중' : '광고 보고 열기'),
         ),
         const SizedBox(height: Sp.md),
         Text(
@@ -143,7 +143,8 @@ class RewardOverlay extends StatelessWidget {
     if (unlocked) return child;
     return Stack(
       children: [
-        child,
+        ExcludeFocus(
+            child: IgnorePointer(child: ExcludeSemantics(child: child))),
         Positioned.fill(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius),

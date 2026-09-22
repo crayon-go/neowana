@@ -32,6 +32,7 @@ class AppCard extends StatelessWidget {
     final radius = BorderRadius.circular(Rad.card);
     final box = Container(
       width: double.infinity,
+      constraints: onTap == null ? null : const BoxConstraints(minHeight: 48),
       padding: padding,
       decoration: BoxDecoration(
         color: gradient ? null : AppTheme.inkSoft,
@@ -42,10 +43,12 @@ class AppCard extends StatelessWidget {
       child: child,
     );
     if (onTap == null) return box;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(onTap: onTap, borderRadius: radius, child: box),
-    );
+    return Semantics(
+        button: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(onTap: onTap, borderRadius: radius, child: box),
+        ));
   }
 }
 
@@ -221,7 +224,7 @@ class SegmentChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onTap,
-    this.idleColor = AppTheme.inkLift,
+    this.idleColor,
   });
 
   final String label;
@@ -229,40 +232,57 @@ class SegmentChip extends StatelessWidget {
   final VoidCallback onTap;
 
   /// 카드 위에 놓이면 `inkLift`, 배경 위에 바로 놓이면 `inkSoft`.
-  final Color idleColor;
+  final Color? idleColor;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
+    final colors = theme.colorScheme;
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(Rad.inner),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            height: 48,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: selected ? AppTheme.gold : idleColor,
+      child: Semantics(
+          selected: selected,
+          button: true,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
               borderRadius: BorderRadius.circular(Rad.inner),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                constraints: const BoxConstraints(minHeight: 48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: light
+                      ? (selected ? colors.primary : colors.surfaceContainer)
+                      : (selected
+                          ? AppTheme.gold
+                          : idleColor ?? AppTheme.inkLift),
+                  borderRadius: BorderRadius.circular(Rad.inner),
+                ),
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: light
+                            ? (selected
+                                ? colors.onPrimary
+                                : colors.onSurfaceVariant)
+                            : (selected ? AppTheme.ink : AppTheme.textDim),
+                      ),
+                ),
+              ),
             ),
-            child: Text(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: selected ? AppTheme.ink : AppTheme.textDim,
-                  ),
-            ),
-          ),
-        ),
-      ),
+          )),
     );
   }
 }
 
 /// 작은 알약 태그("삼합", "오행 보완 2", "내 것").
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.color = AppTheme.gold, this.filled = false});
+  const Pill(this.text,
+      {super.key, this.color = AppTheme.gold, this.filled = false});
 
   final String text;
   final Color color;
@@ -300,12 +320,15 @@ class FieldLabel extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: Sp.sm),
-      child: Row(
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: Sp.xs,
         children: [
           Text(text, style: t.titleSmall),
-          const SizedBox(width: Sp.xs),
           if (required)
-            Text('*', style: t.titleSmall?.copyWith(color: AppTheme.gold))
+            Text('*',
+                style: t.titleSmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.primary))
           else
             Text('선택', style: t.labelMedium),
         ],
@@ -322,7 +345,7 @@ class TappableField extends StatelessWidget {
     required this.onTap,
     this.icon = Icons.expand_more_rounded,
     this.placeholder = false,
-    this.fill = AppTheme.inkSoft,
+    this.fill,
   });
 
   final String text;
@@ -331,39 +354,51 @@ class TappableField extends StatelessWidget {
 
   /// 아직 고르지 않은 상태(회색 글자).
   final bool placeholder;
-  final Color fill;
+  final Color? fill;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(Rad.inner),
-        child: Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: Sp.lg),
-          decoration: BoxDecoration(
-            color: fill,
+    final colors = Theme.of(context).colorScheme;
+    final light = Theme.of(context).brightness == Brightness.light;
+    return Semantics(
+        button: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
             borderRadius: BorderRadius.circular(Rad.inner),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  text,
-                  style: placeholder
-                      ? t.bodyLarge?.copyWith(color: AppTheme.textDim)
-                      : t.titleSmall,
-                ),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 14),
+              decoration: BoxDecoration(
+                color:
+                    light ? colors.surfaceContainer : fill ?? AppTheme.inkSoft,
+                borderRadius: BorderRadius.circular(Rad.inner),
               ),
-              Icon(icon, size: 20, color: AppTheme.textDim),
-            ],
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      text,
+                      style: placeholder
+                          ? t.bodyLarge?.copyWith(
+                              color: light
+                                  ? colors.onSurfaceVariant
+                                  : AppTheme.textDim)
+                          : t.titleSmall,
+                    ),
+                  ),
+                  Icon(icon,
+                      size: 20,
+                      color:
+                          light ? colors.onSurfaceVariant : AppTheme.textDim),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
-    );
+        ));
   }
 }
 
