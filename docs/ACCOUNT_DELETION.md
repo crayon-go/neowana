@@ -174,6 +174,13 @@ that recreate data for deleting UIDs; Admin bypasses security rules. Concurrent
 unrelated link writes are safe, but related writes must be blocked for scan cursors
 and verification to be meaningful.
 
+## Deployment Status
+
+The initial implementation/integration evidence below is historical. The separately
+authorized 2026-09-22 production deployment and remaining verification items are
+recorded in [the deployment report](DEPLOYMENT_2026-09-22.md). In particular,
+deployed resources are not proof of a completed real-account deletion or alert delivery.
+
 ## Required Rules and Release Gates
 
 1. Deny all client reads and writes to `accountDeletionJobs/{uid}`. Check for overlapping broad allows, since a deny in one match does not override an allow elsewhere.

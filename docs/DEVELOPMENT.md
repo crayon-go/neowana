@@ -4,6 +4,8 @@
 
 현재 출시 판정과 남은 항목의 완료 기준은 [12단계 최종 판정·인수인계](AUDIT_STAGE12.md)를 따른다.
 
+현재 출시 대상은 Android뿐이다. iOS 작업은 사용자 결정으로 추후 진행하며 아래 iOS 조건은 향후 참고용이다.
+
 ## 도구와 의존성
 
 | 용도 | 검증 기준 |
@@ -55,7 +57,19 @@ Firebase CLI가 없다면 `npm install --global --ignore-scripts firebase-tools@
 
 이미지 비교는 [운영체제별 golden 기준](../test/goldens/README.md)을 사용한다. macOS와 Linux의 글자 렌더링 차이를 분리하되 정확 픽셀 비교를 유지한다. CI는 기준 이미지를 자동 갱신하거나 실패를 무시하지 않는다. 합성 화면의 실패 이미지 산출물은 7일간 보존한다.
 
-워크플로 파일을 로컬에 만든 것만으로 GitHub 검사가 활성화되지는 않는다. 승인된 커밋·푸시 후 실제 Actions 성공을 확인하고, 별도 승인 아래 두 job을 필수 검사로 설정한다. main 직접 push 제한, PR 검토, 우회 권한과 private 저장소 요금제의 지원 범위도 확인한다. 현재 단계에서는 원격 설정을 바꾸지 않는다.
+`5f015ca`의 [GitHub CI](https://github.com/crayon-go/neowana/actions/runs/35674306708)에서 두 job이 모두 성공했다. 2026-09-22 브랜치 보호·ruleset API는 관리자 권한에도 비공개 저장소의 요금제 제한으로 403을 반환했다. 사용자는 현재 GitHub 요금제와 비공개 상태를 유지하기로 했다.
+
+### 수동 PR 병합 절차
+
+브랜치 보호와 필수 검사 강제는 적용되지 않는다. 아래는 사람이 지키는 절차이며 직접 push·강제 push·브랜치 삭제·실패한 검사에서의 병합을 GitHub가 막아주는 것은 아니다.
+
+1. 이후 변경은 작업 브랜치에서 main 대상 PR로 검토한다. main 직접 push·강제 push·삭제를 하지 않는다.
+2. diff와 비밀 파일 포함 여부를 확인하고 PR 템플릿의 변경 범위·검증·배포 영향을 작성한다. CI 자체의 변경도 검사 생략이나 실패 무시가 없는지 검토한다.
+3. PR 최신 커밋의 `Flutter checks and debug APK`와 `Functions and Firestore rules`가 모두 success인지 확인한다. 이전 커밋의 성공이나 queued·skipped·cancelled 상태로 병합하지 않는다.
+4. 검사 뒤 커밋 또는 main 기반이 바뀌면 기반을 동기화하고 해당 PR 검사를 다시 확인한다. 확인한 커밋·CI 링크·검토 결과를 PR에 남긴 뒤 병합한다.
+5. 병합 후 main의 CI도 확인한다. 실패하면 출시를 중단하고 수정 PR로 해결한다. PR 병합은 운영 배포나 유료 서비스 활성화 승인이 아니다.
+
+PR 템플릿과 이 지침은 저장소에 반영된 뒤 사용한다. 템플릿 체크박스도 강제 보안 장치는 아니다. 이 결정은 GitHub 요금제에 대한 것이며 Firebase 결제·API·IAM 변경 승인을 포함하지 않는다.
 
 ## Android 서명
 
@@ -84,5 +98,5 @@ Gradle 명령은 `android/`에서 실행한다.
 2. Functions v2 관련 요금제·API·IAM·Eventarc·Scheduler·예산 경보를 확인한다. 실제 완료 작업의 30일 보존과 TTL, 실패 재시도·모니터링을 검증한다. 무료 운영을 보장하지 않는다.
 3. 운영 규칙의 실제 적용, 계정 삭제 완료, 로그인, 알림·광고 동의·공유를 실기기에서 승인된 계정으로 확인한다. 테스트용 데이터도 운영에 자동 생성하지 않는다.
 4. Android 업로드 키 인증서·버전 코드·스토어 문구·공개 약관을 확인한다. 커밋·push·서명 릴리스 빌드·업로드는 담당자의 명시적 승인 단계다.
-5. iOS는 현재 별도 출시 불가 상태로 취급한다. Dart Firebase 옵션의 iOS 미지원, Xcode Firebase plist 연결·Google URL scheme·Apple capability/entitlements·서명 team을 해결하고 실제 로그인과 삭제를 검증해야 한다. 로컬 화면이 열린다는 이유로 준비 완료라 하지 않는다.
-6. 처음 생성된 CI의 GitHub/Linux 실행 결과와 main 보호를 확인한다. 아직 untracked인 Functions·테스트·문서 등 필요한 단계 작업이 승인된 변경 묶음에 포함되어야 한다. 전체 작업 트리를 무조건 stage하지 않는다.
+5. iOS는 이번 출시 범위에서 제외한다. 향후 진행 시 Dart Firebase 옵션의 iOS 미지원, Xcode Firebase plist 연결·Google URL scheme·Apple capability/entitlements·서명 team을 해결하고 실제 로그인과 삭제를 검증해야 한다.
+6. 출시 대상 커밋의 GitHub/Linux CI 성공과 위 수동 PR 절차 준수를 확인한다. 아직 커밋하지 않은 파일을 검증·반영 완료로 간주하지 않으며 전체 작업 트리를 무조건 stage하지 않는다.

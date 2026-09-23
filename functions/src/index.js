@@ -4,6 +4,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { setGlobalOptions } from 'firebase-functions/v2';
 import { logger } from 'firebase-functions';
 import { createDeletionService, DeletionError, failureCode } from './deletion.js';
 import { emulatorOptions } from './emulator-safety.js';
@@ -13,12 +14,17 @@ const local = process.env.FUNCTIONS_EMULATOR === 'true'
   || process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST;
 initializeApp(local ? emulatorOptions() : undefined);
 const region = 'asia-northeast3';
+setGlobalOptions({
+  minInstances: 0,
+  cpu: 1,
+  ...(!local ? { serviceAccount: 'neowana-deletion@neowana-2b09b.iam.gserviceaccount.com' } : {}),
+});
 const logFailure = (code) => logger.error('account-deletion-failure', { code });
 const service = createDeletionService({ db: getFirestore(), auth: getAuth(), logFailure });
 
 export const requestAccountDeletion = onCall({
   region, enforceAppCheck: false, timeoutSeconds: 30, memory: '256MiB',
-  maxInstances: 10,
+  maxInstances: 2, concurrency: 4,
 }, async (request) => {
   try {
     return await service.request(request);
@@ -31,7 +37,7 @@ export const requestAccountDeletion = onCall({
 
 export const processAccountDeletion = onDocumentCreated({
   document: 'accountDeletionJobs/{uid}', region, retry: true,
-  timeoutSeconds: 540, memory: '256MiB', maxInstances: 10, concurrency: 4,
+  timeoutSeconds: 540, memory: '256MiB', maxInstances: 2, concurrency: 4,
 }, async (event) => {
   try {
     await service.runJob(event.params.uid);

@@ -104,6 +104,9 @@ def make_icons():
     full = gradient((S, S), INK_LIFT, INK).convert("RGBA")
     full = Image.alpha_composite(full, draw_moon_layer(S))
     full.convert("RGB").save(os.path.join(OUT, "icon.png"))
+    # Play requires a 512px, 32-bit PNG; launcher assets keep their existing format.
+    os.makedirs(STORE, exist_ok=True)
+    full.resize((512, 512), Image.LANCZOS).save(os.path.join(STORE, "app_icon_512.png"))
 
     # 2) 안드로이드 어댑티브 전경 — 가운데 66%만 사용해야 잘리지 않는다
     fg = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -131,7 +134,6 @@ def make_feature_graphic():
     d = ImageDraw.Draw(img)
     # 빈 오른쪽 위 공간에만 별을 따로 찍는다
     sparkle(d, W * 0.93, H * 0.18, 22, GOLD_LIGHT + (255,))
-    sparkle(d, W * 0.885, H * 0.30, 11, GOLD + (255,))
     try:
         f_title = ImageFont.truetype(FONT, 92)
         f_sub = ImageFont.truetype(FONT, 40)
@@ -140,7 +142,7 @@ def make_feature_graphic():
 
     x = int(W * 0.40)
     d.text((x, H * 0.30), "너와 나의 운세", font=f_title, fill=TEXT, anchor="lm")
-    d.text((x, H * 0.55), "매일 다시 그려지는 인연 지도", font=f_sub, fill=GOLD, anchor="lm")
+    d.text((x, H * 0.55), "사주로 살펴보는 나와 인연", font=f_sub, fill=GOLD, anchor="lm")
     d.text((x, H * 0.70), "오늘의 운세 · 궁합 · 타로", font=f_sub, fill=(155, 155, 184), anchor="lm")
 
     img.convert("RGB").save(os.path.join(STORE, "feature_graphic_1024x500.png"))

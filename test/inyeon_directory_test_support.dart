@@ -173,8 +173,9 @@ class DirectorySnapshots {
 
 /// Reusable actual-screen harness; no production widget data/auth overrides.
 class DirectoryHarness {
-  DirectoryHarness(this.identity);
+  DirectoryHarness(this.identity, {this.profile = directoryMe});
   final DirectoryIdentity identity;
+  final Profile profile;
   late RepoFirestoreMocks db;
   late DirectoryProfileRepo profiles;
   late RecordPreferencesFake disk;
@@ -190,15 +191,15 @@ class DirectoryHarness {
     db = RepoFirestoreMocks(identity)..install();
     snapshots.install();
     db.docs['users/actor'] = {
-      ...directoryMe.toJson(),
+      ...profile.toJson(),
       'profileRevision': 1,
-      'card': SajuCard.of(directoryMe).toJson(),
+      'card': SajuCard.of(profile).toJson(),
       'inviteCode': 'ABCDEF',
     };
     db.docs['inviteCodes/ABCDEF'] = {
       'ownerUid': 'actor',
-      'ownerName': directoryMe.name,
-      'ownerCard': SajuCard.of(directoryMe).toJson(),
+      'ownerName': profile.name,
+      'ownerCard': SajuCard.of(profile).toJson(),
     };
     disk = RecordPreferencesFake({'notify_enabled': false})..install();
     await Prefs.init();
@@ -210,7 +211,7 @@ class DirectoryHarness {
     expect(session.canUseSocial, isTrue);
     expect(session.uid, 'actor');
     expect(Prefs.instance.activeUid, 'actor');
-    expect(Prefs.instance.profile!.toJson(), directoryMe.toJson());
+    expect(Prefs.instance.profile!.toJson(), profile.toJson());
     addTearDown(() {
       session.dispose();
       directoryGeneration.dispose();
@@ -221,8 +222,8 @@ class DirectoryHarness {
         expect(writes, hasLength(1));
         expect(writes.single.path, 'inviteCodes/ABCDEF');
         expect(RepoFirestoreMocks.data(writes.single), {
-          'ownerName': directoryMe.name,
-          'ownerCard': SajuCard.of(directoryMe).toJson(),
+          'ownerName': profile.name,
+          'ownerCard': SajuCard.of(profile).toJson(),
         });
       } else {
         expect(writes, isEmpty);
@@ -238,7 +239,10 @@ class DirectoryHarness {
       );
 
   Future<void> mount(WidgetTester tester,
-      {double width = 390, double scale = 1, bool root = false}) async {
+      {double width = 390,
+      double scale = 1,
+      bool root = false,
+      ThemeData? theme}) async {
     if (root) {
       AndroidFlutterLocalNotificationsPlugin.registerWith();
       final messenger =
@@ -282,7 +286,7 @@ class DirectoryHarness {
       session: session,
       child: MaterialApp(
         // The route must supply its own A palette, even under a dark app theme.
-        theme: AppTheme.build(),
+        theme: theme ?? AppTheme.build(),
         locale: const Locale('ko'),
         supportedLocales: const [Locale('ko')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
