@@ -17,7 +17,7 @@
 library;
 
 /// 최종 개정일. 내용을 고치면 이 날짜도 올려야 한다.
-const legalRevisedAt = '2026년 9월 21일';
+const legalRevisedAt = '2026년 9월 22일';
 
 const appDisplayName = '너와 나의 운세';
 
@@ -210,6 +210,27 @@ const privacySections = <LegalSection>[
     '개인정보 처리에 관한 문의는 아래로 연락해 주십시오.\n\n'
         '이메일: $contactEmail\n\n'
         '최종 개정일: $legalRevisedAt',
+  ),
+];
+
+/// 공개 계정 삭제 안내의 신청 절차. 보존 범위는 방침 본문을 재사용한다.
+const accountDeletionSections = <LegalSection>[
+  LegalSection(
+    '앱에서 계정 삭제 요청하기',
+    '$appDisplayName 앱의 [설정] > [계정 삭제]에서 본인 확인 후 요청할 수 있습니다. '
+        '필요한 기기 기록은 먼저 내보내 주세요. 요청 접수와 삭제 완료는 다르며, '
+        '접수 후에는 취소할 수 없습니다.',
+  ),
+  LegalSection(
+    '앱을 사용할 수 없는 경우',
+    '앱을 삭제했거나 로그인할 수 없어도 $contactEmail로 계정 삭제를 요청할 수 있습니다. '
+        '이메일 제목에 "$appDisplayName 계정 삭제 요청"을 적고, '
+        '계정에 사용한 이메일 주소와 로그인 방법(예: Google 또는 이메일), '
+        '계정 삭제를 원한다는 내용을 알려 주세요.\n\n'
+        '계정 소유자를 확인하기 위해 필요한 절차는 별도로 안내합니다. '
+        '비밀번호, 인증번호, 인증 토큰이나 신분증 사본을 보내지 마세요. '
+        '이메일 작성 링크를 눌러도 자동으로 발송되지는 않으며 직접 발송해야 합니다. '
+        '메일 발송만으로 서버 삭제가 자동 실행되지는 않습니다.',
   ),
 ];
 

@@ -1,24 +1,28 @@
 #!/usr/bin/env python3
-"""에뮬레이터 원본 스크린샷에 문구를 얹어 Play Console용 이미지를 만든다.
+"""앱 화면 원본에 문구를 얹어 Play Console용 이미지를 만든다.
 
 왜 문구를 얹는가:
 스토어 방문자는 스크린샷을 1초씩 훑는다. 앱 화면만 올려두면 무슨 앱인지
 모르고 지나간다. 화면마다 한 줄 설명을 붙이면 설치 전환율이 확실히 오른다.
 
-Play Console 규격: 각 변 320~3840px, 비율 2:1 이내. 1080x2400은 통과한다.
+Play Console 규격: 각 변 320~3840px, 긴 변은 짧은 변의 2배 이내.
+권장 세로 규격: 9:16, 최소 1080x1920. 문구 영역은 전체 높이의 20% 이내.
 
 실행: python3 tool/make_screenshots.py
+경로 변경: --source-dir <원본 폴더> --output-dir <출력 폴더>
+OS 바 없는 위젯 렌더: --crop-top 0 --crop-bottom 0
 입력: /tmp/shots/<화면이름>.png (adb exec-out screencap -p 결과, SHOTS 참고)
 
 촬영 준비 두 가지:
  1. 배너 광고가 찍히면 안 된다. BannerAdSlot 은 광고가 로드되기 전까지 자리를
     차지하지 않으므로, AdService.init() 을 부르지 않는 임시 진입점으로 실행하거나
     비행기 모드로 촬영한다.
- 2. 인연 지도는 지인이 여러 명이어야 지도처럼 보인다. 생년월일을 2일 간격으로
-    주면 일간 오행이 다섯 종류가 되어 5개 섹터가 모두 채워진다.
+  2. 첫 장은 인연 목록(directory.png)이다. 직접 등록한 지인과 연결한 친구가
+     있는 목록 화면을 준비한다.
 출력: store/screenshots/
 """
 
+import argparse
 import os
 
 from PIL import Image, ImageDraw, ImageFont
@@ -29,7 +33,7 @@ OUT = os.path.join(ROOT, "store", "screenshots")
 FONT_BOLD = os.path.join(ROOT, "assets", "fonts", "Pretendard-Bold.otf")
 FONT_REG = os.path.join(ROOT, "assets", "fonts", "Pretendard-SemiBold.otf")
 
-W, H = 1080, 2400
+W, H = 1080, 1920
 INK = (18, 19, 43)
 GOLD = (227, 183, 120)
 TEXT = (242, 241, 247)
@@ -39,17 +43,16 @@ DIM = (155, 155, 184)
 CAP_H = 380
 
 # (원본 파일, 큰 문구, 작은 문구)
-# 순서가 곧 스토어 노출 순서다. 첫 장은 이 앱만 가진 것 — 인연 지도를 둔다.
-# 운세·타로·사주는 경쟁 앱에도 있으니 뒤로 보낸다.
+# 순서가 곧 스토어 노출 순서다. 첫 장은 인연 목록을 둔다.
 SHOTS = [
-    ("map.png", "매일 새로 그려지는\n나의 인연 지도", "가족 · 친구 · 동료와의 관계를 사주로 계산합니다"),
-    ("detail.png", "오늘 이 사람과 나는\n어떤 사이일까요", "점수만 주지 않고 왜 그런지 근거까지"),
-    ("invite.png", "초대코드 하나로 연결", "이름과 사주 요약만 공유 · 생년월일은 비공개"),
-    ("home.png", "매일 아침,\n오늘의 운세를 확인하세요", "생년월일만 입력하면 끝 · 회원가입 없음"),
-    ("sub.png", "총운부터 애정·금전·직장·건강까지", "행운의 색 · 숫자 · 방향도 함께"),
+    ("directory.png", "등록한 지인과 연결한 친구를\n한 목록에서", "인연 목록에서 두 사람의 사주 해석을 살펴보세요"),
+    ("detail.png", "사주로 살펴보는\n두 사람의 대화", "오행 관계를 참고한 제안 · 실제 관계 평가는 아니에요"),
+    ("invite.png", "초대코드로 친구 연결", "친구와 친구의 지도에 이름 · 사주 요약이 보여요"),
+    ("home.png", "매일 아침,\n오늘의 운세를 확인하세요", "운세 기본 기능은 로그인 없이"),
+    ("sub.png", "하루를 더 자세히\n살펴보는 운세", "심층 해설 · 시간대별 흐름 · 오늘의 조언"),
     ("saju.png", "내 사주 원국을\n직접 계산해드립니다", "절기 기준 네 기둥과 오행 분포"),
     ("tarot.png", "매일 새로 뽑는 타로 3장", "과거 · 현재 · 미래를 카드로 읽어보세요"),
-    ("record.png", "어제 운세가 맞았는지\n기록해보세요", "나만의 적중률과 한 줄 기록이 쌓입니다"),
+    ("record.png", "하루를 돌아보며\n직접 기록해보세요", "내가 남긴 운세 자기평가와 한 줄 기록"),
 ]
 
 
@@ -69,15 +72,22 @@ def wrap(draw, text, font, max_w):
     return lines
 
 
-# 에뮬레이터의 상태바(시각·와이파이 아이콘)와 하단 제스처 바를 잘라낸다.
-# 남겨두면 "에뮬레이터에서 찍은 티"가 나서 완성도가 떨어져 보인다.
+# 실제 OS 바가 포함된 원본에만 적용한다. 위젯 렌더는 0/0을 지정한다.
 CROP_TOP = 105
 CROP_BOTTOM = 60
 
 
-def compose(src_path, title, subtitle):
-    shot = Image.open(src_path).convert("RGB")
-    shot = shot.crop((0, CROP_TOP, shot.width, shot.height - CROP_BOTTOM))
+def compose(src_path, title, subtitle, *, crop_top=CROP_TOP, crop_bottom=CROP_BOTTOM):
+    if crop_top < 0 or crop_bottom < 0:
+        raise ValueError("crop bars must be nonnegative")
+    with Image.open(src_path) as source:
+        if source.height <= crop_top + crop_bottom:
+            raise ValueError(
+                f"{src_path}: source height {source.height} must exceed "
+                f"crop bars ({crop_top + crop_bottom}px)"
+            )
+        shot = source.convert("RGB")
+    shot = shot.crop((0, crop_top, shot.width, shot.height - crop_bottom))
 
     canvas = Image.new("RGB", (W, H), INK)
     d = ImageDraw.Draw(canvas)
@@ -96,32 +106,45 @@ def compose(src_path, title, subtitle):
     # 골드 구분선 — 캡션과 화면을 시각적으로 분리한다
     d.line([(W // 2 - 44, CAP_H - 44), (W // 2 + 44, CAP_H - 44)], fill=GOLD, width=4)
 
-    # 앱 화면 — 남은 높이에 맞춰 축소하고 가로 가운데 정렬
+    # 앱 화면: 너비와 남은 높이 안에 전체 내용을 맞추고 가로 가운데 정렬
     avail_h = H - CAP_H
-    scale = avail_h / shot.height
-    new_w = int(shot.width * scale)
-    resized = shot.resize((new_w, avail_h), Image.LANCZOS)
+    scale = min(W / shot.width, avail_h / shot.height)
+    new_w = max(1, int(shot.width * scale))
+    new_h = max(1, int(shot.height * scale))
+    resized = shot.resize((new_w, new_h), Image.LANCZOS)
     canvas.paste(resized, ((W - new_w) // 2, CAP_H))
 
     return canvas
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    missing = []
-    for i, (name, title, sub) in enumerate(SHOTS, start=1):
-        path = os.path.join(SRC, name)
-        if not os.path.exists(path):
-            missing.append(name)
-            continue
-        img = compose(path, title, sub)
-        out = os.path.join(OUT, f"{i:02d}.png")
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-dir", default=SRC)
+    parser.add_argument("--output-dir", default=OUT)
+    parser.add_argument("--crop-top", type=int, default=CROP_TOP)
+    parser.add_argument("--crop-bottom", type=int, default=CROP_BOTTOM)
+    args = parser.parse_args(argv)
+    if args.crop_top < 0 or args.crop_bottom < 0:
+        parser.error("crop bars must be nonnegative")
+
+    paths = [os.path.join(args.source_dir, name) for name, _, _ in SHOTS]
+    missing = [path for path in paths if not os.path.isfile(path)]
+    if missing:
+        raise FileNotFoundError("Missing required screenshots: " + ", ".join(missing))
+
+    # Validate and render the whole set before any output writes. Save failures
+    # (for example, a full disk) are not atomic.
+    images = [
+        compose(path, title, sub, crop_top=args.crop_top, crop_bottom=args.crop_bottom)
+        for path, (_, title, sub) in zip(paths, SHOTS)
+    ]
+    os.makedirs(args.output_dir, exist_ok=True)
+    for i, (img, (name, _, _)) in enumerate(zip(images, SHOTS), start=1):
+        out = os.path.join(args.output_dir, f"{i:02d}.png")
         img.save(out)
         print(f"{i:02d}.png  {img.size[0]}x{img.size[1]}  ← {name}")
 
-    if missing:
-        print("\n원본 없음:", ", ".join(missing))
-    print("\n출력:", os.path.abspath(OUT))
+    print("\n출력:", os.path.abspath(args.output_dir))
 
 
 if __name__ == "__main__":
