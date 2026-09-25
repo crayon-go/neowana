@@ -4,7 +4,8 @@
 directory. The test explicitly loads the bundled Pretendard and MaterialIcons
 fonts, but macOS and Linux still rasterize text differently.
 
-- `macos/`: original approved Flutter 3.47.0 local baselines, moved unchanged.
+- `macos/`: Flutter 3.47.0 local baselines. Regenerated on 2026-09-25 when
+  Inyeon moved from the light palette to the app's shared dark palette.
 - `linux/`: Flutter 3.47.0 on the Ubuntu 24.04 GitHub runner. Review the actual
   and diff images before accepting a changed baseline.
 - Other host operating systems have no approved baselines yet; missing files
@@ -15,6 +16,7 @@ The initial Linux images were inspected from the `testImage`/diff output of
 at commit `3a48ad7`. The widget code was unchanged: the observed differences
 were in text/icon rendering, not layout or content. Only the five actual
 fixture screenshots are baselines; failure overlays are not committed.
+They were replaced the same way on 2026-09-25 for the dark palette change.
 
 Run on the corresponding host:
 

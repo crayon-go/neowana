@@ -23,7 +23,7 @@ void main() {
     }
   });
 
-  testWidgets('light input labels grow with large text rather than clip',
+  testWidgets('Inyeon input labels grow with large text rather than clip',
       (tester) async {
     tester.view
       ..physicalSize = const Size(320, 640)
