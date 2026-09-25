@@ -282,8 +282,8 @@ void main() {
         final semantics = tester.ensureSemantics();
         await mount(tester, const InviteScreen(profile: me),
             width: width, scale: scale);
-        expect(Theme.of(tester.element(find.byType(Scaffold))).brightness,
-            Brightness.light);
+        expect(Theme.of(tester.element(find.byType(Scaffold))).colorScheme.surface,
+            InyeonTheme.background);
         expect(find.bySemanticsLabel('내 초대코드 ABCDEF'), findsOneWidget);
         semantics.dispose();
         for (final char in 'ABCDEF'.split('')) {
@@ -404,8 +404,8 @@ void main() {
     await tester.tap(find.text('지도에서 삭제'));
     await tester.pumpAndSettle();
     expect(contactDeletes, isEmpty);
-    expect(Theme.of(tester.element(find.byType(AlertDialog))).brightness,
-        Brightness.light);
+    expect(Theme.of(tester.element(find.byType(AlertDialog))).colorScheme.surface,
+        InyeonTheme.background);
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(contactDeletes, isEmpty);
@@ -932,15 +932,15 @@ void main() {
   for (final width in [320.0, 390.0]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets(
-          'person scroll and nested hour sheet retain light theme $width/$scale',
+          'person scroll and nested hour sheet retain Inyeon theme $width/$scale',
           (tester) async {
         await openPerson(tester, initial: partner, width: width, scale: scale);
         expect(find.textContaining('상대방의 동의를 받아'), findsOneWidget);
         await reveal(tester, find.text('0시'));
         await tester.tap(find.text('0시'));
         await tester.pumpAndSettle();
-        expect(Theme.of(tester.element(find.text('0시 (자정)'))).brightness,
-            Brightness.light);
+        expect(Theme.of(tester.element(find.text('0시 (자정)'))).colorScheme.surface,
+            InyeonTheme.background);
         await tester.tap(find.text('0시 (자정)'));
         await tester.pumpAndSettle();
         await reveal(tester, find.text('저장'));
@@ -962,8 +962,8 @@ void main() {
         initial: partner,
         onContactSave: (p) => ContactRepo.instance
             .add(p, creationId: 'midnight-contact', expectedUid: 'actor'));
-    expect(Theme.of(tester.element(find.byType(TextField))).brightness,
-        Brightness.light);
+    expect(Theme.of(tester.element(find.byType(TextField))).colorScheme.surface,
+        InyeonTheme.background);
     expect(tester.widget<BottomSheet>(find.byType(BottomSheet)).backgroundColor,
         InyeonTheme.background);
     await tester.enterText(find.byType(TextField), '수정 초안');

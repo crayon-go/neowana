@@ -17,8 +17,12 @@ import 'profile_gate.dart';
 /// 인연 지도는 홈 안의 목록 한 줄로 두기엔 이 앱의 정체성이라 탭으로
 /// 승격했다. IndexedStack이라 탭을 오가도 각 화면의 스크롤·상태가 유지된다.
 class RootShell extends StatefulWidget {
-  const RootShell(
-      {super.key, required this.onProfileChanged, this.notice, this.session});
+  const RootShell({
+    super.key,
+    required this.onProfileChanged,
+    this.notice,
+    this.session,
+  });
 
   final VoidCallback onProfileChanged;
   final String? notice;
@@ -40,78 +44,90 @@ class _RootShellState extends State<RootShell> {
     final profile = Prefs.instance.profile!;
     final profileKey = jsonEncode(profile.toJson());
     final baseTheme = Theme.of(context);
-    final light = _index == 1;
-    final inactive = light ? InyeonTheme.muted : AppTheme.textDim;
-    final selected = light ? InyeonTheme.accent : AppTheme.goldSoft;
+    final inyeon = _index == 1;
 
     return Theme(
-        data: light ? InyeonTheme.build() : baseTheme,
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: light
-                ? InyeonTheme.overlay
-                : SystemUiOverlayStyle.light
-                    .copyWith(systemNavigationBarColor: AppTheme.ink),
-            child: Scaffold(
-              body: Column(children: [
-                if (widget.notice != null)
-                  ProfileNotice(
-                      message: widget.notice!, session: widget.session),
-                if (_index == 2 && Prefs.instance.activeUid != null)
-                  const ProfileNotice(
-                    message: '기록은 계정별로 구분해요. 이전 버전이나 로그인 없이 남긴 기록은 '
-                        '로그아웃한 상태에서 확인할 수 있어요.',
-                  ),
-                Expanded(
-                    child: IndexedStack(
+      data: inyeon ? InyeonTheme.build() : baseTheme,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: InyeonTheme.overlay,
+        child: Scaffold(
+          body: Column(
+            children: [
+              if (widget.notice != null)
+                ProfileNotice(message: widget.notice!, session: widget.session),
+              if (_index == 2 && Prefs.instance.activeUid != null)
+                const ProfileNotice(
+                  message:
+                      '기록은 계정별로 구분해요. 이전 버전이나 로그인 없이 남긴 기록은 '
+                      '로그아웃한 상태에서 확인할 수 있어요.',
+                ),
+              Expanded(
+                child: IndexedStack(
                   index: _index,
                   children: [
                     TickerMode(
-                        enabled: _index == 0,
-                        child: Theme(
-                            data: baseTheme,
-                            child: HomeScreen(
-                                key: ValueKey('home:$profileKey'),
-                                onProfileChanged: widget.onProfileChanged))),
+                      enabled: _index == 0,
+                      child: Theme(
+                        data: baseTheme,
+                        child: HomeScreen(
+                          key: ValueKey('home:$profileKey'),
+                          onProfileChanged: widget.onProfileChanged,
+                        ),
+                      ),
+                    ),
                     TickerMode(
-                        enabled: _index == 1,
-                        child:
-                            InyeonMapScreen(key: ValueKey('map:$profileKey'))),
+                      enabled: _index == 1,
+                      child: InyeonMapScreen(key: ValueKey('map:$profileKey')),
+                    ),
                     TickerMode(
-                        enabled: _index == 2,
-                        child: Theme(
-                            data: baseTheme,
-                            child: RecordScreen(
-                                key: ValueKey((profileKey, _recordKey)),
-                                profile: profile))),
+                      enabled: _index == 2,
+                      child: Theme(
+                        data: baseTheme,
+                        child: RecordScreen(
+                          key: ValueKey((profileKey, _recordKey)),
+                          profile: profile,
+                        ),
+                      ),
+                    ),
                   ],
-                )),
-              ]),
-              // 색·높이·글자는 테마(navigationBarTheme)에 있다.
-              bottomNavigationBar: NavigationBar(
-                selectedIndex: _index,
-                onDestinationSelected: (i) => setState(() {
-                  if (i == 2 && _index != 2) _recordKey = UniqueKey();
-                  _index = i;
-                }),
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                destinations: [
-                  NavigationDestination(
-                    icon: Icon(Icons.auto_awesome_outlined, color: inactive),
-                    selectedIcon: Icon(Icons.auto_awesome, color: selected),
-                    label: '오늘',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.people_outline, color: inactive),
-                    selectedIcon: Icon(Icons.people, color: selected),
-                    label: '인연',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.book_outlined, color: inactive),
-                    selectedIcon: Icon(Icons.book, color: selected),
-                    label: '기록',
-                  ),
-                ],
+                ),
               ),
-            )));
+            ],
+          ),
+          // 색·높이·글자는 테마(navigationBarTheme)에 있다.
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() {
+              if (i == 2 && _index != 2) _recordKey = UniqueKey();
+              _index = i;
+            }),
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(
+                  Icons.auto_awesome_outlined,
+                  color: AppTheme.textDim,
+                ),
+                selectedIcon: Icon(
+                  Icons.auto_awesome,
+                  color: AppTheme.goldSoft,
+                ),
+                label: '오늘',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.people_outline, color: AppTheme.textDim),
+                selectedIcon: Icon(Icons.people, color: AppTheme.goldSoft),
+                label: '인연',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.book_outlined, color: AppTheme.textDim),
+                selectedIcon: Icon(Icons.book, color: AppTheme.goldSoft),
+                label: '기록',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

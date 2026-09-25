@@ -510,7 +510,7 @@ void main() {
     });
   }
 
-  testWidgets('actual RootShell scopes A theme and navigation only to Inyeon',
+  testWidgets('actual RootShell keeps one dark palette and scopes Inyeon type',
       (tester) async {
     await h.mount(tester, root: true);
     await h.ready(tester, links: {
@@ -522,16 +522,17 @@ void main() {
     expect(find.byType(RootShell), findsOneWidget);
     final nav = find.byType(NavigationBar);
     void verifyTheme(int index) {
-      final light = index == 1;
+      final inyeon = index == 1;
       final theme = Theme.of(tester.element(nav));
-      final expected = light ? InyeonTheme.build() : AppTheme.build();
+      final expected = inyeon ? InyeonTheme.build() : AppTheme.build();
       expect(tester.widget<NavigationBar>(nav).selectedIndex, index);
-      expect(theme.brightness, light ? Brightness.light : Brightness.dark);
+      expect(theme.brightness, Brightness.dark);
+      expect(theme.colorScheme.surface,
+          inyeon ? InyeonTheme.background : AppTheme.inkSoft);
       expect(theme.colorScheme.primary, expected.colorScheme.primary);
       expect(theme.colorScheme.onSurface, expected.colorScheme.onSurface);
       expect(theme.scaffoldBackgroundColor, expected.scaffoldBackgroundColor);
-      expect(theme.navigationBarTheme.backgroundColor,
-          light ? InyeonTheme.background : AppTheme.inkSoft);
+      expect(theme.navigationBarTheme.backgroundColor, AppTheme.inkSoft);
       expect(theme.navigationBarTheme.indicatorColor,
           expected.navigationBarTheme.indicatorColor);
       final material = tester.widget<Material>(
@@ -539,8 +540,7 @@ void main() {
       expect(material.color, expected.navigationBarTheme.backgroundColor);
       final destinations = tester.widget<NavigationBar>(nav).destinations;
       final destination = destinations[index] as NavigationDestination;
-      expect((destination.selectedIcon! as Icon).color,
-          light ? InyeonTheme.accent : AppTheme.goldSoft);
+      expect((destination.selectedIcon! as Icon).color, AppTheme.goldSoft);
       for (final screen in [HomeScreen, RecordScreen]) {
         final retained = find.byType(screen, skipOffstage: false);
         final retainedTheme = Theme.of(tester.element(retained));

@@ -327,10 +327,10 @@ class DirectoryHarness {
 
   void verifyColors(WidgetTester tester, Finder child) {
     final theme = Theme.of(tester.element(child));
-    expect(theme.brightness, Brightness.light);
-    expect(theme.colorScheme.primary, const Color(0xFF245E56));
-    expect(theme.colorScheme.surface, const Color(0xFFF7F9FA));
-    expect(theme.colorScheme.onSurface, const Color(0xFF192C36));
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.colorScheme.primary, AppTheme.gold);
+    expect(theme.colorScheme.surface, AppTheme.ink);
+    expect(theme.colorScheme.onSurface, AppTheme.text);
     expect(theme.textTheme.bodyLarge!.fontFamily, 'Pretendard');
   }
 

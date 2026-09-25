@@ -10,11 +10,11 @@ import 'ui.dart';
 /// Shared draft; nothing is normalized or persisted until the form saves it.
 class BirthInputController extends ChangeNotifier {
   BirthInputController({Profile? initial})
-      : birth = initial?.birth,
-        lunar = initial?.lunar ?? false,
-        leapMonth = initial?.leapMonth ?? false,
-        hour = initial?.birthHour,
-        needsReview = initial?.birthTimeNeedsReview ?? false;
+    : birth = initial?.birth,
+      lunar = initial?.lunar ?? false,
+      leapMonth = initial?.leapMonth ?? false,
+      hour = initial?.birthHour,
+      needsReview = initial?.birthTimeNeedsReview ?? false;
 
   BirthDate? birth;
   bool lunar;
@@ -24,16 +24,16 @@ class BirthInputController extends ChangeNotifier {
 
   Profile? profile({String name = '', Gender gender = Gender.unspecified}) =>
       birth == null
-          ? null
-          : Profile.fromBirthDate(
-              name: name,
-              birth: birth!,
-              gender: gender,
-              lunar: lunar,
-              leapMonth: leapMonth,
-              birthHour: hour,
-              birthTimeNeedsReview: needsReview,
-            );
+      ? null
+      : Profile.fromBirthDate(
+          name: name,
+          birth: birth!,
+          gender: gender,
+          lunar: lunar,
+          leapMonth: leapMonth,
+          birthHour: hour,
+          birthTimeNeedsReview: needsReview,
+        );
 
   void changed() => notifyListeners();
 }
@@ -62,7 +62,8 @@ class BirthInputFields extends StatelessWidget {
       final picked = await showDatePicker(
         context: context,
         // A missing/invalid/out-of-range draft requires an explicit selection.
-        initialDate: initial != null &&
+        initialDate:
+            initial != null &&
                 !initial.isBefore(DateTime(1900)) &&
                 !initial.isAfter(today)
             ? initial
@@ -100,7 +101,12 @@ class BirthInputFields extends StatelessWidget {
               for (var hour = 0; hour < 24; hour++)
                 ListTile(
                   title: Text(
-                      '$hour시${hour == 0 ? ' (자정)' : hour == 23 ? ' (밤 11시)' : ''}'),
+                    '$hour시${hour == 0
+                        ? ' (자정)'
+                        : hour == 23
+                        ? ' (밤 11시)'
+                        : ''}',
+                  ),
                   subtitle: Text(SajuHour.of(hour).label),
                   selected: controller.hour == hour,
                   onTap: () => Navigator.pop(context, hour),
@@ -118,65 +124,71 @@ class BirthInputFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final c = controller;
-          final b = c.birth;
-          final error = c.profile()?.validationError;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    listenable: controller,
+    builder: (context, _) {
+      final c = controller;
+      final b = c.birth;
+      final error = c.profile()?.validationError;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const FieldLabel('생년월일', required: true),
+          TappableField(
+            text: b == null
+                ? '생년월일 선택'
+                : '${b.year}년 ${c.leapMonth ? '윤' : ''}${b.month}월 ${b.day}일',
+            placeholder: b == null,
+            icon: Icons.calendar_today_outlined,
+            onTap: () => _pickBirth(context),
+          ),
+          const SizedBox(height: Sp.sm),
+          Row(
+            spacing: Sp.sm,
             children: [
-              const FieldLabel('생년월일', required: true),
-              TappableField(
-                text: b == null
-                    ? '생년월일 선택'
-                    : '${b.year}년 ${c.leapMonth ? '윤' : ''}${b.month}월 ${b.day}일',
-                placeholder: b == null,
-                icon: Icons.calendar_today_outlined,
-                onTap: () => _pickBirth(context),
-              ),
-              const SizedBox(height: Sp.sm),
-              Row(
-                spacing: Sp.sm,
-                children: [
-                  for (final lunar in [false, true])
-                    SegmentChip(
-                      label: lunar ? '음력' : '양력',
-                      selected: c.lunar == lunar,
-                      onTap: () {
-                        c.lunar = lunar;
-                        if (!lunar) c.leapMonth = false;
-                        c.changed();
-                      },
-                    ),
-                ],
-              ),
-              if (b == null) const Footnote('생년월일을 선택해야 저장할 수 있어요.'),
-              if (error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: Sp.sm),
-                  child: Text('$error\n입력된 원본을 표시하고 있어요. 직접 다시 선택해 주세요.',
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
+              for (final lunar in [false, true])
+                SegmentChip(
+                  label: lunar ? '음력' : '양력',
+                  selected: c.lunar == lunar,
+                  onTap: () {
+                    c.lunar = lunar;
+                    if (!lunar) c.leapMonth = false;
+                    c.changed();
+                  },
                 ),
-              const SizedBox(height: Sp.xxl),
-              const FieldLabel('태어난 시간'),
-              TappableField(
-                text: c.hour == null ? '모름' : '${c.hour}시',
-                placeholder: c.hour == null,
-                onTap: () => _pickHour(context),
-              ),
-              const SizedBox(height: Sp.sm),
-              if (c.needsReview)
-                const Footnote(
-                  '이전 입력은 정확한 시각 확인이 필요해요. 저장된 시간을 그대로 표시하며, 다시 선택하면 확인됩니다.',
-                ),
-              const Footnote(
-                  '시 단위로 계산합니다. 절기 경계에서는 정확한 분에 따라 결과가 달라질 수 있어요. 모르면 모름을 선택해 주세요.'),
             ],
-          );
-        },
+          ),
+          if (b == null)
+            const Padding(
+              padding: EdgeInsets.only(top: Sp.sm),
+              child: Footnote('생년월일을 선택해야 저장할 수 있어요.'),
+            ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: Sp.sm),
+              child: Text(
+                '$error\n입력된 원본을 표시하고 있어요. 직접 다시 선택해 주세요.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          const SizedBox(height: Sp.xxl),
+          const FieldLabel('태어난 시간'),
+          TappableField(
+            text: c.hour == null ? '모름' : '${c.hour}시',
+            placeholder: c.hour == null,
+            onTap: () => _pickHour(context),
+          ),
+          const SizedBox(height: Sp.sm),
+          if (c.needsReview)
+            const Footnote(
+              '이전 입력은 정확한 시각 확인이 필요해요. 저장된 시간을 그대로 표시하며, 다시 선택하면 확인됩니다.',
+            ),
+          const Footnote(
+            '시 단위로 계산합니다. 절기 경계에서는 정확한 분에 따라 결과가 달라질 수 있어요. 모르면 모름을 선택해 주세요.',
+          ),
+        ],
       );
+    },
+  );
 }
 
 class _LunarPicker extends StatefulWidget {
@@ -243,7 +255,7 @@ class _LunarPickerState extends State<_LunarPicker> {
               hint: const Text('연도 선택'),
               items: [
                 for (var y = Today.instance.date.year; y >= 1900; y--)
-                  DropdownMenuItem(value: y, child: Text('$y년'))
+                  DropdownMenuItem(value: y, child: Text('$y년')),
               ],
               onChanged: (v) => setState(() {
                 _year = v;
@@ -261,15 +273,16 @@ class _LunarPickerState extends State<_LunarPicker> {
                   DropdownMenuItem(
                     value: m.getMonth(),
                     child: Text(
-                        '${m.getMonth() < 0 ? '윤' : ''}${m.getMonth().abs()}월'),
-                  )
+                      '${m.getMonth() < 0 ? '윤' : ''}${m.getMonth().abs()}월',
+                    ),
+                  ),
               ],
               onChanged: months.isEmpty
                   ? null
                   : (v) => setState(() {
-                        _month = v;
-                        _day = null;
-                      }),
+                      _month = v;
+                      _day = null;
+                    }),
             ),
             DropdownButton<int>(
               key: const ValueKey('lunar-day'),
@@ -278,19 +291,23 @@ class _LunarPickerState extends State<_LunarPicker> {
               hint: const Text('일 선택'),
               items: [
                 for (var d = 1; d <= days; d++)
-                  DropdownMenuItem(value: d, child: Text('$d일'))
+                  DropdownMenuItem(value: d, child: Text('$d일')),
               ],
               onChanged: days == 0 ? null : (v) => setState(() => _day = v),
             ),
             if (error != null)
-              Text(error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(
+                error,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
           ],
         ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context), child: const Text('취소')),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('취소'),
+        ),
         TextButton(
           onPressed: profile?.isValid == true
               ? () => Navigator.pop(context, (birth!, _month! < 0))
