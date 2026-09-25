@@ -16,7 +16,8 @@ The initial Linux images were inspected from the `testImage`/diff output of
 at commit `3a48ad7`. The widget code was unchanged: the observed differences
 were in text/icon rendering, not layout or content. Only the five actual
 fixture screenshots are baselines; failure overlays are not committed.
-They were replaced the same way on 2026-09-25 for the dark palette change.
+They were replaced the same way on 2026-09-25 for the dark palette change,
+from CI run 36120882073 at commit `1a4427a`.
 
 Run on the corresponding host:
 
