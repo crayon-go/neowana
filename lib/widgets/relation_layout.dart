@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Offset, Rect;
 
 import '../core/seed.dart';
 import '../data/relation_role.dart';
@@ -31,11 +32,7 @@ class MapPerson {
 
 /// 배치 결과 한 자리. 각도는 라디안(12시 방향 기준 시계방향), 반지름은 픽셀.
 class MapSpot {
-  const MapSpot({
-    required this.id,
-    required this.angle,
-    required this.radius,
-  });
+  const MapSpot({required this.id, required this.angle, required this.radius});
 
   final String id;
   final double angle;
@@ -95,13 +92,13 @@ double chipSizeFor(int total, int busiest) {
   final byTotal = total <= 6
       ? 40.0
       : total <= 10
-          ? 34.0
-          : 30.0;
+      ? 34.0
+      : 30.0;
   final byCrowd = busiest >= 5
       ? 30.0
       : busiest >= 4
-          ? 34.0
-          : 40.0;
+      ? 34.0
+      : 40.0;
   return math.min(byTotal, byCrowd);
 }
 
@@ -125,11 +122,15 @@ double _distance(double r1, double a1, double r2, double a2) {
 ///
 /// [angleOf]로 섹터 중심각을 바꿀 수 있다(서로 72° 간격을 유지할 것).
 /// [minRadius]는 중앙 그림이 커서 기본 안쪽 고리로는 겹칠 때 쓴다.
+/// [blocked]는 노드가 덮으면 안 되는 자리(중심 원점 좌표), [nodeBox]는
+/// 원 지름을 받아 노드 중심 기준으로 이름표까지 포함한 사각형을 돌려준다.
 MapLayout layoutRelationMap({
   required List<MapPerson> people,
   required double rim,
   double Function(RelationSector sector) angleOf = sectorAngleOf,
   double? minRadius,
+  List<Rect> blocked = const [],
+  Rect Function(double chipSize)? nodeBox,
 }) {
   // id가 겹치면 뒤엣것은 버린다 — 같은 사람을 두 번 그리는 쪽이 더 나쁘다.
   final unique = <MapPerson>[];
@@ -139,10 +140,11 @@ MapLayout layoutRelationMap({
   }
 
   // 점수 높은 순. 같은 점수면 id 순 — 순서가 흔들리면 자리도 흔들린다.
-  final sorted = [...unique]..sort((a, b) {
-        final byScore = b.score.compareTo(a.score);
-        return byScore != 0 ? byScore : a.id.compareTo(b.id);
-      });
+  final sorted = [...unique]
+    ..sort((a, b) {
+      final byScore = b.score.compareTo(a.score);
+      return byScore != 0 ? byScore : a.id.compareTo(b.id);
+    });
 
   final visible = sorted.take(maxVisibleNodes).toList();
   final spots = <MapSpot>[];
@@ -153,8 +155,9 @@ MapLayout layoutRelationMap({
   for (final p in visible) {
     perSector[p.sector] = (perSector[p.sector] ?? 0) + 1;
   }
-  final busiest =
-      perSector.values.isEmpty ? 0 : perSector.values.reduce(math.max);
+  final busiest = perSector.values.isEmpty
+      ? 0
+      : perSector.values.reduce(math.max);
 
   final chip = chipSizeFor(visible.length, busiest);
   final minSep = MapLayout(
@@ -162,6 +165,7 @@ MapLayout layoutRelationMap({
     hidden: const [],
     chipSize: chip,
   ).minSeparation;
+  final box = blocked.isEmpty ? null : nodeBox?.call(chip);
 
   // 가장 안쪽 고리는 중앙의 '나'(반지름 27)와 겹치지 않아야 한다.
   final rMin = math.max(rim * 0.34, minRadius ?? chip / 2 + 31);
@@ -193,9 +197,21 @@ MapLayout layoutRelationMap({
             final angle = wantAngle + asign * ai * (2 * math.pi / 180);
             if ((angle - center).abs() > spread + 1e-9) continue;
 
-            final free = spots.every(
-              (s) => _distance(radius, angle, s.radius, s.angle) >= minSep,
-            );
+            final free =
+                spots.every(
+                  (s) => _distance(radius, angle, s.radius, s.angle) >= minSep,
+                ) &&
+                (box == null ||
+                    blocked.every(
+                      (b) => !b.overlaps(
+                        box.shift(
+                          Offset(
+                            radius * math.cos(angle),
+                            radius * math.sin(angle),
+                          ),
+                        ),
+                      ),
+                    ));
             if (free) {
               placed = MapSpot(id: person.id, angle: angle, radius: radius);
               break;
