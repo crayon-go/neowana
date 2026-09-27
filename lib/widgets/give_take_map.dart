@@ -5,11 +5,12 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../data/relation_role.dart';
 import '../data/saju_card.dart';
-import 'ohaeng_character.dart';
+import 'inyeon_sky.dart';
 import 'relation_map.dart' show MapNode;
 
 /// 주고받기 인연 지도. 위치가 곧 뜻이다 — 위에서 나에게 힘이 내려오고,
 /// 나에게서 아래로 흘러가며, 옆은 나란히 가거나 내가 이끄는 사이다.
+/// 선 위의 빛이 기운이 흐르는 쪽으로 움직여서 화살표를 읽지 않아도 된다.
 /// 화면 읽기 도구는 아래 전체 목록을 쓰므로 그림은 의미 트리에서 뺀다.
 class GiveTakeMap extends StatelessWidget {
   const GiveTakeMap({
@@ -18,6 +19,7 @@ class GiveTakeMap extends StatelessWidget {
     required this.centerCard,
     required this.nodes,
     required this.onTapNode,
+    this.onExpand,
   });
 
   final String centerLabel;
@@ -25,22 +27,19 @@ class GiveTakeMap extends StatelessWidget {
   final List<MapNode> nodes;
   final ValueChanged<MapNode> onTapNode;
 
+  /// 얼굴이 아닌 빈 하늘을 누르면 부른다(크게 보기).
+  final VoidCallback? onExpand;
+
   static const minWidth = 300.0;
   static const _slotW = 76.0;
   static const _face = 44.0;
   static const _me = 68.0;
-  static const _topFaceY = 54.0;
-  static const _meY = 188.0;
-  static const _bottomFaceY = 340.0;
-  static const _height = 420.0;
+  static const _topFaceY = 62.0;
+  static const _meY = 196.0;
+  static const _bottomFaceY = 348.0;
+  static const _height = 432.0;
 
-  static Color tintOf(RelationSector sector) => switch (sector) {
-        RelationSector.benefactor => AppTheme.gold,
-        RelationSector.nurture => AppTheme.tierGood,
-        RelationSector.peer => AppTheme.tierFair,
-        RelationSector.drive => AppTheme.goldSoft,
-        RelationSector.challenge => AppTheme.tierCaution,
-      };
+  static Color tintOf(RelationSector sector) => sectorTint(sector);
 
   static String captionOf(RelationSector sector) => switch (sector) {
         RelationSector.benefactor => '힘을 받아요',
@@ -75,105 +74,158 @@ class GiveTakeMap extends StatelessWidget {
 
       final topSlots = _slots(top, perRow);
       final bottomSlots = _slots(bottom, perRow);
+      final peerSlot = _side(peer);
+      final driveSlot = _side(drive);
       double slotX(int i, int count) => cx + (i - (count - 1) / 2) * _slotW;
+      int pulsesOf(_Slot slot) =>
+          (slot.node?.relation.score ?? 0) >= 80 ? 2 : 1;
 
       final meCenter = Offset(cx, _meY);
-      final lines = <_Link>[];
+      final lines = <FlowLink>[];
       for (var i = 0; i < topSlots.length; i++) {
         final from = Offset(slotX(i, topSlots.length), _topFaceY + 50);
         final dir = (meCenter - from) / (meCenter - from).distance;
-        lines.add(_Link(from, meCenter - dir * (_me / 2 + 6),
-            tintOf(RelationSector.benefactor),
-            faint: top.isEmpty, headAtEnd: true));
+        lines.add(FlowLink(
+          from: from,
+          to: meCenter - dir * (_me / 2 + 8),
+          color: tintOf(RelationSector.benefactor),
+          seed: 'top|${topSlots[i].key}',
+          bend: 0.06 * (i.isEven ? 1 : -1),
+          faint: top.isEmpty,
+          pulses: pulsesOf(topSlots[i]),
+        ));
       }
-      final hub = Offset(cx, _meY + _me / 2 + 28);
+      final hub = Offset(cx, _meY + _me / 2 + 30);
       for (var i = 0; i < bottomSlots.length; i++) {
-        final to = Offset(slotX(i, bottomSlots.length), _bottomFaceY - _face / 2 - 6);
+        final to = Offset(slotX(i, bottomSlots.length), _bottomFaceY - _face / 2 - 8);
         final dir = (to - hub) / (to - hub).distance;
-        lines.add(_Link(hub + dir * 4, to, tintOf(RelationSector.nurture),
-            faint: bottom.isEmpty, headAtEnd: true));
+        lines.add(FlowLink(
+          from: hub + dir * 4,
+          to: to,
+          color: tintOf(RelationSector.nurture),
+          seed: 'bottom|${bottomSlots[i].key}',
+          bend: 0.06 * (i.isEven ? -1 : 1),
+          faint: bottom.isEmpty,
+          pulses: pulsesOf(bottomSlots[i]),
+        ));
       }
       lines
-        ..add(_Link(Offset(sideX + _face / 2 + 6, _meY),
-            Offset(cx - _me / 2 - 6, _meY), tintOf(RelationSector.peer),
-            faint: peer.isEmpty, headAtStart: true, headAtEnd: true))
-        ..add(_Link(Offset(cx + _me / 2 + 6, _meY),
-            Offset(w - sideX - _face / 2 - 6, _meY), tintOf(RelationSector.drive),
-            faint: drive.isEmpty, headAtEnd: true));
+        ..add(FlowLink(
+          from: Offset(sideX + _face / 2 + 8, _meY),
+          to: Offset(cx - _me / 2 - 8, _meY),
+          color: tintOf(RelationSector.peer),
+          seed: 'peer|${peerSlot.key}',
+          bend: 0.08,
+          both: true,
+          faint: peer.isEmpty,
+          pulses: pulsesOf(peerSlot),
+        ))
+        ..add(FlowLink(
+          from: Offset(cx + _me / 2 + 8, _meY),
+          to: Offset(w - sideX - _face / 2 - 8, _meY),
+          color: tintOf(RelationSector.drive),
+          seed: 'drive|${driveSlot.key}',
+          bend: 0.08,
+          faint: drive.isEmpty,
+          pulses: pulsesOf(driveSlot),
+        ));
 
       final text = Theme.of(context).textTheme;
       return ExcludeSemantics(
         child: Center(
           child: SizedBox(
             width: w,
-            child: Column(
-              children: [
-                SizedBox(
-                  width: w,
-                  height: _height,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                          child: CustomPaint(painter: _LinkPainter(lines))),
-                      const Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        child: _BandTitle(RelationSector.benefactor,
-                            icon: Icons.arrow_downward),
-                      ),
-                      for (var i = 0; i < topSlots.length; i++)
-                        _place(topSlots[i], slotX(i, topSlots.length),
-                            _topFaceY, RelationSector.benefactor),
-                      _place(_side(peer), sideX, _meY, RelationSector.peer),
-                      _place(
-                          _side(drive), w - sideX, _meY, RelationSector.drive),
-                      _sideTitle(RelationSector.peer, sideX, text),
-                      _sideTitle(RelationSector.drive, w - sideX, text),
-                      Positioned(
-                        left: cx - 80,
-                        width: 160,
-                        top: _meY - _me / 2,
-                        child: Column(
+            child: SkyClock(
+              builder: (context, clock) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onExpand,
+                child: DecoratedBox(
+                  decoration: skyDecoration,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(Rad.card),
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: CustomPaint(
+                            painter: StarFieldPainter(
+                                seed: 'give|$centerLabel', clock: clock),
+                          ),
+                        ),
+                        Column(
                           children: [
-                            OhaengCharacter(
-                              element: centerCard.gan.ohaeng,
-                              seed: 'center|$centerLabel',
-                              size: _me,
-                              animate: false,
-                              ring: AppTheme.gold,
+                            SizedBox(
+                              width: w,
+                              height: _height,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Positioned.fill(
+                                    child: CustomPaint(
+                                        painter: FlowPainter(
+                                            links: lines, clock: clock)),
+                                  ),
+                                  const Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    top: Sp.md,
+                                    child: _BandTitle(RelationSector.benefactor,
+                                        icon: Icons.arrow_downward),
+                                  ),
+                                  for (var i = 0; i < topSlots.length; i++)
+                                    _place(topSlots[i], slotX(i, topSlots.length),
+                                        _topFaceY, RelationSector.benefactor, clock),
+                                  _place(peerSlot, sideX, _meY,
+                                      RelationSector.peer, clock),
+                                  _place(driveSlot, w - sideX, _meY,
+                                      RelationSector.drive, clock),
+                                  _sideTitle(RelationSector.peer, sideX, text),
+                                  _sideTitle(
+                                      RelationSector.drive, w - sideX, text),
+                                  Positioned(
+                                    left: cx - 80,
+                                    width: 160,
+                                    top: _meY - _me / 2,
+                                    child: CenterMoon(
+                                      element: centerCard.gan.ohaeng,
+                                      seed: 'center|$centerLabel',
+                                      label: centerLabel,
+                                      size: _me,
+                                      clock: clock,
+                                    ),
+                                  ),
+                                  for (var i = 0; i < bottomSlots.length; i++)
+                                    _place(
+                                        bottomSlots[i],
+                                        slotX(i, bottomSlots.length),
+                                        _bottomFaceY,
+                                        RelationSector.nurture,
+                                        clock),
+                                  const Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    top: _height - 32,
+                                    child: _BandTitle(RelationSector.nurture,
+                                        icon: Icons.arrow_downward),
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(height: Sp.xs),
-                            Text(
-                              centerLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: text.titleSmall,
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                  Sp.md, Sp.sm, Sp.md, Sp.md),
+                              child: _ChallengeCard(
+                                people: challenge,
+                                onTap: onTapNode,
+                                clock: clock,
+                              ),
                             ),
                           ],
                         ),
-                      ),
-                      for (var i = 0; i < bottomSlots.length; i++)
-                        _place(bottomSlots[i], slotX(i, bottomSlots.length),
-                            _bottomFaceY, RelationSector.nurture),
-                      const Positioned(
-                        left: 0,
-                        right: 0,
-                        top: _height - 26,
-                        child: _BandTitle(RelationSector.nurture,
-                            icon: Icons.arrow_downward),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: Sp.xl),
-                _ChallengeCard(
-                  people: challenge,
-                  onTap: onTapNode,
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -196,12 +248,14 @@ class GiveTakeMap extends StatelessWidget {
       ? const _Slot.empty()
       : _Slot(people.first, extra: people.length - 1);
 
-  Widget _place(_Slot slot, double x, double faceY, RelationSector sector) {
+  Widget _place(_Slot slot, double x, double faceY, RelationSector sector,
+      Animation<double>? clock) {
     return Positioned(
       left: x - _slotW / 2,
       top: faceY - _face / 2,
       width: _slotW,
-      child: _SlotView(slot: slot, sector: sector, onTap: onTapNode),
+      child: _SlotView(
+          slot: slot, sector: sector, onTap: onTapNode, clock: clock),
     );
   }
 
@@ -209,7 +263,7 @@ class GiveTakeMap extends StatelessWidget {
     return Positioned(
       left: x - 52,
       width: 104,
-      top: _meY + _face / 2 + 32,
+      top: _meY + _face / 2 + 34,
       child: Column(
         children: [
           Text(sector.title,
@@ -236,14 +290,22 @@ class _Slot {
   final MapNode? node;
   final int more;
   final int extra;
+
+  String get key => node?.id ?? (more > 0 ? 'more' : 'empty');
 }
 
 class _SlotView extends StatelessWidget {
-  const _SlotView({required this.slot, required this.sector, required this.onTap});
+  const _SlotView({
+    required this.slot,
+    required this.sector,
+    required this.onTap,
+    required this.clock,
+  });
 
   final _Slot slot;
   final RelationSector sector;
   final ValueChanged<MapNode> onTap;
+  final Animation<double>? clock;
 
   @override
   Widget build(BuildContext context) {
@@ -251,7 +313,12 @@ class _SlotView extends StatelessWidget {
     final tint = GiveTakeMap.tintOf(sector);
     const face = GiveTakeMap._face;
     if (slot.node case final node?) {
-      final person = _PersonFace(node: node, onTap: onTap);
+      final person = PersonStar(
+          node: node,
+          face: face,
+          width: GiveTakeMap._slotW,
+          onTap: onTap,
+          clock: clock);
       if (slot.extra == 0) return person;
       return Stack(
         clipBehavior: Clip.none,
@@ -301,48 +368,6 @@ class _SlotView extends StatelessWidget {
   }
 }
 
-class _PersonFace extends StatelessWidget {
-  const _PersonFace({required this.node, required this.onTap});
-
-  final MapNode node;
-  final ValueChanged<MapNode> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: ValueKey('map-person-${node.id}'),
-        borderRadius: BorderRadius.circular(Rad.inner),
-        onTap: () => onTap(node),
-        child: SizedBox(
-          width: GiveTakeMap._slotW,
-          child: Column(
-            children: [
-              OhaengCharacter(
-                element: node.card.gan.ohaeng,
-                seed: node.id,
-                size: GiveTakeMap._face,
-                animate: false,
-                dashedRing: node.isContact,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                node.isMe ? '${node.displayName}(나)' : node.displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: text.labelMedium!.copyWith(color: AppTheme.text),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _BandTitle extends StatelessWidget {
   const _BandTitle(this.sector, {required this.icon});
 
@@ -369,10 +394,15 @@ class _BandTitle extends StatelessWidget {
 /// 나를 키우는 인연은 화살표 구도 밖에서 따로 모은다 — 주고받기가 아니라
 /// 긴장 속에서 배우는 사이라서 같은 축에 두면 뜻이 흐려진다.
 class _ChallengeCard extends StatelessWidget {
-  const _ChallengeCard({required this.people, required this.onTap});
+  const _ChallengeCard({
+    required this.people,
+    required this.onTap,
+    required this.clock,
+  });
 
   final List<MapNode> people;
   final ValueChanged<MapNode> onTap;
+  final Animation<double>? clock;
 
   @override
   Widget build(BuildContext context) {
@@ -381,10 +411,10 @@ class _ChallengeCard extends StatelessWidget {
     final tint = GiveTakeMap.tintOf(sector);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(Sp.lg),
+      padding: const EdgeInsets.all(Sp.md),
       decoration: BoxDecoration(
-        color: AppTheme.inkSoft,
-        borderRadius: BorderRadius.circular(Rad.card),
+        color: AppTheme.ink.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(Rad.inner),
         border: Border.all(color: tint.withValues(alpha: 0.28)),
       ),
       child: Column(
@@ -407,64 +437,18 @@ class _ChallengeCard extends StatelessWidget {
               spacing: 0,
               runSpacing: Sp.md,
               children: [
-                for (final p in people) _PersonFace(node: p, onTap: onTap),
+                for (final p in people)
+                  PersonStar(
+                    node: p,
+                    face: GiveTakeMap._face,
+                    width: GiveTakeMap._slotW,
+                    onTap: onTap,
+                    clock: clock,
+                  ),
               ],
             ),
         ],
       ),
     );
   }
-}
-
-class _Link {
-  const _Link(this.from, this.to, this.color,
-      {this.faint = false, this.headAtStart = false, this.headAtEnd = false});
-
-  final Offset from;
-  final Offset to;
-  final Color color;
-  final bool faint;
-  final bool headAtStart;
-  final bool headAtEnd;
-}
-
-class _LinkPainter extends CustomPainter {
-  const _LinkPainter(this.links);
-
-  final List<_Link> links;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final link in links) {
-      final color = link.color.withValues(alpha: link.faint ? 0.18 : 0.7);
-      final stroke = Paint()
-        ..color = color
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(link.from, link.to, stroke);
-      final fill = Paint()..color = color;
-      if (link.headAtEnd) _head(canvas, link.from, link.to, fill);
-      if (link.headAtStart) _head(canvas, link.to, link.from, fill);
-    }
-  }
-
-  void _head(Canvas canvas, Offset from, Offset tip, Paint paint) {
-    final angle = (tip - from).direction;
-    const len = 9.0;
-    const spread = 0.45;
-    canvas.drawPath(
-      Path()
-        ..moveTo(tip.dx, tip.dy)
-        ..lineTo(tip.dx - len * math.cos(angle - spread),
-            tip.dy - len * math.sin(angle - spread))
-        ..lineTo(tip.dx - len * math.cos(angle + spread),
-            tip.dy - len * math.sin(angle + spread))
-        ..close(),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _LinkPainter oldDelegate) =>
-      oldDelegate.links != links;
 }

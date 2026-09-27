@@ -122,9 +122,14 @@ double _distance(double r1, double a1, double r2, double a2) {
 /// [rim]은 지도 반지름(픽셀). 점수 높은 사람부터 원하는 자리에 놓고,
 /// 이미 놓인 노드와 겹치면 **섹터 안에서** 각도 → 반지름 순으로 조금씩
 /// 옮겨 빈자리를 찾는다. 그래도 못 찾으면 [MapLayout.hidden]으로 넘긴다.
+///
+/// [angleOf]로 섹터 중심각을 바꿀 수 있다(서로 72° 간격을 유지할 것).
+/// [minRadius]는 중앙 그림이 커서 기본 안쪽 고리로는 겹칠 때 쓴다.
 MapLayout layoutRelationMap({
   required List<MapPerson> people,
   required double rim,
+  double Function(RelationSector sector) angleOf = sectorAngleOf,
+  double? minRadius,
 }) {
   // id가 겹치면 뒤엣것은 버린다 — 같은 사람을 두 번 그리는 쪽이 더 나쁘다.
   final unique = <MapPerson>[];
@@ -159,13 +164,13 @@ MapLayout layoutRelationMap({
   ).minSeparation;
 
   // 가장 안쪽 고리는 중앙의 '나'(반지름 27)와 겹치지 않아야 한다.
-  final rMin = math.max(rim * 0.34, chip / 2 + 31);
+  final rMin = math.max(rim * 0.34, minRadius ?? chip / 2 + 31);
   // 가장 바깥은 이름 라벨까지 지도 안에 들어오는 선.
   final rMax = math.max(rMin, rim * 0.80);
 
   for (final person in visible) {
     final hash = Seed.hashOf(person.id);
-    final center = sectorAngleOf(person.sector);
+    final center = angleOf(person.sector);
     final spread = (perSector[person.sector] ?? 0) > _crowdedSector
         ? _halfSpreadWide
         : _halfSpread;

@@ -1,12 +1,25 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../data/content/relation_reading.dart';
+import '../core/inyeon_theme.dart';
+import '../core/theme.dart';
+import '../data/content/inyeon_story.dart';
+import '../data/content/saju_text.dart';
 import '../data/relation_role.dart';
+import '../data/saju.dart';
 import '../data/saju_card.dart';
+import 'constellation_map.dart';
 import 'give_take_map.dart';
+import 'inyeon_person_sheet.dart';
+import 'inyeon_sky.dart';
 import 'relation_map.dart';
 
-/// 주고받기 지도와, 글자 크기·화면 폭과 무관하게 전부 담는 목록. 라우트 없음.
+// TODO(layout): 두 지도 중 하나로 정하면 토글과 이 enum을 지운다.
+enum InyeonMapStyle { giveTake, constellation }
+
+/// 인연 지도 화면 본문 — 칭호, 한줄평, 살아있는 지도, 오늘 궁합순 목록. 라우트 없음.
+/// 큰 글자·좁은 화면에서는 지도를 빼고 목록만 둔다(목록은 항상 전원).
 class InyeonMapView extends StatelessWidget {
   const InyeonMapView({
     super.key,
@@ -15,6 +28,7 @@ class InyeonMapView extends StatelessWidget {
     required this.nodes,
     required this.onTapNode,
     this.centerCaption,
+    this.personSheet = true,
   });
 
   final String centerLabel;
@@ -23,44 +37,137 @@ class InyeonMapView extends StatelessWidget {
   final ValueChanged<MapNode> onTapNode;
   final String? centerCaption;
 
+  /// 지도 얼굴을 누르면 요약 시트를 먼저 띄운다. false면 바로 [onTapNode].
+  final bool personSheet;
+
+  /// 비교용 임시 선택. 앱을 켜 있는 동안만 기억한다.
+  static final mapStyle = ValueNotifier(InyeonMapStyle.giveTake);
+
+  static const _mapKey = ValueKey('inyeon-map-graph');
+
+  String get _label => centerLabel.trim().isEmpty ? '이름 미설정' : centerLabel;
+
+  void _tapFace(BuildContext context, MapNode node) {
+    if (!personSheet) return onTapNode(node);
+    showInyeonPersonSheet(
+      context,
+      centerLabel: _label,
+      centerCard: centerCard,
+      node: node,
+      onDetail: onTapNode,
+    );
+  }
+
+  Widget _map(BuildContext context, InyeonMapStyle style,
+      {VoidCallback? onExpand}) {
+    void tap(MapNode n) => _tapFace(context, n);
+    return switch (style) {
+      InyeonMapStyle.giveTake => GiveTakeMap(
+          centerLabel: _label,
+          centerCard: centerCard,
+          nodes: nodes,
+          onTapNode: tap,
+          onExpand: onExpand,
+        ),
+      InyeonMapStyle.constellation => ConstellationMap(
+          centerLabel: _label,
+          centerCard: centerCard,
+          nodes: nodes,
+          onTapNode: tap,
+          onExpand: onExpand,
+        ),
+    };
+  }
+
+  void _expand(BuildContext context, InyeonMapStyle style) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => InyeonTheme.wrap(
+        Builder(builder: (context) => _FullMap(map: _map(context, style))),
+      ),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
-    final label = centerLabel.trim().isEmpty ? '이름 미설정' : centerLabel;
+    final label = _label;
+    final counts = {
+      for (final s in RelationSector.values)
+        s: nodes.where((n) => n.relation.sector == s).length
+    };
+    final summary = mapSummaryOf(counts);
     return SafeArea(
       child: LayoutBuilder(builder: (context, constraints) {
         final scaled = MediaQuery.textScalerOf(context).scale(16) > 16;
         final showGraph =
             !scaled && constraints.maxWidth - 40 >= GiveTakeMap.minWidth;
         return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: const EdgeInsets.fromLTRB(Sp.page, Sp.md, Sp.page, Sp.section),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('$label님의 인연', style: text.headlineSmall),
-                  const SizedBox(height: 8),
+                  _Hero(label: label, card: centerCard),
+                  const SizedBox(height: Sp.md),
                   Text(
                     centerCaption ?? '방향은 $label님을 기준으로 읽어요.',
                     style: text.bodyMedium,
                   ),
-                  if (showGraph) ...[
-                    const SizedBox(height: 20),
-                    GiveTakeMap(
-                      centerLabel: label,
-                      centerCard: centerCard,
-                      nodes: nodes,
-                      onTapNode: onTapNode,
-                    ),
-                    if (nodes.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text('얼굴을 누르면 자세히 볼 수 있어요.', style: text.bodySmall),
-                    ],
-                  ] else ...[
-                    const SizedBox(height: 20),
+                  const SizedBox(height: Sp.lg),
+                  _SummaryCard(
+                    headline: summary.headline,
+                    body: summary.body,
+                    note: elementNoteOf(label, centerCard.elements),
+                  ),
+                  if (showGraph)
+                    ValueListenableBuilder(
+                      valueListenable: mapStyle,
+                      builder: (context, style, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: Sp.xl),
+                          SegmentedButton<InyeonMapStyle>(
+                            key: const ValueKey('inyeon-map-style'),
+                            showSelectedIcon: false,
+                            segments: const [
+                              ButtonSegment(
+                                  value: InyeonMapStyle.giveTake,
+                                  label: Text('위아래')),
+                              ButtonSegment(
+                                  value: InyeonMapStyle.constellation,
+                                  label: Text('별자리')),
+                            ],
+                            selected: {style},
+                            onSelectionChanged: (s) => mapStyle.value = s.first,
+                          ),
+                          const SizedBox(height: Sp.md),
+                          RepaintBoundary(
+                            key: _mapKey,
+                            child: _map(context, style,
+                                onExpand: () => _expand(context, style)),
+                          ),
+                          const SizedBox(height: Sp.md),
+                          Text(
+                            style == InyeonMapStyle.giveTake
+                                ? '빛이 흐르는 쪽으로 기운이 가요. 후광이 밝을수록 오늘 궁합이 좋아요.'
+                                : '가운데에 가까울수록, 후광이 밝을수록 오늘 궁합이 좋아요.',
+                            style: text.bodySmall,
+                          ),
+                          const SizedBox(height: Sp.xs),
+                          Text(
+                            nodes.isEmpty
+                                ? '지도를 누르면 크게 볼 수 있어요.'
+                                : '얼굴을 누르면 자세히, 지도를 누르면 크게 볼 수 있어요.',
+                            style: text.bodySmall,
+                          ),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    const SizedBox(height: Sp.xl),
                     Text(
                       scaled
                           ? '큰 글자에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.'
@@ -68,87 +175,352 @@ class InyeonMapView extends StatelessWidget {
                       style: text.bodyMedium,
                     ),
                   ],
-                  const SizedBox(height: 8),
+                  const SizedBox(height: Sp.lg),
+                  _CountChips(counts: counts),
+                  const SizedBox(height: Sp.sm),
+                  InyeonFold(
+                    title: '관계 이름은 무슨 뜻인가요?',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(sectorMeaningIntro, style: text.bodyMedium),
+                        for (final s in RelationSector.values) ...[
+                          const SizedBox(height: Sp.md),
+                          Text(s.title,
+                              style: text.titleSmall!
+                                  .copyWith(color: sectorTint(s))),
+                          const SizedBox(height: 2),
+                          Text(sectorMeaning[s]!, style: text.bodyMedium),
+                        ],
+                      ],
+                    ),
+                  ),
                   Text(
                     '방향은 두 사람의 오행이 서로 돕거나 누르는 관계로 나눈 것이에요. '
                     '실제 관계를 예측하거나 평가하지 않아요.',
                     style: text.bodySmall,
                   ),
-                  const SizedBox(height: 28),
-                  Semantics(
-                    header: true,
-                    child:
-                        Text('전체 인연 ${nodes.length}명', style: text.titleLarge),
-                  ),
-                  if (nodes.isEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text('아직 연결된 인연이 없어요.', style: text.bodyLarge),
-                  ],
-                  for (final sector in RelationSector.values) ...[
-                    const SizedBox(height: 24),
-                    Semantics(
-                        header: true,
-                        child: Text(sector.title, style: text.titleMedium)),
-                    const SizedBox(height: 8),
-                    const Divider(),
-                    if (!nodes.any((node) => node.relation.sector == sector))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child:
-                            Text('이 방향의 인연은 아직 없어요.', style: text.bodyMedium),
-                      ),
-                    for (var i = 0; i < nodes.length; i++)
-                      if (nodes[i].relation.sector == sector)
-                        Semantics(
-                          button: true,
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              key: ValueKey('inyeon-person-${nodes[i].id}'),
-                              onTap: () => onTapNode(nodes[i]),
-                              child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(minHeight: 48),
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(vertical: 16),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '${nodes[i].displayName}${nodes[i].isMe ? ' (나)' : ''}',
-                                              style: text.titleSmall,
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(sector.readingTitle,
-                                                style: text.bodyMedium),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(Icons.chevron_right,
-                                          color: colors.onSurfaceVariant,
-                                          size: 24),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                  ],
+                  const SizedBox(height: Sp.section),
+                  _RankedList(nodes: nodes, onTap: onTapNode),
                 ],
               ),
             ),
           ),
         );
       }),
+    );
+  }
+}
+
+class _Hero extends StatelessWidget {
+  const _Hero({required this.label, required this.card});
+
+  final String label;
+  final SajuCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final persona = ganPersona[card.gan]!;
+    final gan = dayGanText[card.gan]!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            SkyClock(
+              builder: (context, clock) => CustomPaint(
+                size: const Size.square(64),
+                painter: FloatingCharacterPainter(
+                  element: card.gan.ohaeng,
+                  seed: 'hero|$label',
+                  clock: clock,
+                  halo: AppTheme.goldSoft,
+                  glow: 0.8,
+                ),
+              ),
+            ),
+            const SizedBox(width: Sp.lg),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('$label님의 인연 지도', style: text.bodyMedium),
+                  const SizedBox(height: 2),
+                  Semantics(
+                    header: true,
+                    child: Text(persona.title,
+                        style: text.headlineSmall!
+                            .copyWith(color: AppTheme.goldSoft)),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(persona.tagline, style: text.bodyMedium),
+                ],
+              ),
+            ),
+          ],
+        ),
+        InyeonFold(
+          title: '왜 이런 칭호일까요?',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '일간이 ${card.gan.label}${card.gan.ohaeng.label}, '
+                '${gan.nature}${josa(gan.nature, '이에요', '예요')}. '
+                '사주에서 일간은 나 자신을 뜻해요.',
+                style: text.titleSmall,
+              ),
+              const SizedBox(height: Sp.xs),
+              Text(gan.body, style: text.bodyMedium),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard(
+      {required this.headline, required this.body, required this.note});
+
+  final String headline;
+  final String body;
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(Sp.lg),
+      decoration: BoxDecoration(
+        color: AppTheme.inkSoft,
+        borderRadius: BorderRadius.circular(Rad.card),
+        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('지도 한줄평', style: text.labelMedium!.copyWith(color: AppTheme.gold)),
+          const SizedBox(height: Sp.xs),
+          Text(headline, style: text.titleMedium),
+          const SizedBox(height: Sp.xs),
+          Text(body, style: text.bodyMedium),
+          const SizedBox(height: Sp.md),
+          Text(note, style: text.bodySmall),
+        ],
+      ),
+    );
+  }
+}
+
+class _CountChips extends StatelessWidget {
+  const _CountChips({required this.counts});
+
+  final Map<RelationSector, int> counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Wrap(
+      spacing: Sp.sm,
+      runSpacing: Sp.sm,
+      children: [
+        for (final s in RelationSector.values)
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.xs),
+            decoration: BoxDecoration(
+              color: sectorTint(s).withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(Rad.pill),
+            ),
+            child: Text('${sectorShort[s]} ${counts[s]}명',
+                style: text.labelMedium!.copyWith(
+                    color: counts[s] == 0 ? AppTheme.textDim : sectorTint(s))),
+          ),
+      ],
+    );
+  }
+}
+
+/// 오늘 궁합순 전체 목록. 같은 점수는 같은 순위(1, 2, 2, 4).
+class _RankedList extends StatelessWidget {
+  const _RankedList({required this.nodes, required this.onTap});
+
+  final List<MapNode> nodes;
+  final ValueChanged<MapNode> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    final sorted = [...nodes]..sort((a, b) {
+        final byScore = b.relation.score.compareTo(a.relation.score);
+        return byScore != 0 ? byScore : a.id.compareTo(b.id);
+      });
+    final ranks = <int>[];
+    for (var i = 0; i < sorted.length; i++) {
+      ranks.add(i > 0 && sorted[i].relation.score == sorted[i - 1].relation.score
+          ? ranks[i - 1]
+          : i + 1);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text('전체 인연 ${nodes.length}명 · 오늘 궁합순',
+              style: text.titleLarge),
+        ),
+        const SizedBox(height: Sp.sm),
+        if (nodes.isEmpty) ...[
+          const SizedBox(height: Sp.xs),
+          Text('아직 연결된 인연이 없어요.', style: text.bodyLarge),
+        ],
+        for (var i = 0; i < sorted.length; i++) ...[
+          if (i > 0) const Divider(height: 1),
+          Semantics(
+            button: true,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: ValueKey('inyeon-person-${sorted[i].id}'),
+                onTap: () => onTap(sorted[i]),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: Sp.md),
+                    child: Row(
+                      children: [
+                        _RankBadge(ranks[i]),
+                        const SizedBox(width: Sp.sm),
+                        ExcludeSemantics(
+                          child: CustomPaint(
+                            size: const Size.square(40),
+                            painter: FloatingCharacterPainter(
+                              element: sorted[i].card.gan.ohaeng,
+                              seed: sorted[i].id,
+                              halo: sectorTint(sorted[i].relation.sector),
+                              glow: glowOf(sorted[i].relation.score),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: Sp.md),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${sorted[i].displayName}${sorted[i].isMe ? ' (나)' : ''}',
+                                style: text.titleSmall,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${sorted[i].relation.sector.title} · '
+                                '${ganPersona[sorted[i].card.gan]!.title}',
+                                style: text.bodySmall!.copyWith(
+                                    color: sectorTint(sorted[i].relation.sector)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: Sp.sm),
+                        Text('${sorted[i].relation.score}점',
+                            style: text.titleSmall!.copyWith(
+                                color: AppTheme.tierColor(
+                                    sorted[i].relation.score))),
+                        Icon(Icons.chevron_right,
+                            color: colors.onSurfaceVariant, size: 24),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _RankBadge extends StatelessWidget {
+  const _RankBadge(this.rank);
+
+  final int rank;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final top = rank <= 3;
+    return Semantics(
+      label: '$rank위',
+      child: ExcludeSemantics(
+        child: Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: top ? AppTheme.gold.withValues(alpha: 0.18) : null,
+            border: Border.all(
+                color: top ? AppTheme.gold : AppTheme.inkLift),
+          ),
+          child: Text('$rank',
+              style: text.labelMedium!
+                  .copyWith(color: top ? AppTheme.goldSoft : AppTheme.textDim)),
+        ),
+      ),
+    );
+  }
+}
+
+/// 크게 보기. 두 손가락으로 벌려 더 키울 수 있고, 얼굴은 그대로 눌린다.
+class _FullMap extends StatelessWidget {
+  const _FullMap({required this.map});
+
+  final Widget map;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final width = math.min(MediaQuery.sizeOf(context).width - Sp.lg * 2, 520.0);
+    return Scaffold(
+      key: const ValueKey('inyeon-map-full'),
+      backgroundColor: AppTheme.ink,
+      appBar: AppBar(
+        backgroundColor: AppTheme.ink,
+        title: const Text('인연 지도'),
+        leading: IconButton(
+          tooltip: '닫기',
+          icon: const Icon(Icons.close),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: InteractiveViewer(
+                maxScale: 3,
+                boundaryMargin: const EdgeInsets.all(Sp.section * 2),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(width: width, child: map),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(Sp.lg),
+              child: Text('두 손가락으로 벌리면 더 크게 볼 수 있어요.',
+                  style: text.bodySmall),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

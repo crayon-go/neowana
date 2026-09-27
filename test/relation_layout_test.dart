@@ -24,10 +24,10 @@ void main() {
   }
 
   double gap(MapSpot a, MapSpot b) => math.sqrt(
-        a.radius * a.radius +
-            b.radius * b.radius -
-            2 * a.radius * b.radius * math.cos(a.angle - b.angle),
-      );
+    a.radius * a.radius +
+        b.radius * b.radius -
+        2 * a.radius * b.radius * math.cos(a.angle - b.angle),
+  );
 
   group('노드 배치', () {
     test('몇 명이든 두 노드가 최소 간격보다 가깝지 않다', () {
@@ -39,7 +39,8 @@ void main() {
             expect(
               d,
               greaterThanOrEqualTo(layout.minSeparation - 0.001),
-              reason: '$n명: ${layout.spots[i].id} × ${layout.spots[j].id} '
+              reason:
+                  '$n명: ${layout.spots[i].id} × ${layout.spots[j].id} '
                   '거리 ${d.toStringAsFixed(1)} < ${layout.minSeparation}',
             );
           }
@@ -185,7 +186,9 @@ void main() {
 
       final scoreOf = {for (final p in input) p.id: p.score};
       final shownLow = layout.spots.map((s) => scoreOf[s.id]!).reduce(math.min);
-      final hiddenHigh = layout.hidden.map((id) => scoreOf[id]!).reduce(math.max);
+      final hiddenHigh = layout.hidden
+          .map((id) => scoreOf[id]!)
+          .reduce(math.max);
       // 자리가 없어 밀린 경우가 아니라면 숨은 사람의 점수가 더 낮다.
       expect(hiddenHigh, lessThanOrEqualTo(shownLow));
     });
@@ -216,6 +219,37 @@ void main() {
       );
       expect(layout.chipSize, 30);
       expect(layout.spots.length, greaterThanOrEqualTo(4));
+    });
+    test('중심각과 안쪽 고리를 바꿔도 섹터와 최소 반지름을 지킨다', () {
+      const order = [
+        RelationSector.benefactor,
+        RelationSector.peer,
+        RelationSector.nurture,
+        RelationSector.drive,
+        RelationSector.challenge,
+      ];
+      double angleOf(RelationSector s) =>
+          -math.pi / 2 + order.indexOf(s) * 2 * math.pi / 5;
+      final input = people(12);
+      final layout = layoutRelationMap(
+        people: input,
+        rim: rim,
+        angleOf: angleOf,
+        minRadius: 90,
+      );
+      final sectorOf = {for (final p in input) p.id: p.sector};
+      expect(layout.spots, isNotEmpty);
+      for (final spot in layout.spots) {
+        expect(spot.radius, greaterThanOrEqualTo(90 - 0.001));
+        var diff = spot.angle - angleOf(sectorOf[spot.id]!);
+        while (diff > math.pi) {
+          diff -= 2 * math.pi;
+        }
+        while (diff < -math.pi) {
+          diff += 2 * math.pi;
+        }
+        expect(diff.abs(), lessThan(36 * math.pi / 180));
+      }
     });
   });
 }

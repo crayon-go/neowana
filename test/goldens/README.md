@@ -6,7 +6,8 @@ fonts, but macOS and Linux still rasterize text differently.
 
 - `macos/`: Flutter 3.47.0 local baselines. Regenerated on 2026-09-25 when
   Inyeon moved from the light palette to the app's shared dark palette, and on
-  2026-09-27 when the numbered circle diagram became the give-and-take map.
+  2026-09-27 when the numbered circle diagram became the give-and-take map,
+  and again that day for the living map and constellation layout.
 - `linux/`: Flutter 3.47.0 on the Ubuntu 24.04 GitHub runner. Review the actual
   and diff images before accepting a changed baseline.
 - Other host operating systems have no approved baselines yet; missing files
@@ -20,6 +21,11 @@ fixture screenshots are baselines; failure overlays are not committed.
 They were replaced the same way on 2026-09-25 for the dark palette change,
 from CI run 36120882073 at commit `1a4427a`, and on 2026-09-27 for the
 give-and-take map redesign, from CI run 36305808592 at commit `3aa9f1b`.
+The living-map change (still frames with motion off) replaced the five page
+images from CI run 36310077494 at commit `26a5bfa`. It also added four
+`inyeon_graph_*` map-only images. Those were first committed as macOS
+placeholders so CI would emit Linux output, then replaced from CI run
+36310415187 at commit `1d9ffc9`.
 
 Run on the corresponding host:
 
