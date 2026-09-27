@@ -18,7 +18,8 @@ at commit `3a48ad7`. The widget code was unchanged: the observed differences
 were in text/icon rendering, not layout or content. Only the five actual
 fixture screenshots are baselines; failure overlays are not committed.
 They were replaced the same way on 2026-09-25 for the dark palette change,
-from CI run 36120882073 at commit `1a4427a`.
+from CI run 36120882073 at commit `1a4427a`, and on 2026-09-27 for the
+give-and-take map redesign, from CI run 36305808592 at commit `3aa9f1b`.
 
 Run on the corresponding host:
 
