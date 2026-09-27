@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../data/content/relation_reading.dart';
 import '../data/relation_role.dart';
 import '../data/saju_card.dart';
+import 'give_take_map.dart';
 import 'relation_map.dart';
 
-/// Auxiliary diagram and its complete, scalable alternative. No route scaffold.
+/// 주고받기 지도와, 글자 크기·화면 폭과 무관하게 전부 담는 목록. 라우트 없음.
 class InyeonMapView extends StatelessWidget {
   const InyeonMapView({
     super.key,
@@ -31,7 +32,7 @@ class InyeonMapView extends StatelessWidget {
       child: LayoutBuilder(builder: (context, constraints) {
         final scaled = MediaQuery.textScalerOf(context).scale(16) > 16;
         final showGraph =
-            !scaled && constraints.maxWidth - 40 >= 340 && nodes.length <= 12;
+            !scaled && constraints.maxWidth - 40 >= GiveTakeMap.minWidth;
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           child: Center(
@@ -46,35 +47,33 @@ class InyeonMapView extends StatelessWidget {
                     centerCaption ?? '방향은 $label님을 기준으로 읽어요.',
                     style: text.bodyMedium,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '방향은 오행 관계를 분류한 것으로 실제 관계를 예측하지 않아요. '
-                    '배치를 위해 위치가 조정되며, 거리와 번호는 실제 관계의 가치나 순위가 아니에요.',
-                    style: text.bodySmall,
-                  ),
                   if (showGraph) ...[
-                    const SizedBox(height: 12),
-                    RelationMap(
+                    const SizedBox(height: 20),
+                    GiveTakeMap(
                       centerLabel: label,
                       centerCard: centerCard,
                       nodes: nodes,
                       onTapNode: onTapNode,
-                      minimal: true,
                     ),
-                    const SizedBox(height: 8),
-                    Text('지도 번호의 이름과 방향은 아래 전체 목록에서 확인해 주세요.',
-                        style: text.bodySmall),
+                    if (nodes.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text('얼굴을 누르면 자세히 볼 수 있어요.', style: text.bodySmall),
+                    ],
                   ] else ...[
                     const SizedBox(height: 20),
                     Text(
                       scaled
                           ? '큰 글자에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.'
-                          : nodes.length > 12
-                              ? '인연이 많아 지도를 생략해요. 아래 목록에 모든 인연을 담았어요.'
-                              : '좁은 화면에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.',
+                          : '좁은 화면에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.',
                       style: text.bodyMedium,
                     ),
                   ],
+                  const SizedBox(height: 8),
+                  Text(
+                    '방향은 두 사람의 오행이 서로 돕거나 누르는 관계로 나눈 것이에요. '
+                    '실제 관계를 예측하거나 평가하지 않아요.',
+                    style: text.bodySmall,
+                  ),
                   const SizedBox(height: 28),
                   Semantics(
                     header: true,
@@ -117,8 +116,6 @@ class InyeonMapView extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text('${i + 1}.', style: text.bodyMedium),
-                                      const SizedBox(width: 12),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
