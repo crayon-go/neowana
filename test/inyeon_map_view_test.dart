@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/inyeon_theme.dart';
+import 'package:neowana/data/compatibility.dart';
 import 'package:neowana/data/relation_role.dart';
 import 'package:neowana/data/saju.dart';
 import 'package:neowana/data/saju_card.dart';
@@ -12,7 +14,6 @@ import 'package:neowana/widgets/energy_flow.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:neowana/data/content/inyeon_story.dart';
 import 'package:neowana/widgets/constellation_map.dart';
-import 'package:neowana/widgets/give_take_map.dart';
 import 'package:neowana/widgets/inyeon_map_view.dart';
 import 'package:neowana/widgets/inyeon_sky.dart';
 import 'package:neowana/widgets/relation_map.dart';
@@ -69,7 +70,6 @@ void main() {
   });
 
   tearDown(() {
-    InyeonMapView.mapStyle.value = InyeonMapStyle.giveTake;
     InyeonMotion.debugStill = true;
   });
 
@@ -128,7 +128,7 @@ void main() {
       expect(find.byType(EnergyFlow), findsNothing);
       expect(find.byType(Animate), findsNothing);
       expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
-      expect(find.byType(GiveTakeMap), findsOneWidget);
+      expect(find.byType(ConstellationMap), findsOneWidget);
       expect(tester.binding.transientCallbackCount, 0);
       expect(find.text(ganPersona[_card.gan]!.title), findsOneWidget);
       expect(
@@ -146,10 +146,9 @@ void main() {
           findsOneWidget,
         );
       }
-      final map = find.byType(GiveTakeMap);
       for (final sector in RelationSector.values) {
         expect(
-          find.descendant(of: map, matching: find.text(sector.title)),
+          find.byKey(ValueKey('sector-tag-${sector.name}')),
           findsOneWidget,
         );
       }
@@ -174,7 +173,7 @@ void main() {
           scale: spec.$2,
           onTap: (node) => tapped = node,
         );
-        expect(find.byType(GiveTakeMap), findsNothing);
+        expect(find.byType(ConstellationMap), findsNothing);
         for (final node in nodes) {
           final target = find.byKey(ValueKey('inyeon-person-${node.id}'));
           await tester.ensureVisible(target);
@@ -197,99 +196,66 @@ void main() {
     );
   }
 
-  for (final style in InyeonMapStyle.values) {
-    for (final count in [5, 14]) {
-      testWidgets('${style.name} graph with $count people', (tester) async {
-        InyeonMapView.mapStyle.value = style;
-        await open(tester, _nodes(count), height: 2600);
-        expect(tester.takeException(), isNull);
-        expect(
-          find.byType(GiveTakeMap),
-          style == InyeonMapStyle.giveTake ? findsOneWidget : findsNothing,
-        );
-        expect(
-          find.byType(ConstellationMap),
-          style == InyeonMapStyle.constellation ? findsOneWidget : findsNothing,
-        );
-        await expectLater(
-          find.byKey(graph),
-          matchesGoldenFile('$_goldens/inyeon_graph_${style.name}_$count.png'),
-        );
-      });
-    }
+  for (final count in [5, 14]) {
+    testWidgets('graph with $count people', (tester) async {
+      final nodes = _nodes(count);
+      await open(tester, nodes, height: 2600);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ConstellationMap), findsOneWidget);
+      for (final sector in RelationSector.values) {
+        final n = nodes.where((n) => n.relation.sector == sector).length;
+        expect(find.text('${sectorShort[sector]} $n명'), findsOneWidget);
+      }
+      await expectLater(
+        find.byKey(graph),
+        matchesGoldenFile('$_goldens/inyeon_graph_$count.png'),
+      );
+    });
   }
 
-  testWidgets('style toggle swaps the map and keeps the choice', (
-    tester,
-  ) async {
-    await open(tester, _nodes(5), height: 2600);
-    expect(find.byType(GiveTakeMap), findsOneWidget);
-    await tester.tap(find.text('별자리'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ConstellationMap), findsOneWidget);
-    expect(find.byType(GiveTakeMap), findsNothing);
-    expect(InyeonMapView.mapStyle.value, InyeonMapStyle.constellation);
-    for (final sector in RelationSector.values) {
+  testWidgets('faces open the sheet, then the detail', (tester) async {
+    final nodes = _nodes(5);
+    MapNode? tapped;
+    await open(tester, nodes, height: 2600, onTap: (node) => tapped = node);
+    final map = find.byKey(graph);
+    expect(
+      find.descendant(of: map, matching: find.byType(ExcludeSemantics)),
+      findsWidgets,
+    );
+    for (final node in nodes) {
+      final face = find.byKey(ValueKey('map-person-${node.id}'));
+      expect(tester.getSize(face).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(face).height, greaterThanOrEqualTo(48));
+      await tester.tap(face);
+      await tester.pumpAndSettle();
+      final sheet = find.byKey(const ValueKey('inyeon-person-sheet'));
+      expect(sheet, findsOneWidget);
+      expect(tapped, isNull);
       expect(
-        find.text(
-          '${sectorShort[sector]} ${_nodes(5).where((n) => n.relation.sector == sector).length}',
+        find.descendant(
+          of: sheet,
+          matching: find.text(bondTip[node.relation.sector]!),
         ),
         findsOneWidget,
       );
-    }
-    await tester.tap(find.text('위아래'));
-    await tester.pumpAndSettle();
-    expect(find.byType(GiveTakeMap), findsOneWidget);
-  });
-
-  for (final style in InyeonMapStyle.values) {
-    testWidgets('${style.name} faces open the sheet, then the detail', (
-      tester,
-    ) async {
-      InyeonMapView.mapStyle.value = style;
-      final nodes = _nodes(5);
-      MapNode? tapped;
-      await open(tester, nodes, height: 2600, onTap: (node) => tapped = node);
-      final map = find.byKey(graph);
       expect(
-        find.descendant(of: map, matching: find.byType(ExcludeSemantics)),
-        findsWidgets,
+        find.descendant(
+          of: sheet,
+          matching: find.text('${node.relation.score}'),
+        ),
+        findsOneWidget,
       );
-      for (final node in nodes) {
-        final face = find.byKey(ValueKey('map-person-${node.id}'));
-        expect(tester.getSize(face).width, greaterThanOrEqualTo(48));
-        expect(tester.getSize(face).height, greaterThanOrEqualTo(48));
-        await tester.tap(face);
-        await tester.pumpAndSettle();
-        final sheet = find.byKey(const ValueKey('inyeon-person-sheet'));
-        expect(sheet, findsOneWidget);
-        expect(tapped, isNull);
-        expect(
-          find.descendant(
-            of: sheet,
-            matching: find.text(bondTip[node.relation.sector]!),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: sheet,
-            matching: find.text('${node.relation.score}'),
-          ),
-          findsOneWidget,
-        );
-        final detail = find.text('관계 해석 자세히 보기');
-        await tester.ensureVisible(detail);
-        await tester.pumpAndSettle();
-        await tester.tap(detail);
-        await tester.pumpAndSettle();
-        expect(sheet, findsNothing);
-        expect(tapped, same(node));
-        tapped = null;
-      }
-      expect(tester.takeException(), isNull);
-    });
-  }
+      final detail = find.text('관계 해석 자세히 보기');
+      await tester.ensureVisible(detail);
+      await tester.pumpAndSettle();
+      await tester.tap(detail);
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(tapped, same(node));
+      tapped = null;
+    }
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('personSheet false sends faces straight to onTapNode', (
     tester,
@@ -320,37 +286,32 @@ void main() {
     expect(find.byKey(const ValueKey('inyeon-person-sheet')), findsNothing);
   });
 
-  for (final style in InyeonMapStyle.values) {
-    testWidgets('${style.name} sky tap opens the full map and closes', (
-      tester,
-    ) async {
-      InyeonMapView.mapStyle.value = style;
-      final nodes = _nodes(5);
-      MapNode? tapped;
-      await open(tester, nodes, height: 2600, onTap: (node) => tapped = node);
-      await tester.tapAt(
-        tester.getTopLeft(find.byKey(graph)) + const Offset(12, 60),
-      );
-      await tester.pumpAndSettle();
-      final full = find.byKey(const ValueKey('inyeon-map-full'));
-      expect(full, findsOneWidget);
-      expect(find.byType(InteractiveViewer), findsOneWidget);
-      final face = find.descendant(
-        of: full,
-        matching: find.byKey(ValueKey('map-person-${nodes.first.id}')),
-      );
-      await tester.tap(face);
-      await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('inyeon-person-sheet')), findsOneWidget);
-      await tester.tapAt(const Offset(195, 20));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('닫기'));
-      await tester.pumpAndSettle();
-      expect(full, findsNothing);
-      expect(tapped, isNull);
-      expect(tester.takeException(), isNull);
-    });
-  }
+  testWidgets('sky tap opens the full map and closes', (tester) async {
+    final nodes = _nodes(5);
+    MapNode? tapped;
+    await open(tester, nodes, height: 2600, onTap: (node) => tapped = node);
+    await tester.tapAt(
+      tester.getTopLeft(find.byKey(graph)) + const Offset(12, 60),
+    );
+    await tester.pumpAndSettle();
+    final full = find.byKey(const ValueKey('inyeon-map-full'));
+    expect(full, findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    final face = find.descendant(
+      of: full,
+      matching: find.byKey(ValueKey('map-person-${nodes.first.id}')),
+    );
+    await tester.tap(face);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('inyeon-person-sheet')), findsOneWidget);
+    await tester.tapAt(const Offset(195, 20));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('닫기'));
+    await tester.pumpAndSettle();
+    expect(full, findsNothing);
+    expect(tapped, isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('light flows while motion is on and stops when disabled', (
     tester,
@@ -413,7 +374,7 @@ void main() {
       tester,
     ) async {
       await open(tester, _nodes(5), width: spec.$1, scale: spec.$2);
-      expect(find.byType(GiveTakeMap), findsNothing);
+      expect(find.byType(ConstellationMap), findsNothing);
       expect(
         find.textContaining(spec.$2 > 1 ? '큰 글자에서는' : '좁은 화면에서는'),
         findsOneWidget,
@@ -440,74 +401,127 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('crowded rows fold into +N and stay static', (tester) async {
-    final givers = [
-      for (var i = 0; i < 7; i++)
-        MapNode(
-          id: 'giver-$i',
-          name: '도움 $i',
-          card: const SajuCard(
-            name: '',
-            gan: Gan.im,
-            yearZhi: Zhi.ja,
-            elementCounts: [2, 2, 2, 1, 1],
-          ),
-          relation: dailyRelationOf(
+  /// [count] people of one gan. [score] pins today's score — low scores sit
+  /// on the outer ring, right beside the side tags.
+  List<MapNode> crowd(Gan gan, int count, {int? score}) {
+    final card = SajuCard(
+      name: '',
+      gan: gan,
+      yearZhi: Zhi.ja,
+      elementCounts: const [2, 2, 2, 1, 1],
+    );
+    return [
+      for (var i = 0; i < count; i++)
+        () {
+          final id = '${gan.name}-$i';
+          final r = dailyRelationOf(
             me: _card,
-            other: const SajuCard(
-              name: '',
-              gan: Gan.im,
-              yearZhi: Zhi.ja,
-              elementCounts: [2, 2, 2, 1, 1],
-            ),
-            pairKey: 'giver-$i',
+            other: card,
+            pairKey: id,
             date: DateTime(2026, 9, 20),
-          ),
-        ),
+          );
+          final c = r.compat;
+          return MapNode(
+            id: id,
+            name: '벗 $i',
+            card: card,
+            relation: score == null
+                ? r
+                : DailyRelation(
+                    sector: r.sector,
+                    aspect: r.aspect,
+                    caution: r.caution,
+                    roleLabel: r.roleLabel,
+                    line: r.line,
+                    compat: CompatScore(
+                      score: score,
+                      ohaengBond: c.ohaengBond,
+                      zhiBond: c.zhiBond,
+                      complementCount: c.complementCount,
+                      complementDelta: c.complementDelta,
+                      dayOhaeng: c.dayOhaeng,
+                      dayDelta: c.dayDelta,
+                      factors: c.factors,
+                    ),
+                  ),
+          );
+        }(),
     ];
-    expect(
-      givers.every((n) => n.relation.sector == RelationSector.benefactor),
-      isTrue,
-    );
-    tester.view
-      ..physicalSize = const Size(390, 844)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: InyeonTheme.build(),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: GiveTakeMap(
-                centerLabel: '나',
-                centerCard: _card,
-                nodes: givers,
-                onTapNode: (_) {},
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    // 350 wide holds four slots: three faces and a +4 for the rest.
-    expect(find.byKey(const ValueKey('map-person-giver-0')), findsOneWidget);
-    expect(find.byKey(const ValueKey('map-person-giver-3')), findsNothing);
-    expect(find.text('+4'), findsOneWidget);
-    expect(find.text('아직 없어요'), findsNWidgets(4));
-    expect(find.byType(EnergyFlow), findsNothing);
-    expect(tester.binding.transientCallbackCount, 0);
-    expect(tester.takeException(), isNull);
-  });
+  }
 
-  testWidgets('side slots show the first person with a count badge', (
-    tester,
-  ) async {
-    await open(tester, _nodes(14));
-    // Five-gan cycle over 14 people: three peers and three drives.
-    expect(find.text('+2'), findsNWidgets(2));
-    expect(tester.takeException(), isNull);
-  });
+  for (final spec in [
+    (name: '5 people', width: 390.0, nodes: () => _nodes(5)),
+    (name: '14 people', width: 390.0, nodes: () => _nodes(14)),
+    (name: '14 people wide', width: 430.0, nodes: () => _nodes(14)),
+    (name: 'crowded top', width: 390.0, nodes: () => crowd(Gan.im, 7)),
+    for (final gan in [Gan.eul, Gan.byeong, Gan.mu, Gan.gyeong])
+      (
+        name: 'outer ring packed with ${gan.name}',
+        width: 390.0,
+        nodes: () => crowd(gan, 12, score: 36),
+      ),
+  ]) {
+    testWidgets('direction tags stay in their wedge and clear of faces: '
+        '${spec.name}', (tester) async {
+      final nodes = spec.nodes();
+      await open(tester, nodes, width: spec.width, height: 2600);
+      expect(tester.takeException(), isNull);
+      final map = find.byType(ConstellationMap);
+      final card = tester.getRect(
+        find.descendant(of: map, matching: find.byType(ClipRRect)).first,
+      );
+      // CenterMoon sits in a 120-wide slot whose top is the moon's top edge.
+      final center =
+          tester.getTopLeft(find.byType(CenterMoon)) + const Offset(60, 32);
+      final faces = <String, Rect>{
+        for (final n in nodes)
+          if (find.byKey(ValueKey('map-person-${n.id}')).evaluate().isNotEmpty)
+            n.id: tester.getRect(find.byKey(ValueKey('map-person-${n.id}'))),
+      };
+      expect(faces, isNotEmpty);
+      for (final sector in RelationSector.values) {
+        final tag = find.byKey(ValueKey('sector-tag-${sector.name}'));
+        final rect = tester.getRect(tag);
+        expect(card.intersect(rect), rect, reason: '${sector.name} in card');
+        for (final corner in [
+          rect.topLeft,
+          rect.topRight,
+          rect.bottomLeft,
+          rect.bottomRight,
+        ]) {
+          final d = corner - center;
+          expect(
+            ConstellationMap.inSector(
+              sector,
+              math.atan2(d.dy, d.dx),
+              margin: math.pi / 180,
+            ),
+            isTrue,
+            reason: '${sector.name} corner $corner, center $center',
+          );
+        }
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: tag, matching: find.byType(RichText)),
+        );
+        expect(paragraph.text.toPlainText().split('\n'), hasLength(2));
+        expect(
+          paragraph.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(paragraph.size.width + 0.01),
+          reason: '${sector.name} clipped sideways',
+        );
+        expect(
+          paragraph.getMaxIntrinsicHeight(paragraph.size.width),
+          lessThanOrEqualTo(paragraph.size.height + 0.01),
+          reason: '${sector.name} clipped vertically',
+        );
+        for (final face in faces.entries) {
+          expect(
+            face.value.overlaps(rect),
+            isFalse,
+            reason: '${face.key} covers the ${sector.name} tag',
+          );
+        }
+      }
+    });
+  }
 }

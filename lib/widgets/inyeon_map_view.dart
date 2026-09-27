@@ -10,13 +10,9 @@ import '../data/relation_role.dart';
 import '../data/saju.dart';
 import '../data/saju_card.dart';
 import 'constellation_map.dart';
-import 'give_take_map.dart';
 import 'inyeon_person_sheet.dart';
 import 'inyeon_sky.dart';
 import 'relation_map.dart';
-
-// TODO(layout): 두 지도 중 하나로 정하면 토글과 이 enum을 지운다.
-enum InyeonMapStyle { giveTake, constellation }
 
 /// 인연 지도 화면 본문 — 칭호, 한줄평, 살아있는 지도, 오늘 궁합순 목록. 라우트 없음.
 /// 큰 글자·좁은 화면에서는 지도를 빼고 목록만 둔다(목록은 항상 전원).
@@ -40,9 +36,6 @@ class InyeonMapView extends StatelessWidget {
   /// 지도 얼굴을 누르면 요약 시트를 먼저 띄운다. false면 바로 [onTapNode].
   final bool personSheet;
 
-  /// 비교용 임시 선택. 앱을 켜 있는 동안만 기억한다.
-  static final mapStyle = ValueNotifier(InyeonMapStyle.giveTake);
-
   static const _mapKey = ValueKey('inyeon-map-graph');
 
   String get _label => centerLabel.trim().isEmpty ? '이름 미설정' : centerLabel;
@@ -58,34 +51,24 @@ class InyeonMapView extends StatelessWidget {
     );
   }
 
-  Widget _map(BuildContext context, InyeonMapStyle style,
-      {VoidCallback? onExpand}) {
-    void tap(MapNode n) => _tapFace(context, n);
-    return switch (style) {
-      InyeonMapStyle.giveTake => GiveTakeMap(
-          centerLabel: _label,
-          centerCard: centerCard,
-          nodes: nodes,
-          onTapNode: tap,
-          onExpand: onExpand,
-        ),
-      InyeonMapStyle.constellation => ConstellationMap(
-          centerLabel: _label,
-          centerCard: centerCard,
-          nodes: nodes,
-          onTapNode: tap,
-          onExpand: onExpand,
-        ),
-    };
-  }
+  Widget _map(BuildContext context, {VoidCallback? onExpand}) =>
+      ConstellationMap(
+        centerLabel: _label,
+        centerCard: centerCard,
+        nodes: nodes,
+        onTapNode: (n) => _tapFace(context, n),
+        onExpand: onExpand,
+      );
 
-  void _expand(BuildContext context, InyeonMapStyle style) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => InyeonTheme.wrap(
-        Builder(builder: (context) => _FullMap(map: _map(context, style))),
+  void _expand(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => InyeonTheme.wrap(
+          Builder(builder: (context) => _FullMap(map: _map(context))),
+        ),
       ),
-    ));
+    );
   }
 
   @override
@@ -94,120 +77,105 @@ class InyeonMapView extends StatelessWidget {
     final label = _label;
     final counts = {
       for (final s in RelationSector.values)
-        s: nodes.where((n) => n.relation.sector == s).length
+        s: nodes.where((n) => n.relation.sector == s).length,
     };
     final summary = mapSummaryOf(counts);
     return SafeArea(
-      child: LayoutBuilder(builder: (context, constraints) {
-        final scaled = MediaQuery.textScalerOf(context).scale(16) > 16;
-        final showGraph =
-            !scaled && constraints.maxWidth - 40 >= GiveTakeMap.minWidth;
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(Sp.page, Sp.md, Sp.page, Sp.section),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Hero(label: label, card: centerCard),
-                  const SizedBox(height: Sp.md),
-                  Text(
-                    centerCaption ?? '방향은 $label님을 기준으로 읽어요.',
-                    style: text.bodyMedium,
-                  ),
-                  const SizedBox(height: Sp.lg),
-                  _SummaryCard(
-                    headline: summary.headline,
-                    body: summary.body,
-                    note: elementNoteOf(label, centerCard.elements),
-                  ),
-                  if (showGraph)
-                    ValueListenableBuilder(
-                      valueListenable: mapStyle,
-                      builder: (context, style, _) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: Sp.xl),
-                          SegmentedButton<InyeonMapStyle>(
-                            key: const ValueKey('inyeon-map-style'),
-                            showSelectedIcon: false,
-                            segments: const [
-                              ButtonSegment(
-                                  value: InyeonMapStyle.giveTake,
-                                  label: Text('위아래')),
-                              ButtonSegment(
-                                  value: InyeonMapStyle.constellation,
-                                  label: Text('별자리')),
-                            ],
-                            selected: {style},
-                            onSelectionChanged: (s) => mapStyle.value = s.first,
-                          ),
-                          const SizedBox(height: Sp.md),
-                          RepaintBoundary(
-                            key: _mapKey,
-                            child: _map(context, style,
-                                onExpand: () => _expand(context, style)),
-                          ),
-                          const SizedBox(height: Sp.md),
-                          Text(
-                            style == InyeonMapStyle.giveTake
-                                ? '빛이 흐르는 쪽으로 기운이 가요. 후광이 밝을수록 오늘 궁합이 좋아요.'
-                                : '가운데에 가까울수록, 후광이 밝을수록 오늘 궁합이 좋아요.',
-                            style: text.bodySmall,
-                          ),
-                          const SizedBox(height: Sp.xs),
-                          Text(
-                            nodes.isEmpty
-                                ? '지도를 누르면 크게 볼 수 있어요.'
-                                : '얼굴을 누르면 자세히, 지도를 누르면 크게 볼 수 있어요.',
-                            style: text.bodySmall,
-                          ),
-                        ],
-                      ),
-                    )
-                  else ...[
-                    const SizedBox(height: Sp.xl),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scaled = MediaQuery.textScalerOf(context).scale(16) > 16;
+          final showGraph =
+              !scaled && constraints.maxWidth - 40 >= ConstellationMap.minWidth;
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              Sp.page,
+              Sp.md,
+              Sp.page,
+              Sp.section,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Hero(label: label, card: centerCard),
+                    const SizedBox(height: Sp.md),
                     Text(
-                      scaled
-                          ? '큰 글자에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.'
-                          : '좁은 화면에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.',
+                      centerCaption ?? '방향은 $label님을 기준으로 읽어요.',
                       style: text.bodyMedium,
                     ),
-                  ],
-                  const SizedBox(height: Sp.lg),
-                  _CountChips(counts: counts),
-                  const SizedBox(height: Sp.sm),
-                  InyeonFold(
-                    title: '관계 이름은 무슨 뜻인가요?',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(sectorMeaningIntro, style: text.bodyMedium),
-                        for (final s in RelationSector.values) ...[
-                          const SizedBox(height: Sp.md),
-                          Text(s.title,
-                              style: text.titleSmall!
-                                  .copyWith(color: sectorTint(s))),
-                          const SizedBox(height: 2),
-                          Text(sectorMeaning[s]!, style: text.bodyMedium),
-                        ],
-                      ],
+                    const SizedBox(height: Sp.lg),
+                    _SummaryCard(
+                      headline: summary.headline,
+                      body: summary.body,
+                      note: elementNoteOf(label, centerCard.elements),
                     ),
-                  ),
-                  Text(
-                    '방향은 두 사람의 오행이 서로 돕거나 누르는 관계로 나눈 것이에요. '
-                    '실제 관계를 예측하거나 평가하지 않아요.',
-                    style: text.bodySmall,
-                  ),
-                  const SizedBox(height: Sp.section),
-                  _RankedList(nodes: nodes, onTap: onTapNode),
-                ],
+                    if (showGraph) ...[
+                      const SizedBox(height: Sp.xl),
+                      RepaintBoundary(
+                        key: _mapKey,
+                        child: _map(context, onExpand: () => _expand(context)),
+                      ),
+                      const SizedBox(height: Sp.md),
+                      Text(
+                        '가운데에 가까울수록, 후광이 밝을수록 오늘 궁합이 좋아요. '
+                        '빛은 기운이 흐르는 쪽으로 움직여요.',
+                        style: text.bodySmall,
+                      ),
+                      const SizedBox(height: Sp.xs),
+                      Text(
+                        nodes.isEmpty
+                            ? '지도를 누르면 크게 볼 수 있어요.'
+                            : '얼굴을 누르면 자세히, 지도를 누르면 크게 볼 수 있어요.',
+                        style: text.bodySmall,
+                      ),
+                    ] else ...[
+                      const SizedBox(height: Sp.xl),
+                      Text(
+                        scaled
+                            ? '큰 글자에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.'
+                            : '좁은 화면에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.',
+                        style: text.bodyMedium,
+                      ),
+                    ],
+                    const SizedBox(height: Sp.lg),
+                    _CountChips(counts: counts),
+                    const SizedBox(height: Sp.sm),
+                    InyeonFold(
+                      title: '관계 이름은 무슨 뜻인가요?',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(sectorMeaningIntro, style: text.bodyMedium),
+                          for (final s in RelationSector.values) ...[
+                            const SizedBox(height: Sp.md),
+                            Text(
+                              s.title,
+                              style: text.titleSmall!.copyWith(
+                                color: sectorTint(s),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(sectorMeaning[s]!, style: text.bodyMedium),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '방향은 두 사람의 오행이 서로 돕거나 누르는 관계로 나눈 것이에요. '
+                      '실제 관계를 예측하거나 평가하지 않아요.',
+                      style: text.bodySmall,
+                    ),
+                    const SizedBox(height: Sp.section),
+                    _RankedList(nodes: nodes, onTap: onTapNode),
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-      }),
+          );
+        },
+      ),
     );
   }
 }
@@ -249,9 +217,12 @@ class _Hero extends StatelessWidget {
                   const SizedBox(height: 2),
                   Semantics(
                     header: true,
-                    child: Text(persona.title,
-                        style: text.headlineSmall!
-                            .copyWith(color: AppTheme.goldSoft)),
+                    child: Text(
+                      persona.title,
+                      style: text.headlineSmall!.copyWith(
+                        color: AppTheme.goldSoft,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(persona.tagline, style: text.bodyMedium),
@@ -282,8 +253,11 @@ class _Hero extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard(
-      {required this.headline, required this.body, required this.note});
+  const _SummaryCard({
+    required this.headline,
+    required this.body,
+    required this.note,
+  });
 
   final String headline;
   final String body;
@@ -302,7 +276,10 @@ class _SummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('지도 한줄평', style: text.labelMedium!.copyWith(color: AppTheme.gold)),
+          Text(
+            '지도 한줄평',
+            style: text.labelMedium!.copyWith(color: AppTheme.gold),
+          ),
           const SizedBox(height: Sp.xs),
           Text(headline, style: text.titleMedium),
           const SizedBox(height: Sp.xs),
@@ -329,15 +306,20 @@ class _CountChips extends StatelessWidget {
       children: [
         for (final s in RelationSector.values)
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.xs),
+            padding: const EdgeInsets.symmetric(
+              horizontal: Sp.md,
+              vertical: Sp.xs,
+            ),
             decoration: BoxDecoration(
               color: sectorTint(s).withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(Rad.pill),
             ),
-            child: Text('${sectorShort[s]} ${counts[s]}명',
-                style: text.labelMedium!.copyWith(
-                    color: counts[s] == 0 ? AppTheme.textDim : sectorTint(s))),
+            child: Text(
+              '${sectorShort[s]} ${counts[s]}명',
+              style: text.labelMedium!.copyWith(
+                color: counts[s] == 0 ? AppTheme.textDim : sectorTint(s),
+              ),
+            ),
           ),
       ],
     );
@@ -355,23 +337,28 @@ class _RankedList extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    final sorted = [...nodes]..sort((a, b) {
+    final sorted = [...nodes]
+      ..sort((a, b) {
         final byScore = b.relation.score.compareTo(a.relation.score);
         return byScore != 0 ? byScore : a.id.compareTo(b.id);
       });
     final ranks = <int>[];
     for (var i = 0; i < sorted.length; i++) {
-      ranks.add(i > 0 && sorted[i].relation.score == sorted[i - 1].relation.score
-          ? ranks[i - 1]
-          : i + 1);
+      ranks.add(
+        i > 0 && sorted[i].relation.score == sorted[i - 1].relation.score
+            ? ranks[i - 1]
+            : i + 1,
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
-          child: Text('전체 인연 ${nodes.length}명 · 오늘 궁합순',
-              style: text.titleLarge),
+          child: Text(
+            '전체 인연 ${nodes.length}명 · 오늘 궁합순',
+            style: text.titleLarge,
+          ),
         ),
         const SizedBox(height: Sp.sm),
         if (nodes.isEmpty) ...[
@@ -420,18 +407,24 @@ class _RankedList extends StatelessWidget {
                                 '${sorted[i].relation.sector.title} · '
                                 '${ganPersona[sorted[i].card.gan]!.title}',
                                 style: text.bodySmall!.copyWith(
-                                    color: sectorTint(sorted[i].relation.sector)),
+                                  color: sectorTint(sorted[i].relation.sector),
+                                ),
                               ),
                             ],
                           ),
                         ),
                         const SizedBox(width: Sp.sm),
-                        Text('${sorted[i].relation.score}점',
-                            style: text.titleSmall!.copyWith(
-                                color: AppTheme.tierColor(
-                                    sorted[i].relation.score))),
-                        Icon(Icons.chevron_right,
-                            color: colors.onSurfaceVariant, size: 24),
+                        Text(
+                          '${sorted[i].relation.score}점',
+                          style: text.titleSmall!.copyWith(
+                            color: AppTheme.tierColor(sorted[i].relation.score),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right,
+                          color: colors.onSurfaceVariant,
+                          size: 24,
+                        ),
                       ],
                     ),
                   ),
@@ -464,12 +457,14 @@ class _RankBadge extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: top ? AppTheme.gold.withValues(alpha: 0.18) : null,
-            border: Border.all(
-                color: top ? AppTheme.gold : AppTheme.inkLift),
+            border: Border.all(color: top ? AppTheme.gold : AppTheme.inkLift),
           ),
-          child: Text('$rank',
-              style: text.labelMedium!
-                  .copyWith(color: top ? AppTheme.goldSoft : AppTheme.textDim)),
+          child: Text(
+            '$rank',
+            style: text.labelMedium!.copyWith(
+              color: top ? AppTheme.goldSoft : AppTheme.textDim,
+            ),
+          ),
         ),
       ),
     );
@@ -515,8 +510,7 @@ class _FullMap extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.all(Sp.lg),
-              child: Text('두 손가락으로 벌리면 더 크게 볼 수 있어요.',
-                  style: text.bodySmall),
+              child: Text('두 손가락으로 벌리면 더 크게 볼 수 있어요.', style: text.bodySmall),
             ),
           ],
         ),

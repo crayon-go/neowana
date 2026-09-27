@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'dart:ui' show Offset, Rect;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/data/relation_role.dart';
 import 'package:neowana/widgets/relation_layout.dart';
@@ -249,6 +251,40 @@ void main() {
           diff += 2 * math.pi;
         }
         expect(diff.abs(), lessThan(36 * math.pi / 180));
+      }
+    });
+
+    test('막힌 자리에는 노드 상자가 걸치지 않는다', () {
+      // 위쪽 한가운데를 넓게 막으면 benefactor 사람들은 옆이나 안쪽으로 비켜야 한다.
+      const wall = Rect.fromLTRB(-40, -rim, 40, -rim * 0.55);
+      Rect box(double chip) =>
+          Rect.fromLTRB(-chip / 2 - 6, -chip / 2, chip / 2 + 6, chip / 2 + 26);
+      final input = people(6, forceSector: RelationSector.benefactor);
+      final free = layoutRelationMap(people: input, rim: rim);
+      expect(
+        free.spots.any(
+          (s) => wall.overlaps(
+            box(free.chipSize).shift(Offset(s.offset.dx, s.offset.dy)),
+          ),
+        ),
+        isTrue,
+        reason: '막지 않으면 누군가는 그 자리에 앉아야 테스트가 의미 있다',
+      );
+      final layout = layoutRelationMap(
+        people: input,
+        rim: rim,
+        blocked: const [wall],
+        nodeBox: box,
+      );
+      expect(layout.spots.length + layout.hidden.length, input.length);
+      for (final s in layout.spots) {
+        expect(
+          wall.overlaps(
+            box(layout.chipSize).shift(Offset(s.offset.dx, s.offset.dy)),
+          ),
+          isFalse,
+          reason: s.id,
+        );
       }
     });
   });
