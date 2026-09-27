@@ -189,6 +189,7 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                     centerCaption:
                         '방향과 대화 제안은 ${friend.displayName}님 기준이에요. 이름을 누르면 기본 정보만 볼 수 있어요.',
                     nodes: nodes,
+                    personSheet: false,
                     onTapNode: (node) {
                       if (_canRead(session)) {
                         _showPersonSheet(context, session!, node);
