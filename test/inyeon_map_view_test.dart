@@ -9,6 +9,8 @@ import 'package:neowana/data/relation_role.dart';
 import 'package:neowana/data/saju.dart';
 import 'package:neowana/data/saju_card.dart';
 import 'package:neowana/widgets/energy_flow.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:neowana/widgets/give_take_map.dart';
 import 'package:neowana/widgets/inyeon_map_view.dart';
 import 'package:neowana/widgets/ohaeng_character.dart';
 import 'package:neowana/widgets/relation_map.dart';
@@ -104,15 +106,15 @@ void main() {
       await expectLater(find.byKey(const ValueKey('capture-map')),
           matchesGoldenFile('$_goldens/inyeon_map_$count.png'));
       expect(find.byType(EnergyFlow), findsNothing);
-      expect(find.byType(OhaengCharacter), findsNothing);
+      expect(find.byType(Animate), findsNothing);
       expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
-      expect(
-          find.byType(RelationMap), count > 12 ? findsNothing : findsOneWidget);
+      expect(find.byType(GiveTakeMap), findsOneWidget);
+      expect(find.byType(OhaengCharacter), findsWidgets);
       for (final node in nodes) {
-        expect(find.text(node.displayName), findsOneWidget);
+        expect(find.byKey(ValueKey('inyeon-person-${node.id}')), findsOneWidget);
       }
       for (final sector in RelationSector.values) {
-        expect(find.text(sector.title), findsOneWidget);
+        expect(find.text(sector.title), findsNWidgets(2));
       }
       await tester.pump(const Duration(seconds: 2));
       await expectLater(find.byKey(const ValueKey('capture-map')),
@@ -128,7 +130,7 @@ void main() {
       MapNode? tapped;
       await open(tester, nodes,
           width: spec.$1, scale: spec.$2, onTap: (node) => tapped = node);
-      expect(find.byType(RelationMap), findsNothing);
+      expect(find.byType(GiveTakeMap), findsNothing);
       for (final node in nodes) {
         final target = find.byKey(ValueKey('inyeon-person-${node.id}'));
         await tester.ensureVisible(target);
@@ -149,20 +151,23 @@ void main() {
     });
   }
 
-  testWidgets('five-node graph is decorative; list alone exposes actions',
+  testWidgets('map faces open the node; list alone exposes semantics',
       (tester) async {
     final semantics = tester.ensureSemantics();
     final nodes = _nodes(5);
     MapNode? tapped;
     await open(tester, nodes, onTap: (node) => tapped = node);
-    final graph = find.byType(RelationMap);
-    expect(tester.widget<RelationMap>(graph).minimal, isTrue);
-    expect(find.descendant(of: graph, matching: find.byType(GestureDetector)),
-        findsNothing);
+    final graph = find.byType(GiveTakeMap);
     expect(find.descendant(of: graph, matching: find.byType(ExcludeSemantics)),
-        findsOneWidget);
-    for (var i = 0; i < nodes.length; i++) {
-      expect(find.byKey(ValueKey('map-marker-${nodes[i].id}')), findsOneWidget);
+        findsWidgets);
+    for (final node in nodes) {
+      final face = find.byKey(ValueKey('map-person-${node.id}'));
+      await tester.ensureVisible(face);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(face).width, greaterThanOrEqualTo(48));
+      expect(tester.getSize(face).height, greaterThanOrEqualTo(48));
+      await tester.tap(face);
+      expect(tapped, same(node));
     }
     final target = find.byKey(ValueKey('inyeon-person-${nodes.first.id}'));
     await tester.ensureVisible(target);
@@ -170,12 +175,13 @@ void main() {
     expect(
         tester.getSemantics(target),
         matchesSemantics(
-          label: '1.\n${nodes.first.displayName}\n의견을 구하며 시작하기',
+          label: '${nodes.first.displayName}\n의견을 구하며 시작하기',
           hasTapAction: true,
           hasFocusAction: true,
           isFocusable: true,
           isButton: true,
         ));
+    tapped = null;
     await tester.tap(target);
     expect(tapped, same(nodes.first));
     semantics.dispose();
@@ -185,7 +191,7 @@ void main() {
     testWidgets('readability alone hides a five-person graph at $spec',
         (tester) async {
       await open(tester, _nodes(5), width: spec.$1, scale: spec.$2);
-      expect(find.byType(RelationMap), findsNothing);
+      expect(find.byType(GiveTakeMap), findsNothing);
       expect(find.textContaining(spec.$2 > 1 ? '큰 글자에서는' : '좁은 화면에서는'),
           findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -205,29 +211,60 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('minimal standalone rendering has no glow or animation',
-      (tester) async {
+  testWidgets('crowded rows fold into +N and stay static', (tester) async {
+    final givers = [
+      for (var i = 0; i < 7; i++)
+        MapNode(
+          id: 'giver-$i',
+          name: '도움 $i',
+          card: const SajuCard(
+              name: '', gan: Gan.im, yearZhi: Zhi.ja, elementCounts: [2, 2, 2, 1, 1]),
+          relation: dailyRelationOf(
+            me: _card,
+            other: const SajuCard(
+                name: '', gan: Gan.im, yearZhi: Zhi.ja, elementCounts: [2, 2, 2, 1, 1]),
+            pairKey: 'giver-$i',
+            date: DateTime(2026, 9, 20),
+          ),
+        ),
+    ];
+    expect(givers.every((n) => n.relation.sector == RelationSector.benefactor),
+        isTrue);
+    tester.view
+      ..physicalSize = const Size(390, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       theme: InyeonTheme.build(),
       home: Scaffold(
-          body: RelationMap(
-              centerLabel: '나',
-              centerCard: _card,
-              nodes: _nodes(5),
-              onTapNode: (_) {},
-              minimal: true)),
+        body: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: GiveTakeMap(
+                centerLabel: '나',
+                centerCard: _card,
+                nodes: givers,
+                onTapNode: (_) {}),
+          ),
+        ),
+      ),
     ));
     await tester.pumpAndSettle();
-    final graph = find.byType(RelationMap);
-    for (final box in tester.widgetList<Container>(
-        find.descendant(of: graph, matching: find.byType(Container)))) {
-      if (box.decoration case final BoxDecoration decoration) {
-        expect(decoration.boxShadow, isNull);
-      }
-    }
+    // 350 wide holds four slots: three faces and a +4 for the rest.
+    expect(find.byKey(const ValueKey('map-person-giver-0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('map-person-giver-3')), findsNothing);
+    expect(find.text('+4'), findsOneWidget);
+    expect(find.text('아직 없어요'), findsNWidgets(4));
     expect(find.byType(EnergyFlow), findsNothing);
-    expect(find.byType(OhaengCharacter), findsNothing);
     expect(tester.binding.transientCallbackCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('side slots show the first person with a count badge',
+      (tester) async {
+    await open(tester, _nodes(14));
+    // Five-gan cycle over 14 people: three peers and three drives.
+    expect(find.text('+2'), findsNWidgets(2));
     expect(tester.takeException(), isNull);
   });
 }

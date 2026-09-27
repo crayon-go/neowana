@@ -60,7 +60,6 @@ class RelationMap extends StatelessWidget {
     this.centerCard,
     this.overflowSuffix,
     this.idle = true,
-    this.minimal = false,
   });
 
   final String centerLabel;
@@ -73,10 +72,6 @@ class RelationMap extends StatelessWidget {
   /// 캐릭터 둥실거림. 테스트에서는 false — 무한 애니메이션은
   /// `pumpAndSettle`이 끝나지 않는다.
   final bool idle;
-
-  /// Static, decorative numbered diagram. Callers must provide a complete,
-  /// accessible list for names and actions; small diagram nodes are not targets.
-  final bool minimal;
 
   /// 자리가 좁아 지도에 못 담은 사람이 있을 때 안내에 덧붙일 말.
   /// 내 지도는 아래에 전체 목록이 있어 그리로 안내하고, 친구 지도는 목록이 없다.
@@ -110,81 +105,6 @@ class RelationMap extends StatelessWidget {
         rim: rim,
       );
       final byId = {for (final n in nodes) n.id: n};
-
-      if (minimal) {
-        final colors = Theme.of(context).colorScheme;
-        return Column(
-          children: [
-            ExcludeSemantics(
-              child: IgnorePointer(
-                child: SizedBox(
-                  width: size,
-                  height: size,
-                  child: Stack(
-                    children: [
-                      CustomPaint(
-                        size: Size.square(size),
-                        painter:
-                            _MinimalMapPainter(layout, colors.outlineVariant),
-                      ),
-                      for (final spot in layout.spots)
-                        Positioned(
-                          left:
-                              center.dx + spot.offset.dx - layout.chipSize / 2,
-                          top: center.dy + spot.offset.dy - layout.chipSize / 2,
-                          child: Container(
-                            key: ValueKey('map-marker-${spot.id}'),
-                            width: layout.chipSize,
-                            height: layout.chipSize,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: colors.outline),
-                            ),
-                            child: Text(
-                              '${nodes.indexWhere((node) => node.id == spot.id) + 1}',
-                              style: TextStyle(
-                                color: colors.onSurface,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      Positioned(
-                        left: center.dx - 26,
-                        top: center.dy - 26,
-                        child: Container(
-                          width: 52,
-                          height: 52,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            centerLabel.trim().isEmpty
-                                ? '나'
-                                : centerLabel.trim().characters.first,
-                            style: TextStyle(
-                                color: colors.onPrimary, fontSize: 18),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (layout.hidden.isNotEmpty)
-              Text(
-                '${layout.hidden.length}명은 자리가 좁아 지도에 못 담았어요. 아래 전체 목록에서 확인해 주세요.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-          ],
-        );
-      }
 
       // 기운 줄기 — 내 캐릭터 가장자리에서 상대 캐릭터 가장자리까지.
       final myTint = centerCard == null
@@ -330,37 +250,6 @@ class RelationMap extends StatelessWidget {
       ),
     );
   }
-}
-
-class _MinimalMapPainter extends CustomPainter {
-  const _MinimalMapPainter(this.layout, this.color);
-
-  final MapLayout layout;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final rim = size.shortestSide / 2;
-    final pen = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = color;
-    for (final fraction in [0.34, 0.57, 0.80]) {
-      canvas.drawCircle(center, rim * fraction, pen);
-    }
-    for (final spot in layout.spots) {
-      canvas.drawLine(
-        center,
-        center + Offset(spot.offset.dx, spot.offset.dy),
-        pen,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _MinimalMapPainter oldDelegate) =>
-      oldDelegate.layout != layout || oldDelegate.color != color;
 }
 
 class _CenterAvatar extends StatelessWidget {

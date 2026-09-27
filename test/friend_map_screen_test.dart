@@ -162,13 +162,13 @@ void main() {
     expect(requests, ['friend']);
     links.add([_third]);
     await tester.pumpAndSettle();
-    expect(find.text(_third.name), findsOneWidget);
+    expect(find.byKey(ValueKey('inyeon-person-${_third.uid}')), findsOneWidget);
     session.changed();
     await tester.pump();
     await open(tester,
         friend: LinkPerson(uid: 'friend', name: '이름만 수정', card: _friend.card));
     expect(requests, ['friend']);
-    expect(find.text(_third.name), findsOneWidget);
+    expect(find.byKey(ValueKey('inyeon-person-${_third.uid}')), findsOneWidget);
     expect(cancellations, 0);
     await finish(tester);
     expect(cancellations, 1);
