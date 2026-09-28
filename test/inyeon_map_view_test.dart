@@ -479,6 +479,13 @@ void main() {
             n.id: tester.getRect(find.byKey(ValueKey('map-person-${n.id}'))),
       };
       expect(faces, isNotEmpty);
+      for (final face in faces.entries) {
+        expect(
+          card.intersect(face.value),
+          face.value,
+          reason: '${face.key} stays inside the card',
+        );
+      }
       for (final sector in RelationSector.values) {
         final tag = find.byKey(ValueKey('sector-tag-${sector.name}'));
         final rect = tester.getRect(tag);

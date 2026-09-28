@@ -11,8 +11,8 @@ import 'inyeon_sky.dart';
 import 'relation_layout.dart';
 import 'relation_map.dart' show MapNode;
 
-/// 별자리 인연 지도. 다섯 방향을 희미한 선으로 나눠 사람을 흩뿌리고,
-/// 가운데(나)에 가까울수록 오늘 궁합이 좋다. 선 위의 빛이 기운이 흐르는 쪽으로 움직인다.
+/// 별자리 인연 지도. 다섯 방향을 희미한 선으로 나눠 사람을 구역 전체에 흩뿌린다.
+/// 거리는 궁합과 무관하다(점수는 목록에 있다). 선 위의 빛이 기운이 흐르는 쪽으로 움직인다.
 class ConstellationMap extends StatelessWidget {
   const ConstellationMap({
     super.key,
@@ -33,7 +33,7 @@ class ConstellationMap extends StatelessWidget {
   static const minWidth = 300.0;
 
   static const _me = 64.0;
-  static const _minRadius = 96.0;
+  static const _minRadius = 112.0;
   static const _inset = Sp.sm;
 
   /// 이름표 모서리가 경계선에서 떨어져 있어야 하는 각도.
@@ -156,14 +156,14 @@ class ConstellationMap extends StatelessWidget {
           rim: rim,
           angleOf: angleOf,
           minRadius: _minRadius,
+          byScore: false,
+          bounds: (Offset.zero & Size(w, h)).deflate(Sp.xs).shift(-center),
           blocked: [for (final r in tags.values) r.shift(-center).inflate(4)],
           nodeBox: (chip) {
             final half = starWidthOf(chip) / 2;
             return Rect.fromLTRB(-half, -chip / 2, half, chip / 2 + 26);
           },
         );
-        final rMin = math.max(rim * 0.34, _minRadius);
-        final rMax = math.max(rMin, rim * 0.80);
         final face = layout.chipSize;
         // 이름표는 앞 세 글자만 — 말줄임표보다 알아보기 쉽고 이웃과 덜 겹친다.
         final starW = starWidthOf(face);
@@ -233,7 +233,6 @@ class ConstellationMap extends StatelessWidget {
                                   child: CustomPaint(
                                     painter: _BackdropPainter(
                                       center: center,
-                                      rings: [rMin, (rMin + rMax) / 2, rMax],
                                       inner: _me / 2 + 12,
                                       outer: Offset(w, h).distance,
                                     ),
@@ -343,17 +342,15 @@ class _SectorTag extends StatelessWidget {
   }
 }
 
-/// 다섯 방향의 은은한 부채꼴, 방향 사이 경계선, 궁합 거리를 뜻하는 점선 고리.
+/// 다섯 방향의 은은한 부채꼴과 방향 사이 경계선.
 class _BackdropPainter extends CustomPainter {
   _BackdropPainter({
     required this.center,
-    required this.rings,
     required this.inner,
     required this.outer,
   });
 
   final Offset center;
-  final List<double> rings;
   final double inner;
   final double outer;
 
@@ -385,28 +382,9 @@ class _BackdropPainter extends CustomPainter {
       final edge = Offset(math.cos(a), math.sin(a));
       canvas.drawLine(center + edge * inner, center + edge * outer, divider);
     }
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = AppTheme.goldSoft.withValues(alpha: 0.10);
-    for (final r in rings) {
-      const dashes = 72;
-      for (var i = 0; i < dashes; i += 2) {
-        canvas.drawArc(
-          Rect.fromCircle(center: center, radius: r),
-          i * 2 * math.pi / dashes,
-          2 * math.pi / dashes,
-          false,
-          ring,
-        );
-      }
-    }
   }
 
   @override
   bool shouldRepaint(_BackdropPainter old) =>
-      old.center != center ||
-      old.inner != inner ||
-      old.outer != outer ||
-      old.rings != rings;
+      old.center != center || old.inner != inner || old.outer != outer;
 }

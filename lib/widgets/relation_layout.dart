@@ -12,7 +12,8 @@ import '../data/relation_role.dart';
 /// 지키는 규칙:
 /// - 섹터(방향)는 원국이 정한 것이라 **절대 바뀌지 않는다**(D6). 자리가 없어도
 ///   옆 섹터로 밀어내지 않고, 지도에서 빼서 아래 목록으로 넘긴다.
-/// - 중심에서 가까울수록 오늘 궁합이 좋다. 겹침을 피하려고 반지름을 옮길 때도
+/// - 기본(`byScore`)은 중심에서 가까울수록 오늘 궁합이 좋다. 별자리 지도는
+///   거리에 뜻을 싣지 않고 구역을 넓게 쓴다. 어느 쪽이든 겹침을 피할 때는
 ///   **원래 자리에서 가장 조금 움직이는 후보**를 먼저 고른다.
 /// - 같은 사람은 앱을 다시 켜도 같은 자리에 있다(id 해시 기반, 난수 없음).
 
@@ -50,7 +51,7 @@ class MapLayout {
     required this.chipSize,
   });
 
-  /// 지도에 올라간 사람들. 점수 높은 순.
+  /// 지도에 올라간 사람들. 점수 높은 순(흩뿌리기면 id 해시 순).
   final List<MapSpot> spots;
 
   /// 자리가 없어 지도에서 빠진 사람들의 id. 화면에서는 "나머지 N명은
@@ -124,6 +125,10 @@ double _distance(double r1, double a1, double r2, double a2) {
 /// [minRadius]는 중앙 그림이 커서 기본 안쪽 고리로는 겹칠 때 쓴다.
 /// [blocked]는 노드가 덮으면 안 되는 자리(중심 원점 좌표), [nodeBox]는
 /// 원 지름을 받아 노드 중심 기준으로 이름표까지 포함한 사각형을 돌려준다.
+/// [bounds]가 있으면 노드 사각형이 그 안(중심 원점 좌표)에 있어야 한다.
+///
+/// [byScore]가 false면 거리는 점수와 무관하다. 방향 구역마다 사람을 고르게
+/// 나눠, 안쪽 고리부터 [bounds]·[blocked]가 허락하는 가장 바깥까지 넓게 쓴다.
 MapLayout layoutRelationMap({
   required List<MapPerson> people,
   required double rim,
@@ -131,6 +136,8 @@ MapLayout layoutRelationMap({
   double? minRadius,
   List<Rect> blocked = const [],
   Rect Function(double chipSize)? nodeBox,
+  Rect? bounds,
+  bool byScore = true,
 }) {
   // id가 겹치면 뒤엣것은 버린다 — 같은 사람을 두 번 그리는 쪽이 더 나쁘다.
   final unique = <MapPerson>[];
@@ -165,32 +172,93 @@ MapLayout layoutRelationMap({
     hidden: const [],
     chipSize: chip,
   ).minSeparation;
-  final box = blocked.isEmpty ? null : nodeBox?.call(chip);
+  final box = nodeBox?.call(chip);
 
   // 가장 안쪽 고리는 중앙의 '나'(반지름 27)와 겹치지 않아야 한다.
   final rMin = math.max(rim * 0.34, minRadius ?? chip / 2 + 31);
   // 가장 바깥은 이름 라벨까지 지도 안에 들어오는 선.
   final rMax = math.max(rMin, rim * 0.80);
 
-  for (final person in visible) {
+  bool fits(double radius, double angle) {
+    if (box == null) return true;
+    final b = box.shift(
+      Offset(radius * math.cos(angle), radius * math.sin(angle)),
+    );
+    if (bounds != null &&
+        (b.left < bounds.left ||
+            b.top < bounds.top ||
+            b.right > bounds.right ||
+            b.bottom > bounds.bottom)) {
+      return false;
+    }
+    return blocked.every((r) => !r.overlaps(b));
+  }
+
+  // 흩뿌릴 때: 구역 가운데 선을 따라 막히기 직전까지가 그 방향의 바깥 끝이다.
+  final reach = <RelationSector, double>{};
+  // 구역 안 순서. 점수가 아니라 id로 정해야 매일 자리가 흔들리지 않는다.
+  final order = <String, ({int k, int n})>{};
+  if (!byScore) {
+    final canGrow = box != null && bounds != null;
+    for (final sector in RelationSector.values) {
+      final a = angleOf(sector);
+      var r = rMin;
+      while (canGrow && r + 2 <= rim * 2 && fits(r + 2, a)) {
+        r += 2;
+      }
+      reach[sector] = canGrow ? r : rMax;
+      final group =
+          [
+            for (final p in visible)
+              if (p.sector == sector) p,
+          ]..sort((x, y) {
+            final byHash = Seed.hashOf(x.id).compareTo(Seed.hashOf(y.id));
+            return byHash != 0 ? byHash : x.id.compareTo(y.id);
+          });
+      for (var k = 0; k < group.length; k++) {
+        order[group[k].id] = (k: k, n: group.length);
+      }
+    }
+  }
+
+  // 흩뿌릴 때는 먼저 앉는 순서도 점수와 무관해야 매일 자리가 그대로다.
+  final seating = byScore
+      ? visible
+      : ([...visible]..sort((x, y) {
+          final byHash = Seed.hashOf(x.id).compareTo(Seed.hashOf(y.id));
+          return byHash != 0 ? byHash : x.id.compareTo(y.id);
+        }));
+  for (final person in seating) {
     final hash = Seed.hashOf(person.id);
     final center = angleOf(person.sector);
     final spread = (perSector[person.sector] ?? 0) > _crowdedSector
         ? _halfSpreadWide
         : _halfSpread;
-    final frac = (hash % 1000) / 999.0;
-    final wantAngle = center + (frac * 2 - 1) * spread;
-    final wantRadius = _preferredRadius(person.score, rMin, rMax);
+    final outer = reach[person.sector] ?? rMax;
+    final double wantAngle;
+    final double wantRadius;
+    if (byScore) {
+      final frac = (hash % 1000) / 999.0;
+      wantAngle = center + (frac * 2 - 1) * spread;
+      wantRadius = _preferredRadius(person.score, rMin, rMax);
+    } else {
+      // 넓이가 고르게 나뉘도록 반지름은 제곱으로, 각도는 황금비로 엇갈린다.
+      final (:k, :n) = order[person.id]!;
+      final u = (k + 0.5) / n;
+      final v = (0.5 + k * 0.618034) % 1;
+      wantAngle = center + (v * 2 - 1) * spread * 0.9;
+      wantRadius = math.sqrt(rMin * rMin + u * (outer * outer - rMin * rMin));
+    }
     // 어느 쪽으로 먼저 비켜볼지도 id로 정한다. 한 방향만 쓰면
     // 밀려난 노드가 죄다 섹터 한쪽 끝에 쌓인다.
     final firstSign = hash.isEven ? 1 : -1;
 
     MapSpot? placed;
     // 반지름은 점수를 뜻하니 되도록 안 건드린다 — 각도를 다 시도한 뒤에 옮긴다.
-    for (var ri = 0; placed == null && ri * 6 <= rMax - rMin; ri++) {
+    for (var ri = 0; placed == null && ri * 6 <= outer - rMin; ri++) {
       for (final rs in ri == 0 ? const [0] : [firstSign, -firstSign]) {
         final radius = wantRadius + rs * ri * 6;
-        if (radius < rMin - 0.001 || radius > rMax + 0.001) continue;
+        if (radius < rMin - 0.001 || radius > outer + 0.001) continue;
 
         for (var ai = 0; ai <= 17; ai++) {
           for (final asign in ai == 0 ? const [0] : [firstSign, -firstSign]) {
@@ -201,17 +269,7 @@ MapLayout layoutRelationMap({
                 spots.every(
                   (s) => _distance(radius, angle, s.radius, s.angle) >= minSep,
                 ) &&
-                (box == null ||
-                    blocked.every(
-                      (b) => !b.overlaps(
-                        box.shift(
-                          Offset(
-                            radius * math.cos(angle),
-                            radius * math.sin(angle),
-                          ),
-                        ),
-                      ),
-                    ));
+                fits(radius, angle);
             if (free) {
               placed = MapSpot(id: person.id, angle: angle, radius: radius);
               break;

@@ -288,4 +288,87 @@ void main() {
       }
     });
   });
+
+  group('흩뿌리기(byScore: false)', () {
+    const bounds = Rect.fromLTRB(-175, -210, 175, 200);
+    Rect box(double chip) {
+      final half = math.max(chip + 12, 56.0) / 2;
+      return Rect.fromLTRB(-half, -chip / 2, half, chip / 2 + 26);
+    }
+
+    MapLayout scatter(List<MapPerson> input) => layoutRelationMap(
+      people: input,
+      rim: rim,
+      minRadius: 112,
+      byScore: false,
+      bounds: bounds,
+      nodeBox: box,
+    );
+
+    test('점수가 바뀌어도 자리는 그대로다', () {
+      final today = people(10);
+      final tomorrow = [
+        for (final p in today)
+          MapPerson(id: p.id, sector: p.sector, score: 131 - p.score),
+      ];
+      final a = {for (final s in scatter(today).spots) s.id: s};
+      final b = {for (final s in scatter(tomorrow).spots) s.id: s};
+      expect(b.keys.toSet(), a.keys.toSet());
+      for (final id in a.keys) {
+        expect(b[id]!.radius, closeTo(a[id]!.radius, 1e-9), reason: id);
+        expect(b[id]!.angle, closeTo(a[id]!.angle, 1e-9), reason: id);
+      }
+    });
+
+    test('몇 명이든 카드 안에, 서로 안 겹치게 놓인다', () {
+      for (var n = 1; n <= 24; n++) {
+        final layout = scatter(people(n));
+        for (final s in layout.spots) {
+          final b = box(
+            layout.chipSize,
+          ).shift(Offset(s.offset.dx, s.offset.dy));
+          expect(
+            b.left >= bounds.left &&
+                b.top >= bounds.top &&
+                b.right <= bounds.right &&
+                b.bottom <= bounds.bottom,
+            isTrue,
+            reason: '$n명: ${s.id} $b',
+          );
+          expect(s.radius, greaterThanOrEqualTo(112 - 0.001));
+        }
+        for (var i = 0; i < layout.spots.length; i++) {
+          for (var j = i + 1; j < layout.spots.length; j++) {
+            expect(
+              gap(layout.spots[i], layout.spots[j]),
+              greaterThanOrEqualTo(layout.minSeparation - 0.001),
+            );
+          }
+        }
+      }
+    });
+
+    test('구역 바깥쪽까지 넓게 쓴다', () {
+      // 점수 방식의 바깥 한계(rim의 80%)보다 멀리 가는 사람이 방향마다 있어야 한다.
+      final layout = scatter(people(10));
+      final sectorOf = {for (final p in people(10)) p.id: p.sector};
+      for (final sector in RelationSector.values) {
+        final radii = [
+          for (final s in layout.spots)
+            if (sectorOf[s.id] == sector) s.radius,
+        ];
+        expect(radii, hasLength(2), reason: sector.name);
+        expect(
+          radii.reduce(math.max),
+          greaterThan(rim * 0.8),
+          reason: sector.name,
+        );
+        expect(
+          radii.reduce(math.max) - radii.reduce(math.min),
+          greaterThan(20),
+          reason: '${sector.name} 한 고리에 몰리지 않는다',
+        );
+      }
+    });
+  });
 }

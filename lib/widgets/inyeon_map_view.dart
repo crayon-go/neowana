@@ -119,7 +119,7 @@ class InyeonMapView extends StatelessWidget {
                       ),
                       const SizedBox(height: Sp.md),
                       Text(
-                        '가운데에 가까울수록, 후광이 밝을수록 오늘 궁합이 좋아요. '
+                        '후광이 밝을수록 오늘 궁합이 좋아요. '
                         '빛은 기운이 흐르는 쪽으로 움직여요.',
                         style: text.bodySmall,
                       ),
