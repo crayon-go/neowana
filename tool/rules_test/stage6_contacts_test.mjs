@@ -41,7 +41,7 @@ try {
     ['string deleted', { contactDeleted: 'false' }],
     ['active deletedAt', { deletedAt: serverTimestamp() }],
     ['invalid gender', { gender: 'invalid' }], ['invalid name', { name: 12 }],
-    ['invalid birth type', { birth: 19900101 }], ['invalid hour', { birthHour: 24 }],
+    ['invalid birth type', { birth: 19900101 }], ['invalid hour', { birthHour: 24 }], ['minute without hour', { birthMinute: 10 }],
     ['invalid lunar type', { lunar: 'true' }], ['solar leap', { leapMonth: true }],
   ]) {
     await check(`stage6 create rejects ${label}`, async () => {

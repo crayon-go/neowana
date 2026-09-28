@@ -598,6 +598,7 @@ void main() {
       birth.birth = const BirthDate(2000, 1, 1);
       birth.changed();
       await tester.enterText(find.byType(TextField), 'A 등록 초안');
+      await tester.pump();
       repo.fetch = (_) async => throw TimeoutException('first save offline');
       await tester.ensureVisible(find.text('내 운세 보기'));
       await tester.tap(find.text('내 운세 보기'));

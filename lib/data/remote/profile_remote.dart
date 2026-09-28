@@ -19,6 +19,7 @@ class RemoteProfile {
     'birth',
     'gender',
     'birthHour',
+    'birthMinute',
     'lunar',
     'leapMonth',
     'birthTimeNeedsReview',

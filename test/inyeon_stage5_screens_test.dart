@@ -936,12 +936,17 @@ void main() {
           (tester) async {
         await openPerson(tester, initial: partner, width: width, scale: scale);
         expect(find.textContaining('상대방의 동의를 받아'), findsOneWidget);
-        await reveal(tester, find.text('0시'));
-        await tester.tap(find.text('0시'));
+        await reveal(tester, find.textContaining('0시'));
+        await tester.tap(find.textContaining('0시'));
         await tester.pumpAndSettle();
-        expect(Theme.of(tester.element(find.text('0시 (자정)'))).colorScheme.surface,
+        final wheel = find.byKey(const ValueKey('birth-time-wheel'));
+        expect(Theme.of(tester.element(wheel)).colorScheme.surface,
             InyeonTheme.background);
-        await tester.tap(find.text('0시 (자정)'));
+        expect(tester.takeException(), isNull);
+        final confirm = find.byKey(const ValueKey('birth-time-confirm'));
+        await tester.ensureVisible(confirm);
+        await tester.pumpAndSettle();
+        await tester.tap(confirm.hitTestable());
         await tester.pumpAndSettle();
         await reveal(tester, find.text('저장'));
         expect(

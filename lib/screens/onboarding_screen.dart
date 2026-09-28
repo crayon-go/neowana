@@ -9,7 +9,7 @@ import '../widgets/ui.dart';
 /// 온보딩.
 ///
 /// 여기서 이탈하면 그 사용자는 영원히 잃는다. 그래서 원칙은 하나다:
-/// **최소한만 묻는다.** 이름은 선택, 태어난 시간은 선택, 필수는 생년월일뿐이다.
+/// **최소한만 묻는다.** 필수는 생년월일과 이름(닉네임)이고, 태어난 시간은 선택이다.
 /// 회원가입도 로그인도 없다.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen(
@@ -54,7 +54,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       name: _name.text.trim(),
       gender: _gender,
     );
-    if (profile == null || !profile.isValid) return;
+    if (profile == null || !profile.isValid || profile.name.isEmpty) return;
     setState(() {
       _saving = true;
       _saveError = null;
@@ -80,6 +80,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final t = Theme.of(context).textTheme;
     final profile =
         _birthInput.profile(name: _name.text.trim(), gender: _gender);
+    final named = _name.text.trim().isNotEmpty;
 
     return Scaffold(
       appBar: _isEditing ? AppBar(title: const Text('내 정보 수정')) : null,
@@ -96,7 +97,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Text('오늘의 운세를\n확인해볼까요?', style: t.displaySmall),
                 const SizedBox(height: Sp.md),
                 Text(
-                  '생년월일을 선택해 주세요.\n로그인 없이 쓰는 정보는 기기에 저장해요. '
+                  '생년월일과 이름을 입력해 주세요.\n로그인 없이 쓰는 정보는 기기에 저장해요. '
                   '로그인하면 서버 정보를 먼저 확인하고, 새 계정의 정보는 직접 입력해 등록해요.',
                   style: t.bodyMedium,
                 ),
@@ -104,7 +105,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
               BirthInputFields(controller: _birthInput),
               const SizedBox(height: Sp.section),
-              const FieldLabel('이름 또는 닉네임'),
+              const FieldLabel('이름 또는 닉네임', required: true),
               TextField(
                 controller: _name,
                 onChanged: (_) => _changed(),
@@ -112,10 +113,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 textInputAction: TextInputAction.done,
                 style: t.titleSmall,
                 decoration: const InputDecoration(
-                  hintText: '비워두어도 괜찮아요',
+                  hintText: '예: 하늘, 김하늘',
                   counterText: '',
                 ),
               ),
+              if (!named)
+                const Padding(
+                  padding: EdgeInsets.only(top: Sp.sm),
+                  child: Footnote('운세와 인연에서 부를 이름이에요. 적어야 저장할 수 있어요.'),
+                ),
               const SizedBox(height: Sp.xxl),
               const FieldLabel('성별'),
               Row(
@@ -137,7 +143,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     style:
                         TextStyle(color: Theme.of(context).colorScheme.error)),
               FilledButton(
-                onPressed: !_saving && profile?.isValid == true ? _save : null,
+                onPressed:
+                    !_saving && named && profile?.isValid == true ? _save : null,
                 child: Text(_saving
                     ? '저장 중'
                     : _isEditing

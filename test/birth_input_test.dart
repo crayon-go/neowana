@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/theme.dart';
@@ -164,24 +165,45 @@ void main() {
     await mount(tester, c);
     expect(c.profile(name: '이름만 수정')!.birthTimeNeedsReview, isTrue);
     expect(c.profile(name: '이름만 수정')!.birthHour, 23);
-    await tester.tap(find.text('23시'));
+    Future<void> pick(int hour, int minute) async {
+      tester
+          .widget<CupertinoDatePicker>(
+              find.byKey(const ValueKey('birth-time-wheel')))
+          .onDateTimeChanged(DateTime(2000, 1, 1, hour, minute));
+      await tester.pump();
+    }
+
+    final field = find.byType(TappableField).last;
+    expect(find.text('23시 · 자시'), findsOneWidget);
+    await tester.tap(field);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('0시 (자정)'));
+    await pick(0, 5);
+    expect(find.textContaining('0시 5분 · 자시'), findsOneWidget);
+    // Dismissing keeps the stored time and its review flag.
+    await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    expect(c.hour, 0);
-    expect(c.needsReview, isFalse);
-    await tester.tap(find.text('0시'));
+    expect((c.hour, c.minute, c.needsReview), (23, null, true));
+    await tester.tap(field);
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('23시 (밤 11시)'), 350,
-        scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('23시 (밤 11시)'));
+    await pick(0, 5);
+    await tester.tap(find.byKey(const ValueKey('birth-time-confirm')));
     await tester.pumpAndSettle();
-    expect(c.hour, 23);
-    await tester.tap(find.text('23시'));
+    expect((c.hour, c.minute, c.needsReview), (0, 5, false));
+    expect(find.text('0시 5분 · 자시'), findsOneWidget);
+    expect(c.profile()!.birthMinute, 5);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await pick(23, 59);
+    await tester.tap(find.byKey(const ValueKey('birth-time-confirm')));
+    await tester.pumpAndSettle();
+    expect((c.hour, c.minute), (23, 59));
+    await tester.tap(field);
     await tester.pumpAndSettle();
     await tester.tap(find.text('모름'));
     await tester.pumpAndSettle();
     expect(c.hour, isNull);
+    expect(c.minute, isNull);
+    expect(c.profile()!.birthMinute, isNull);
     expect(c.needsReview, isFalse);
   });
 }

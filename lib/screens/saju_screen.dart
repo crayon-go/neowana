@@ -128,7 +128,7 @@ class _SelfCard extends StatelessWidget {
           Text(
             '양력 ${b.year}년 ${b.month}월 ${b.day}일'
             '${profile.lunar ? (profile.leapMonth ? ' (음력 윤달 입력)' : ' (음력 입력)') : ''}'
-            '${chart.hourKnown ? ' · ${profile.birthHour}시 (${profile.sajuHour!.label})' : ' · 시 모름'}',
+            '${chart.hourKnown ? ' · ${profile.birthTimeLabel} (${profile.sajuHour!.label})' : ' · 시 모름'}',
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.md),

@@ -342,15 +342,18 @@ void main() {
       await frames(tester);
       expect(tester.widget<NavigationBar>(nav).selectedIndex, 1);
       expect(find.text('전체 4'), findsOneWidget);
+      expect(find.byKey(const ValueKey('inyeon-map-graph')), findsOneWidget);
       for (final id in ['peer', 'narae', 'dawon', 'contact:raon']) {
         expect(
-          find.byKey(ValueKey('person-$id')).hitTestable(),
+          find.byKey(ValueKey('map-person-$id')).hitTestable(),
           findsOneWidget,
         );
       }
       h.verifyColors(tester, find.byKey(const ValueKey('inyeon-search')));
       await capture('directory.png');
 
+      await DirectoryHarness.showList(tester);
+      await frames(tester);
       await tester.tap(find.byKey(const ValueKey('person-peer')));
       await frames(tester);
       final detail = tester.widget<RelationDetailScreen>(

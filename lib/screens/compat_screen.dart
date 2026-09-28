@@ -574,7 +574,7 @@ class _RecentRow extends StatelessWidget {
       title: name,
       subtitle: '${partner.lunar ? '음력' : '양력'} '
           '${b.year}년 ${partner.leapMonth ? '윤' : ''}${b.month}월 ${b.day}일'
-          '${partner.birthHour == null ? '' : ' · ${partner.birthHour}시'}'
+          '${partner.birthTimeLabel == null ? '' : ' · ${partner.birthTimeLabel}'}'
           '${partner.isValid ? '' : ' · 생일 확인 필요'}',
       onTap: onTap,
       trailing: IconButton(

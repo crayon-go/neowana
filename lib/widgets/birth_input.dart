@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart'
+    show CupertinoDatePicker, CupertinoDatePickerMode;
 import 'package:flutter/material.dart';
 import 'package:lunar/lunar.dart' as lc;
 
@@ -14,12 +16,14 @@ class BirthInputController extends ChangeNotifier {
       lunar = initial?.lunar ?? false,
       leapMonth = initial?.leapMonth ?? false,
       hour = initial?.birthHour,
+      minute = initial?.birthMinute,
       needsReview = initial?.birthTimeNeedsReview ?? false;
 
   BirthDate? birth;
   bool lunar;
   bool leapMonth;
   int? hour;
+  int? minute;
   bool needsReview;
 
   Profile? profile({String name = '', Gender gender = Gender.unspecified}) =>
@@ -32,6 +36,7 @@ class BirthInputController extends ChangeNotifier {
           lunar: lunar,
           leapMonth: leapMonth,
           birthHour: hour,
+          birthMinute: hour == null ? null : minute,
           birthTimeNeedsReview: needsReview,
         );
 
@@ -82,42 +87,16 @@ class BirthInputFields extends StatelessWidget {
   }
 
   Future<void> _pickHour(BuildContext context) async {
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showModalBottomSheet<(int, int)?>(
       context: context,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.72,
-          child: ListView(
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(Sp.page),
-                child: FieldLabel('태어난 시간'),
-              ),
-              ListTile(
-                title: const Text('모름'),
-                onTap: () => Navigator.pop(context, -1),
-              ),
-              for (var hour = 0; hour < 24; hour++)
-                ListTile(
-                  title: Text(
-                    '$hour시${hour == 0
-                        ? ' (자정)'
-                        : hour == 23
-                        ? ' (밤 11시)'
-                        : ''}',
-                  ),
-                  subtitle: Text(SajuHour.of(hour).label),
-                  selected: controller.hour == hour,
-                  onTap: () => Navigator.pop(context, hour),
-                ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) =>
+          _TimeSheet(hour: controller.hour, minute: controller.minute),
     );
     if (!context.mounted || picked == null) return;
-    controller.hour = picked == -1 ? null : picked;
+    // (-1, -1)은 '모름'.
+    controller.hour = picked.$1 < 0 ? null : picked.$1;
+    controller.minute = picked.$1 < 0 ? null : picked.$2;
     controller.needsReview = false;
     controller.changed();
   }
@@ -173,22 +152,100 @@ class BirthInputFields extends StatelessWidget {
           const SizedBox(height: Sp.xxl),
           const FieldLabel('태어난 시간'),
           TappableField(
-            text: c.hour == null ? '모름' : '${c.hour}시',
+            text: c.hour == null
+                ? '모름'
+                : '${c.minute == null ? '${c.hour}시' : '${c.hour}시 ${c.minute}분'}'
+                      ' · ${SajuHour.of(c.hour!).label}',
             placeholder: c.hour == null,
             onTap: () => _pickHour(context),
           ),
           const SizedBox(height: Sp.sm),
-          if (c.needsReview)
+          if (c.needsReview) ...[
             const Footnote(
               '이전 입력은 정확한 시각 확인이 필요해요. 저장된 시간을 그대로 표시하며, 다시 선택하면 확인됩니다.',
             ),
+            const SizedBox(height: Sp.xs),
+          ],
           const Footnote(
-            '시 단위로 계산합니다. 절기 경계에서는 정확한 분에 따라 결과가 달라질 수 있어요. 모르면 모름을 선택해 주세요.',
+            '분까지 넣으면 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. 모르면 모름을 선택해 주세요.',
           ),
         ],
       );
     },
   );
+}
+
+/// 시·분 휠. 닫을 때 (시, 분)을, '모름'이면 (-1, -1)을 돌려준다.
+class _TimeSheet extends StatefulWidget {
+  const _TimeSheet({this.hour, this.minute});
+  final int? hour;
+  final int? minute;
+
+  @override
+  State<_TimeSheet> createState() => _TimeSheetState();
+}
+
+class _TimeSheetState extends State<_TimeSheet> {
+  late int _hour = widget.hour ?? 12;
+  late int _minute = widget.minute ?? 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final block = SajuHour.of(_hour);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(Sp.page, Sp.xl, Sp.page, Sp.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('태어난 시간', style: t.titleMedium),
+            const SizedBox(height: Sp.xs),
+            Text(
+              '$_hour시 $_minute분 · ${block.label}(${block.range})',
+              style: t.bodyMedium,
+            ),
+            const SizedBox(height: Sp.md),
+            SizedBox(
+              height: 200,
+              child: MediaQuery.withNoTextScaling(
+                child: CupertinoDatePicker(
+                  key: const ValueKey('birth-time-wheel'),
+                  mode: CupertinoDatePickerMode.time,
+                  use24hFormat: true,
+                  initialDateTime: DateTime(2000, 1, 1, _hour, _minute),
+                  onDateTimeChanged: (v) => setState(() {
+                    _hour = v.hour;
+                    _minute = v.minute;
+                  }),
+                ),
+              ),
+            ),
+            const SizedBox(height: Sp.lg),
+            Row(
+              spacing: Sp.sm,
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context, (-1, -1)),
+                    child: const Text('모름'),
+                  ),
+                ),
+                Expanded(
+                  child: FilledButton(
+                    key: const ValueKey('birth-time-confirm'),
+                    onPressed: () => Navigator.pop(context, (_hour, _minute)),
+                    child: const Text('선택'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _LunarPicker extends StatefulWidget {

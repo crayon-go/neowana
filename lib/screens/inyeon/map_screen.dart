@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -5,6 +7,7 @@ import '../../core/auth_service.dart';
 import '../../core/firebase_boot.dart';
 import '../../core/inyeon_theme.dart';
 import '../../core/prefs.dart';
+import '../../core/theme.dart';
 import '../../core/today.dart';
 import '../../data/content/relation_reading.dart';
 import '../../data/profile.dart';
@@ -19,6 +22,7 @@ import '../../widgets/contact_ui.dart';
 import '../../widgets/person_read_issue_tile.dart';
 import '../../widgets/inyeon_map_view.dart';
 import '../../widgets/relation_map.dart';
+import '../../widgets/ui.dart';
 import '../login_screen.dart';
 import '../onboarding_screen.dart';
 import '../profile_gate.dart';
@@ -443,6 +447,7 @@ class _PeopleList extends StatefulWidget {
 class _PeopleListState extends State<_PeopleList> {
   final _search = TextEditingController();
   bool? _contact;
+  bool _asMap = true;
   @override
   void dispose() {
     _search.dispose();
@@ -477,6 +482,11 @@ class _PeopleListState extends State<_PeopleList> {
             _normalized(p.safeName).contains(query))
         .toList();
     final total = sorted.length + widget.issues.length;
+    // 큰 글자·좁은 화면에서는 지도가 읽히지 않으니 목록만 보여준다.
+    final mapFits = InyeonMapGraph.fits(
+        context, math.min(600.0, MediaQuery.sizeOf(context).width) - 48);
+    final canMap = mapFits && sorted.isNotEmpty;
+    final asMap = _asMap && canMap;
     return Center(
         child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
@@ -566,10 +576,37 @@ class _PeopleListState extends State<_PeopleList> {
                     Expanded(child: Text('내 인연', style: t.titleMedium)),
                     TextButton(
                         onPressed: sorted.isEmpty ? null : widget.onMap,
-                        child: const Text('지도로 보기'))
+                        child: const Text('해설 보기'))
                   ]),
-                  const Divider(),
+                  if (canMap) ...[
+                    const SizedBox(height: Sp.sm),
+                    Row(spacing: Sp.sm, children: [
+                      for (final map in [true, false])
+                        SegmentChip(
+                            key: ValueKey(
+                                'inyeon-view-${map ? 'map' : 'list'}'),
+                            label: map ? '지도' : '목록',
+                            selected: _asMap == map,
+                            idleColor: AppTheme.inkSoft,
+                            onTap: () => setState(() => _asMap = map)),
+                    ]),
+                    const SizedBox(height: Sp.md),
+                  ],
+                  if (!asMap) const Divider(),
                 ],
+                if (asMap && people.isNotEmpty) ...[
+                  InyeonMapGraph(
+                      centerLabel: widget.profile.name,
+                      centerCard: SajuCard.of(widget.profile),
+                      nodes: people,
+                      onTapNode: widget.onOpen),
+                  const SizedBox(height: Sp.md),
+                  Text(
+                      '후광이 밝을수록 오늘 궁합이 좋아요. '
+                      '얼굴을 누르면 자세히, 지도를 누르면 크게 볼 수 있어요.',
+                      style: t.bodySmall),
+                ],
+                if (!asMap)
                 for (final person in people)
                   Semantics(
                       button: true,

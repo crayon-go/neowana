@@ -319,9 +319,23 @@ class DirectoryHarness {
 
   Future<void> ready(WidgetTester tester,
       {Map<String, Map<String, dynamic>> links = const {},
-      Map<String, Map<String, dynamic>> contacts = const {}}) async {
+      Map<String, Map<String, dynamic>> contacts = const {},
+      bool asList = true}) async {
     snapshots.emit(DirectorySnapshots.links, links);
     snapshots.emit(DirectorySnapshots.contacts, contacts);
+    await tester.pumpAndSettle();
+    if (asList) await showList(tester);
+  }
+
+  /// The tab opens on the map; most checks read the list rows.
+  static Future<void> showList(WidgetTester tester) async {
+    final toggle = find.byKey(const ValueKey('inyeon-view-list'));
+    if (toggle.evaluate().isEmpty) return;
+    if (toggle.hitTestable().evaluate().isEmpty) {
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(toggle.hitTestable());
     await tester.pumpAndSettle();
   }
 

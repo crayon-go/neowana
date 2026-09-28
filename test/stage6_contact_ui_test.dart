@@ -319,9 +319,10 @@ void main() {
     expect(find.text('전체 3'), findsOneWidget);
     expect(find.text('정보 확인이 필요한 인연 2명'), findsOneWidget);
     expect(find.text('첫 인연을 추가해 보세요'), findsNothing);
-    expect(find.text('정상지인'), findsOneWidget);
     expect(find.textContaining('기기에 저장된 목록'), findsOneWidget);
     expect(find.textContaining('저장 완료를 뜻하지'), findsOneWidget);
+    await DirectoryHarness.showList(tester);
+    expect(find.text('정상지인'), findsOneWidget);
     expect(find.textContaining('bad-date-private-raw'), findsNothing);
     final issues = find.byType(PersonReadIssueTile);
     await tester.ensureVisible(issues.last);

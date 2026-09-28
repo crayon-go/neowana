@@ -36,40 +36,7 @@ class InyeonMapView extends StatelessWidget {
   /// 지도 얼굴을 누르면 요약 시트를 먼저 띄운다. false면 바로 [onTapNode].
   final bool personSheet;
 
-  static const _mapKey = ValueKey('inyeon-map-graph');
-
   String get _label => centerLabel.trim().isEmpty ? '이름 미설정' : centerLabel;
-
-  void _tapFace(BuildContext context, MapNode node) {
-    if (!personSheet) return onTapNode(node);
-    showInyeonPersonSheet(
-      context,
-      centerLabel: _label,
-      centerCard: centerCard,
-      node: node,
-      onDetail: onTapNode,
-    );
-  }
-
-  Widget _map(BuildContext context, {VoidCallback? onExpand}) =>
-      ConstellationMap(
-        centerLabel: _label,
-        centerCard: centerCard,
-        nodes: nodes,
-        onTapNode: (n) => _tapFace(context, n),
-        onExpand: onExpand,
-      );
-
-  void _expand(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => InyeonTheme.wrap(
-          Builder(builder: (context) => _FullMap(map: _map(context))),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,9 +50,11 @@ class InyeonMapView extends StatelessWidget {
     return SafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final scaled = MediaQuery.textScalerOf(context).scale(16) > 16;
-          final showGraph =
-              !scaled && constraints.maxWidth - 40 >= ConstellationMap.minWidth;
+          final scaled = InyeonMapGraph.textScaled(context);
+          final showGraph = InyeonMapGraph.fits(
+            context,
+            constraints.maxWidth - 40,
+          );
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
               Sp.page,
@@ -113,9 +82,12 @@ class InyeonMapView extends StatelessWidget {
                     ),
                     if (showGraph) ...[
                       const SizedBox(height: Sp.xl),
-                      RepaintBoundary(
-                        key: _mapKey,
-                        child: _map(context, onExpand: () => _expand(context)),
+                      InyeonMapGraph(
+                        centerLabel: centerLabel,
+                        centerCard: centerCard,
+                        nodes: nodes,
+                        onTapNode: onTapNode,
+                        personSheet: personSheet,
                       ),
                       const SizedBox(height: Sp.md),
                       Text(
@@ -178,6 +150,74 @@ class InyeonMapView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 별자리 지도 한 장. 얼굴을 누르면 요약 시트, 빈 곳을 누르면 크게 보기.
+class InyeonMapGraph extends StatelessWidget {
+  const InyeonMapGraph({
+    super.key,
+    required this.centerLabel,
+    required this.centerCard,
+    required this.nodes,
+    required this.onTapNode,
+    this.personSheet = true,
+  });
+
+  final String centerLabel;
+  final SajuCard centerCard;
+  final List<MapNode> nodes;
+  final ValueChanged<MapNode> onTapNode;
+
+  /// 얼굴을 누르면 요약 시트를 먼저 띄운다. false면 바로 [onTapNode].
+  final bool personSheet;
+
+  static const _mapKey = ValueKey('inyeon-map-graph');
+
+  static bool textScaled(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(16) > 16;
+
+  /// 큰 글자이거나 [width]가 좁으면 지도 대신 목록을 보여야 읽힌다.
+  static bool fits(BuildContext context, double width) =>
+      !textScaled(context) && width >= ConstellationMap.minWidth;
+
+  String get _label => centerLabel.trim().isEmpty ? '이름 미설정' : centerLabel;
+
+  void _tapFace(BuildContext context, MapNode node) {
+    if (!personSheet) return onTapNode(node);
+    showInyeonPersonSheet(
+      context,
+      centerLabel: _label,
+      centerCard: centerCard,
+      node: node,
+      onDetail: onTapNode,
+    );
+  }
+
+  Widget _map(BuildContext context, {VoidCallback? onExpand}) =>
+      ConstellationMap(
+        centerLabel: _label,
+        centerCard: centerCard,
+        nodes: nodes,
+        onTapNode: (n) => _tapFace(context, n),
+        onExpand: onExpand,
+      );
+
+  void _expand(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => InyeonTheme.wrap(
+          Builder(builder: (context) => _FullMap(map: _map(context))),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    key: _mapKey,
+    child: _map(context, onExpand: () => _expand(context)),
+  );
 }
 
 class _Hero extends StatelessWidget {

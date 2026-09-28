@@ -120,6 +120,43 @@ void main() {
     await h.finish(tester);
   });
 
+  testWidgets('tab opens on the map; faces open the sheet, list is one tap',
+      (tester) async {
+    await h.mount(tester);
+    await h.ready(tester,
+        links: {'peer': directoryLink(friend)},
+        contacts: {'private': contact.toJson()},
+        asList: false);
+    expect(find.byType(InyeonMapGraph), findsOneWidget);
+    expect(row('peer'), findsNothing);
+    final face = find.byKey(const ValueKey('map-person-peer'));
+    await tester.ensureVisible(face);
+    await tester.pumpAndSettle();
+    await tester.tap(face);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('inyeon-person-sheet')), findsOneWidget);
+    expect(find.byType(RelationDetailScreen), findsNothing);
+    await tester.tapAt(const Offset(195, 20));
+    await tester.pumpAndSettle();
+    await DirectoryHarness.showList(tester);
+    expect(find.byType(InyeonMapGraph), findsNothing);
+    expect(row('peer'), findsOneWidget);
+    expect(row('contact:private'), findsOneWidget);
+    await h.finish(tester);
+  });
+
+  testWidgets('large text skips the map toggle and shows the list', (tester) async {
+    await h.mount(tester, scale: 2);
+    await h.ready(tester,
+        links: {'peer': directoryLink(friend)}, asList: false);
+    expect(find.byKey(const ValueKey('inyeon-view-list')), findsNothing);
+    expect(find.byType(InyeonMapGraph), findsNothing);
+    await tester.scrollUntilVisible(row('peer'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(row('peer'), findsOneWidget);
+    await h.finish(tester);
+  });
+
   testWidgets('name order ignores scores; unnamed last and equal names use IDs',
       (tester) async {
     await h.mount(tester, width: 600);
@@ -241,6 +278,7 @@ void main() {
       h.snapshots
           .emit(DirectorySnapshots.contacts, {'private': contact.toJson()});
       await tester.pumpAndSettle();
+      await DirectoryHarness.showList(tester);
       expect(row('contact:private'), findsOneWidget);
       expect(find.text('인연을 불러오지 못했어요'), findsNothing);
       await h.finish(tester);
@@ -268,7 +306,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(
         tester
-            .widget<TextButton>(find.widgetWithText(TextButton, '지도로 보기'))
+            .widget<TextButton>(find.widgetWithText(TextButton, '해설 보기'))
             .onPressed,
         isNull);
     for (final key in [
@@ -348,7 +386,7 @@ void main() {
     await h.ready(tester,
         links: {'peer': directoryLink(friend)},
         contacts: {'private': contact.toJson()});
-    await tester.tap(find.text('지도로 보기'));
+    await tester.tap(find.text('해설 보기'));
     await tester.pumpAndSettle();
     final map = tester.widget<InyeonMapView>(find.byType(InyeonMapView));
     expect(map.centerLabel, directoryMe.name);
@@ -395,7 +433,7 @@ void main() {
             matching:
                 find.byWidgetPredicate((widget) => widget is StatefulWidget))
         .first);
-    await tester.tap(find.text('지도로 보기'));
+    await tester.tap(find.text('해설 보기'));
     await tester.pumpAndSettle();
     final map = tester.widget<InyeonMapView>(find.byType(InyeonMapView));
 
@@ -459,7 +497,7 @@ void main() {
     expect(valid, directoryLink(friend));
     expect((invalid['card'] as Map)['elements'], [2, 2, 2]);
     expect(h.disk.writes, before);
-    await tester.tap(find.text('지도로 보기'));
+    await tester.tap(find.text('해설 보기'));
     await tester.pumpAndSettle();
     final map = tester.widget<InyeonMapView>(find.byType(InyeonMapView));
     expect(map.nodes.map((node) => node.id), ['peer']);

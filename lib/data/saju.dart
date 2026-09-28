@@ -133,12 +133,11 @@ class OhaengBalance {
   int get total => counts.values.fold(0, (a, b) => a + b);
 
   /// 가장 많은 오행. 동수면 오행 선언 순서(목화토금수)가 앞선 쪽.
-  Ohaeng get strongest => Ohaeng.values
-      .reduce((a, b) => this[a] >= this[b] ? a : b);
+  Ohaeng get strongest =>
+      Ohaeng.values.reduce((a, b) => this[a] >= this[b] ? a : b);
 
   /// 하나도 없는 오행. 명리에서 "없는 오행"은 해설의 핵심 소재다.
-  List<Ohaeng> get missing =>
-      Ohaeng.values.where((e) => this[e] == 0).toList();
+  List<Ohaeng> get missing => Ohaeng.values.where((e) => this[e] == 0).toList();
 
   static OhaengBalance of(Iterable<Pillar> pillars) {
     final counts = {for (final e in Ohaeng.values) e: 0};
@@ -188,21 +187,38 @@ class SajuChart {
   String get animal => year.zhi.animal;
 
   static SajuChart of(Profile profile) => compute(
-        birth: solarBirthOf(profile),
-        birthHour: profile.birthHour,
-      );
+    birth: solarBirthOf(profile),
+    birthHour: profile.birthHour,
+    birthMinute: profile.birthMinute,
+  );
 
   /// 순수 계산 진입점. 테스트가 Profile 없이 부를 수 있게 분리해 둔다.
   ///
   /// [birth]는 **양력** 생년월일이어야 한다.
-  static SajuChart compute({required DateTime birth, int? birthHour}) {
+  static SajuChart compute({
+    required DateTime birth,
+    int? birthHour,
+    int? birthMinute,
+  }) {
     if (birthHour != null) {
       RangeError.checkValueInInterval(birthHour, 0, 23, 'birthHour');
+    }
+    if (birthMinute != null) {
+      if (birthHour == null) {
+        throw ArgumentError.value(birthMinute, 'birthMinute', '시 없이 분만 줄 수 없다');
+      }
+      RangeError.checkValueInInterval(birthMinute, 0, 59, 'birthMinute');
     }
     // 시간을 모르면 정오로 본다. 자정·23시 경계에서 멀어 일주가 흔들리지 않고
     // 절기 경계에 걸릴 확률도 가장 낮다.
     final hour = birthHour ?? 12;
-    final local = DateTime(birth.year, birth.month, birth.day, hour);
+    final local = DateTime(
+      birth.year,
+      birth.month,
+      birth.day,
+      hour,
+      birthMinute ?? 0,
+    );
 
     // 일주·시주 — 적어 낸 벽시계 시각 그대로.
     final localLunar = _lunarOf(local);
@@ -227,13 +243,13 @@ class SajuChart {
   }
 
   static lc.Lunar _lunarOf(DateTime t) => lc.Solar.fromYmdHms(
-        t.year,
-        t.month,
-        t.day,
-        t.hour,
-        t.minute,
-        0,
-      ).getLunar();
+    t.year,
+    t.month,
+    t.day,
+    t.hour,
+    t.minute,
+    0,
+  ).getLunar();
 }
 
 /// 음력으로 입력한 생일을 양력으로 바꾼다. 양력이면 그대로 돌려준다.
@@ -244,7 +260,8 @@ DateTime solarBirthOf(Profile profile) => profile.solarBirth;
 /// 1954-03-21 ~ 1961-08-09 사이 한국은 UTC+8:30을 썼다. 이 구간에 태어난
 /// 사람의 절기 비교를 30분 틀리게 하지 않으려면 필요하다.
 int koreaOffsetMinutes(DateTime local) {
-  final halfHourEra = !local.isBefore(DateTime(1954, 3, 21)) &&
+  final halfHourEra =
+      !local.isBefore(DateTime(1954, 3, 21)) &&
       local.isBefore(DateTime(1961, 8, 10));
   return halfHourEra ? 510 : 540;
 }

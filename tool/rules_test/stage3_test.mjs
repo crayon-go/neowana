@@ -58,6 +58,15 @@ await check('stage3 same-profile migration introduces revision one', async () =>
   assert.deepEqual(after, before);
   await denied(() => updateDoc(ref, metadata(2)));
 });
+await check('stage3 minute boundaries accepted and minute-only change needs next revision', async () => {
+  const a = uid(); const ref = doc(db(a), 'users', a);
+  await setDoc(ref, { ...profile(), birthHour: 5, birthMinute: 0, ...metadata(1) });
+  await denied(() => updateDoc(ref, { birthMinute: 59 }));
+  await updateDoc(ref, { birthMinute: 59, ...metadata(2) });
+  await updateDoc(ref, { birthMinute: null, ...metadata(3) });
+  await updateDoc(ref, { birthHour: null, ...metadata(4) });
+  assert.equal((await getDoc(ref)).data().birthMinute, null);
+});
 await check('stage3 changed-profile migration enforces revision and timestamp', async () => {
   const a = await user(); const ref = doc(db(a), 'users', a);
   await denied(() => updateDoc(ref, { birth: '2001-01-01', ...metadata(2) }));
@@ -154,6 +163,11 @@ for (const [label, fields] of [
   ['hour fraction', { birthHour: 1.5 }],
   ['hour string', { birthHour: '0' }],
   ['hour boolean', { birthHour: false }],
+  ['minute without hour', { birthMinute: 30 }],
+  ['minute negative', { birthHour: 5, birthMinute: -1 }],
+  ['minute overflow', { birthHour: 5, birthMinute: 60 }],
+  ['minute fraction', { birthHour: 5, birthMinute: 1.5 }],
+  ['minute string', { birthHour: 5, birthMinute: '30' }],
 ]) {
   await check(`stage3 date schema rejects ${label} on create and versioned update`, async () => {
     const a = uid(); const ref = doc(db(a), 'users', a);

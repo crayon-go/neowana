@@ -44,6 +44,9 @@ service cloud.firestore {
         && (!('birth' in data) || data.birth is string)
         && (!('birthHour' in data) || data.birthHour == null
           || (data.birthHour is int && data.birthHour >= 0 && data.birthHour <= 23))
+        && (!('birthMinute' in data) || data.birthMinute == null
+          || (data.birthMinute is int && data.birthMinute >= 0 && data.birthMinute <= 59
+            && data.get('birthHour', null) != null))
         && (!('lunar' in data) || data.lunar is bool)
         && (!('leapMonth' in data) || (data.leapMonth is bool
           && (!data.leapMonth || data.get('lunar', false) == true)))
@@ -60,7 +63,7 @@ service cloud.firestore {
     function profileUpdate(before, after) {
       let changed = after.diff(before).affectedKeys();
       let profileChanged = changed.hasAny([
-        'name', 'birth', 'gender', 'birthHour', 'lunar', 'leapMonth',
+        'name', 'birth', 'gender', 'birthHour', 'birthMinute', 'lunar', 'leapMonth',
         'birthTimeNeedsReview', 'card'
       ]);
       let metadataChanged = changed.hasAny(['profileRevision', 'profileUpdatedAt']);

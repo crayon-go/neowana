@@ -28,6 +28,7 @@ const contactProfileFields = [
   'birth',
   'gender',
   'birthHour',
+  'birthMinute',
   'lunar',
   'leapMonth',
   'birthTimeNeedsReview',
