@@ -4,13 +4,24 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/auth_service.dart';
+import '../../core/install_invite.dart';
 import '../../core/inyeon_theme.dart';
+import '../../core/theme.dart';
 import '../../core/prefs.dart';
 import '../../data/profile.dart';
 import '../../data/remote/connection_repo.dart';
 import '../../data/remote/invite_repo.dart';
 import '../../widgets/contact_ui.dart';
+import '../../widgets/ui.dart';
 import '../profile_gate.dart';
+
+/// 링크로 설치하면 코드가 자동으로 들어가고, 이미 앱이 있으면 코드를 직접 입력한다.
+String inviteShareText(String name, String code) =>
+    '$name님이 \'너와 나의 운세\'에 초대했어요.\n'
+    '아래 링크로 설치하면 초대코드가 자동으로 들어가서 '
+    '우리 둘의 궁합과 인연 지도를 바로 볼 수 있어요.\n'
+    '${InstallInvite.storeLink(source: 'invite', invite: code)}\n'
+    '이미 앱이 있다면 인연 탭에서 초대코드 [$code]를 입력해 주세요.';
 
 /// 코드로 연결하고, QR은 선택적으로 표시한다. 앱 내 스캔 기능은 없다.
 class InviteScreen extends StatelessWidget {
@@ -43,6 +54,7 @@ class _InviteScreenState extends State<_InviteContent> {
   bool _sending = false;
   InviteException? _incomplete;
   String? _connectionNotice;
+  bool _fromInstall = false;
 
   @override
   void didChangeDependencies() {
@@ -51,6 +63,11 @@ class _InviteScreenState extends State<_InviteContent> {
       _started = true;
       // An open screen never adopts a later account's identity or invitation.
       _viewerUid = ProfileSessionScope.of(context)?.uid;
+      final invited = InstallInvite.instance.pending.value;
+      if (invited != null) {
+        _codeInput.text = invited;
+        _fromInstall = true;
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _loadCode();
       });
@@ -76,7 +93,14 @@ class _InviteScreenState extends State<_InviteContent> {
       final code =
           await InviteRepo.instance.ensureMyCode(expectedUid: _viewerUid!);
       if (!_canUseInvite) return;
-      setState(() => _myCode = code);
+      setState(() {
+        _myCode = code;
+        if (_fromInstall && _codeInput.text == code) {
+          _codeInput.clear();
+          _fromInstall = false;
+          InstallInvite.instance.consume().ignore();
+        }
+      });
     } on InviteException catch (error) {
       if (_canUseInvite) setState(() => _codeError = contactUserError(error));
     } catch (_) {
@@ -126,10 +150,7 @@ class _InviteScreenState extends State<_InviteContent> {
     setState(() => _sending = true);
     try {
       final result = await SharePlus.instance.share(ShareParams(
-        text: '$name님이 \'너와 나의 운세\'에 초대했어요.\n'
-            '앱에서 초대코드 [$code]를 입력하면 우리 둘의 궁합과 '
-            '인연 지도를 볼 수 있어요.\n'
-            'https://play.google.com/store/apps/details?id=com.mintchoco.neowana',
+        text: inviteShareText(name, code),
         sharePositionOrigin: origin,
       ));
       if (!_canUseInvite) return;
@@ -147,6 +168,7 @@ class _InviteScreenState extends State<_InviteContent> {
     try {
       final owner = await InviteRepo.instance
           .redeem(_codeInput.text, expectedUid: _viewerUid!);
+      InstallInvite.instance.consume().ignore();
       if (!mounted || !_canUseInvite) return;
       if (ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, owner.name);
@@ -341,6 +363,10 @@ class _InviteScreenState extends State<_InviteContent> {
                               counterText: '',
                             ),
                           ),
+                          if (_fromInstall) ...[
+                            const SizedBox(height: Sp.xs),
+                            const Footnote('초대 링크로 설치해서 받은 코드를 넣어 뒀어요. 연결만 누르면 돼요.'),
+                          ],
                           const SizedBox(height: 12),
                           FilledButton(
                             onPressed: _redeeming ? null : _redeem,

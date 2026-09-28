@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/install_invite.dart';
 import '../core/inyeon_theme.dart';
 import '../core/prefs.dart';
 import '../core/profile_session.dart';
@@ -33,7 +34,7 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
-  int _index = 0;
+  int _index = InstallInvite.instance.takeLanding() ? 1 : 0;
 
   /// 기록 탭에 들어올 때마다 새로 만든다 — 홈에서 남긴 적중 답변이
   /// 탭 전환만으로는 갱신되지 않기 때문이다.

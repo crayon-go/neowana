@@ -4,6 +4,7 @@ import '../core/ad_service.dart';
 import '../core/auth_service.dart';
 import '../core/day_key.dart';
 import '../core/firebase_boot.dart';
+import '../core/install_invite.dart';
 import '../core/prefs.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
@@ -15,6 +16,11 @@ import '../widgets/birth_input.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
+
+/// 받은 사람이 이미지만 보고 끝나지 않도록 설치 링크를 붙인다.
+String compatShareText(String me, String partner, int score) =>
+    '$me · $partner 궁합 $score점 — 너와 나의 운세\n'
+    '우리 궁합도 보러 가기 ${InstallInvite.storeLink(source: 'compat_share')}';
 
 /// 궁합.
 ///
@@ -144,7 +150,7 @@ class _CompatScreenState extends State<CompatScreen> {
     final outcome = await shareBoundaryImage(
       boundaryKey: _cardKey,
       fileName: 'neowana_compat_${dayKey(r.date)}_${r.score}',
-      text: '${_myLabel()} · ${_partnerLabel(r)} 궁합 ${r.score}점 — 너와 나의 운세',
+      text: compatShareText(_myLabel(), _partnerLabel(r), r.score),
       sharePositionOrigin: origin,
       isCurrent: isCurrent,
     );

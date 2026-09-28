@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth_service.dart';
 import '../../core/firebase_boot.dart';
+import '../../core/install_invite.dart';
 import '../../core/inyeon_theme.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
@@ -113,14 +114,17 @@ class _DirectoryState extends State<_Directory> {
         await _editContact(uid);
         return;
       }
-      if (choice == 'invite') {
-        final name = await InyeonTheme.push<String>(
-            context, InviteScreen(profile: Prefs.instance.profile!));
-        if (mounted && _canAct(uid) && name != null) _toast('$name님과 연결됐어요.');
-      }
+      if (choice == 'invite') await _openInvite(uid);
     } finally {
       _adding = false;
     }
+  }
+
+  Future<void> _openInvite(String uid) async {
+    if (!_canAct(uid)) return;
+    final name = await InyeonTheme.push<String>(
+        context, InviteScreen(profile: Prefs.instance.profile!));
+    if (mounted && _canAct(uid) && name != null) _toast('$name님과 연결됐어요.');
   }
 
   Future<void> _editContact(String uid, [ManualContact? contact]) async {
@@ -292,6 +296,19 @@ class _DirectoryState extends State<_Directory> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text('로그인하면 지인을 직접 등록하거나 초대코드로 친구와 연결할 수 있어요.'),
+                  ValueListenableBuilder<String?>(
+                      valueListenable: InstallInvite.instance.pending,
+                      builder: (context, invited, _) => invited == null
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: Sp.md),
+                              child: Text(
+                                  '받은 초대코드($invited)가 있어요. 로그인하면 바로 연결할 수 있어요.',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.copyWith(color: AppTheme.gold)),
+                            )),
                   const SizedBox(height: 24),
                   FilledButton(
                       onPressed: () =>
@@ -323,6 +340,23 @@ class _DirectoryState extends State<_Directory> {
         return SafeArea(
             bottom: false,
             child: Column(children: [
+              ValueListenableBuilder<String?>(
+                  valueListenable: InstallInvite.instance.pending,
+                  builder: (context, invited, _) => invited == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                              Sp.page, Sp.sm, Sp.page, 0),
+                          child: EntryTile(
+                            key: const ValueKey('install-invite-card'),
+                            leading: const EmojiBadge('💌'),
+                            title: '받은 초대가 있어요',
+                            subtitle: '$invited 코드로 연결하면 둘의 궁합을 바로 볼 수 있어요',
+                            highlight: true,
+                            accent: true,
+                            onTap: () => _openInvite(user.uid),
+                          ),
+                        )),
               Expanded(
                   child: StreamBuilder<PeopleSnapshot<LinkPerson>>(
                 key: ValueKey(('links', user.uid, _retry)),

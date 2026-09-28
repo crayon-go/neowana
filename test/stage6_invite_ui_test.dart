@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neowana/core/install_invite.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/data/relation_role.dart';
 import 'package:neowana/data/remote/connection_repo.dart';
@@ -42,6 +43,7 @@ void main() {
     session = Stage6Session();
     addTearDown(session.dispose);
     returned = null;
+    addTearDown(InstallInvite.instance.reset);
     db.docs['users/actor'] = {
       ...directoryMe.toJson(),
       'card': SajuCard.of(directoryMe).toJson(),
@@ -143,6 +145,34 @@ void main() {
     expect(returned, peer.name);
     expect(db.docs.containsKey(root), isTrue);
     expect(find.text('화면 열기'), findsOneWidget);
+  });
+
+  testWidgets('install referrer code is prefilled and consumed once connected',
+      (tester) async {
+    await tester.runAsync(() => InstallInvite.instance
+        .capture(read: () async => 'utm_source=invite&invite=$code'));
+    await open(tester);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        code);
+    expect(find.textContaining('초대 링크로 설치해서'), findsOneWidget);
+    await tap(tester, '초대코드로 연결');
+    expect(returned, peer.name);
+    expect(InstallInvite.instance.pending.value, isNull);
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+    expect(Prefs.instance.installInvite, '');
+  });
+
+  testWidgets('own install code is never prefilled', (tester) async {
+    await tester.runAsync(() => InstallInvite.instance
+        .capture(read: () async => 'utm_source=invite&invite=ABCDEF'));
+    await open(tester);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty);
+    expect(find.textContaining('초대 링크로 설치해서'), findsNothing);
+    expect(InstallInvite.instance.pending.value, isNull);
   });
 
   testWidgets(

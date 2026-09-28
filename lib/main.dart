@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'core/ad_service.dart';
 import 'core/consent.dart';
 import 'core/firebase_boot.dart';
+import 'core/install_invite.dart';
 import 'core/notifications.dart';
 import 'core/prefs.dart';
 import 'core/profile_session.dart';
@@ -32,6 +33,7 @@ Future<void> main() async {
   // 저장소는 첫 프레임 전에 준비돼야 한다 (온보딩 여부를 즉시 판단해야 함).
   await Prefs.init();
   await RecordStore.init();
+  unawaited(InstallInvite.instance.capture());
 
   // 실패해도 그냥 지나간다 — 인연 지도만 비활성화되고 나머지는 전부 로컬.
   await FirebaseBoot.init();

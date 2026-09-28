@@ -43,6 +43,9 @@ class InviteRepo {
   static String normalize(String raw) =>
       raw.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
 
+  static bool isValidCode(String code) =>
+      RegExp('^[$_alphabet]{$codeLength}\$').hasMatch(code);
+
   final _issuing = <String, Future<String>>{};
   final _redeeming = <String, Future<LinkPerson>>{};
 
@@ -170,7 +173,7 @@ class InviteRepo {
   /// Returns the current server mirror, never stale invite cards or cache data.
   Future<LinkPerson> redeem(String rawCode, {String? expectedUid}) async {
     final code = normalize(rawCode);
-    if (!RegExp('^[$_alphabet]{$codeLength}\$').hasMatch(code)) {
+    if (!isValidCode(code)) {
       throw const InviteException('초대코드는 6자입니다.');
     }
 

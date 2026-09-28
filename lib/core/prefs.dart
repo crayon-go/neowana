@@ -84,6 +84,8 @@ class Prefs {
   static const _kLastOpen = 'last_open';
   static const _kPartners = 'compat_partners';
   static const _kPartnersImported = 'partners_imported';
+  static const _kInstallInvite = 'install_invite';
+  static const _kInstallInviteLanded = 'install_invite_landed';
 
   // ── 프로필 ─────────────────────────────────────────────────
 
@@ -407,6 +409,18 @@ class Prefs {
   }
 
   Future<void> setNotifyHour(int h) => setNotifyTime(h, notifyMinute);
+
+  // ── 설치 초대 ──────────────────────────────────────────────
+  // 설치 단위 값이라 계정별로 나누지 않는다. null은 확인 전, ''는 없음·사용함.
+
+  String? get installInvite => _values[_kInstallInvite] as String?;
+  Future<void> setInstallInvite(String code) =>
+      _enqueue(() => _write(_kInstallInvite, code));
+
+  bool get installInviteLanded =>
+      _values[_kInstallInviteLanded] as bool? ?? false;
+  Future<void> markInstallInviteLanded() =>
+      _enqueue(() => _write(_kInstallInviteLanded, true));
 
   // ── 연속 출석 ──────────────────────────────────────────────
   //
