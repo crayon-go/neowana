@@ -4,9 +4,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'daily_notice.dart';
 import 'prefs.dart';
 
-/// 한국 시간 기준으로 매일 같은 시각에 반복되는 로컬 알림.
+/// 한국 시간 기준으로 매일 같은 시각에 오는 로컬 알림. 문구는 날마다 다르다.
 class Notifications {
   Notifications._();
   static final instance = Notifications._();
@@ -104,31 +105,73 @@ class Notifications {
           await _plugin.cancelAll();
           return false;
         }
-        await _plugin.zonedSchedule(
-          id: _notificationId,
-          title: '오늘의 운세를 확인해보세요',
-          body: '총운·애정운·금전운을 확인해보세요',
-          scheduledDate: nextDailyTime(
-            now: clock.now(),
-            hour: Prefs.instance.notifyHour,
-            minute: Prefs.instance.notifyMinute,
-          ),
-          notificationDetails: const NotificationDetails(
-            android: AndroidNotificationDetails(
-              _channelId,
-              '오늘의 운세',
-              channelDescription: '매일 오늘의 운세를 알려드립니다',
-              importance: Importance.high,
-              priority: Priority.high,
-            ),
-            iOS: DarwinNotificationDetails(),
-          ),
-          // Inexact delivery can be delayed; no exact-alarm permission is needed.
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: DateTimeComponents.time,
+        final first = nextDailyTime(
+          now: clock.now(),
+          hour: Prefs.instance.notifyHour,
+          minute: Prefs.instance.notifyMinute,
         );
+        // iOS calendar triggers ignore the start date, so a repeating fallback
+        // would double up with the per-day batch there.
+        if (android == null) {
+          await _schedule(_notificationId, genericNotice, first, repeat: true);
+          return true;
+        }
+        final me = Prefs.instance.profile;
+        for (var i = 0; i < batchDays; i++) {
+          final at = _addDays(first, i);
+          final date = DateTime(at.year, at.month, at.day);
+          await _schedule(
+              _dayId(date), dailyNotice(me: me, people: _people, date: date), at);
+        }
+        await _schedule(
+            _notificationId, genericNotice, _addDays(first, batchDays),
+            repeat: true);
         return true;
       });
+
+  /// 앱을 열 때마다 다시 채운다. 그 사이 안 열면 반복 기본 문구가 이어받는다.
+  static const batchDays = 14;
+
+  // Date-keyed IDs: a partial failure leaves older entries on their own dates
+  // instead of duplicating a day.
+  static int _dayId(DateTime date) =>
+      1100 +
+      (DateTime.utc(date.year, date.month, date.day).millisecondsSinceEpoch ~/
+              Duration.millisecondsPerDay) %
+          batchDays;
+
+  static tz.TZDateTime _addDays(tz.TZDateTime t, int days) => tz.TZDateTime(
+      t.location, t.year, t.month, t.day + days, t.hour, t.minute);
+
+  List<NoticePerson> _people = const [];
+
+  /// 다음 [scheduleDaily]부터 문구에 반영할 인연. 계정이 바뀌면 빈 목록으로 비운다.
+  void setPeople(List<NoticePerson> people) =>
+      _people = List.unmodifiable(people);
+
+  Future<void> _schedule(int id, NoticeCopy copy, tz.TZDateTime at,
+          {bool repeat = false}) =>
+      _plugin.zonedSchedule(
+        id: id,
+        title: copy.title,
+        body: copy.body,
+        scheduledDate: at,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channelId,
+            '오늘의 운세',
+            channelDescription: '매일 오늘의 운세를 알려드립니다',
+            importance: Importance.high,
+            priority: Priority.high,
+            // Names can appear; secure lock screens hide it if the user chose so.
+            visibility: NotificationVisibility.private,
+          ),
+          iOS: DarwinNotificationDetails(),
+        ),
+        // Inexact delivery can be delayed; no exact-alarm permission is needed.
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: repeat ? DateTimeComponents.time : null,
+      );
 
   // Call the plugin directly inside queued operations to avoid queue recursion.
   Future<void> cancelAll() => _enqueue(() async {

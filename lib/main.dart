@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -10,6 +11,8 @@ import 'core/analytics.dart';
 import 'core/consent.dart';
 import 'core/firebase_boot.dart';
 import 'core/install_invite.dart';
+import 'core/daily_notice.dart';
+import 'core/notice_people.dart';
 import 'core/notifications.dart';
 import 'core/prefs.dart';
 import 'core/profile_session.dart';
@@ -88,6 +91,7 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     _session?.addListener(_sessionChanged);
     _uid = _session?.uid;
     if (_session != null) unawaited(_session.start());
+    if (_uid != null) unawaited(_syncNotices());
   }
 
   @override
@@ -108,6 +112,38 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
       Today.instance.refresh();
       Today.instance.scheduleMidnightTick();
       unawaited(_session?.refresh());
+      final loaded = _noticesLoadedAt;
+      if (_uid != null &&
+          (loaded == null ||
+              clock.now().difference(loaded) > const Duration(minutes: 30))) {
+        unawaited(_syncNotices());
+      }
+    }
+  }
+
+  int _noticeGeneration = 0;
+  DateTime? _noticesLoadedAt;
+
+  /// 알림 문구에 인연 이름을 넣으려고 목록을 한 번 읽는다. 실패하면 운세 문구만 쓴다.
+  Future<void> _syncNotices() async {
+    final token = ++_noticeGeneration;
+    final uid = _uid;
+    var people = const <NoticePerson>[];
+    if (uid != null && FirebaseBoot.ready) {
+      try {
+        people =
+            await fetchNoticePeople(uid).timeout(const Duration(seconds: 15));
+      } catch (_) {
+        debugPrint('알림용 인연 목록을 읽지 못했어요.');
+      }
+    }
+    if (!mounted || token != _noticeGeneration) return;
+    _noticesLoadedAt = clock.now();
+    Notifications.instance.setPeople(people);
+    try {
+      await Notifications.instance.scheduleDaily();
+    } catch (_) {
+      debugPrint('알림 예약 확인 실패: 앱은 계속 사용할 수 있어요.');
     }
   }
 
@@ -153,6 +189,7 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
   void _sessionChanged() {
     if (_uid != _session?.uid) {
       _uid = _session?.uid;
+      unawaited(_syncNotices());
       final token = ++_accountGeneration;
       _resettingNavigation = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {

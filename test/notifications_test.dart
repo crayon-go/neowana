@@ -6,9 +6,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neowana/core/daily_notice.dart';
 import 'package:neowana/core/notifications.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/data/profile.dart';
+import 'package:neowana/data/saju_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -156,38 +158,88 @@ void main() {
   });
 
   test(
-      'fixed generic KST schedule overwrites same ID and failure never cancels',
+      'Android schedules 14 dated copies then a generic repeat; failure never cancels',
       () async {
     await Prefs.instance.saveProfile(Profile(
-      name: 'private-name',
+      name: '지수',
       birth: DateTime(2000, 1, 1),
       gender: Gender.unspecified,
     ));
-    expect(Prefs.instance.profile!.name, 'private-name');
     await Prefs.instance.setNotifyTime(8, 35);
     await withClock(Clock.fixed(DateTime.utc(2026, 9, 21, 23, 34)), () async {
       expect(await notifications.scheduleDaily(), isTrue);
     });
-    final args = calls.last.arguments as Map;
-    expect(args['id'], 1001);
-    expect(args['title'], '오늘의 운세를 확인해보세요');
-    expect(args['body'], '총운·애정운·금전운을 확인해보세요');
-    expect(args['timeZoneName'], 'Asia/Seoul');
-    expect(args['scheduledDateTime'], '2026-09-22T08:35:00');
-    expect(args['matchDateTimeComponents'], DateTimeComponents.time.index);
-    expect((args['platformSpecifics'] as Map)['scheduleMode'],
-        'inexactAllowWhileIdle');
+    final scheduled = [
+      for (final c in calls.where((c) => c.method == 'zonedSchedule'))
+        c.arguments as Map
+    ];
+    expect(scheduled, hasLength(Notifications.batchDays + 1));
+    for (var i = 0; i < Notifications.batchDays; i++) {
+      final args = scheduled[i];
+      final date = DateTime(2026, 9, 22 + i);
+      final copy = dailyNotice(
+          me: Prefs.instance.profile, people: const [], date: date);
+      expect(args['title'], copy.title);
+      expect(args['body'], copy.body);
+      expect(args['title'], startsWith('지수님, 오늘 총운 '));
+      expect(args['timeZoneName'], 'Asia/Seoul');
+      expect(args['scheduledDateTime'],
+          '${date.toIso8601String().substring(0, 10)}T08:35:00');
+      expect(args['matchDateTimeComponents'], isNull);
+      expect((args['platformSpecifics'] as Map)['scheduleMode'],
+          'inexactAllowWhileIdle');
+    }
+    expect(scheduled.take(Notifications.batchDays).map((a) => a['id']).toSet(),
+        hasLength(Notifications.batchDays));
+    expect(scheduled.map((a) => a['body']).toSet().length, greaterThan(3));
+    final fallback = scheduled.last;
+    expect(fallback['id'], 1001);
+    expect(fallback['title'], genericNotice.title);
+    expect(fallback['scheduledDateTime'], '2026-10-06T08:35:00');
+    expect(fallback['matchDateTimeComponents'], DateTimeComponents.time.index);
+
+    final ids = scheduled.map((a) => a['id']).toList();
     replies['zonedSchedule'] = (_) => throw PlatformException(code: 'failed');
     await expectLater(
         notifications.scheduleDaily(), throwsA(isA<PlatformException>()));
     replies['zonedSchedule'] = (_) => null;
-    expect(await notifications.scheduleDaily(), isTrue);
+    calls.clear();
+    await withClock(Clock.fixed(DateTime.utc(2026, 9, 21, 23, 34)), () async {
+      expect(await notifications.scheduleDaily(), isTrue);
+    });
     expect(calls.where((c) => c.method == 'cancelAll'), isEmpty);
     expect(
         calls
             .where((c) => c.method == 'zonedSchedule')
             .map((c) => (c.arguments as Map)['id']),
-        [1001, 1001, 1001]);
+        ids);
+  });
+
+  test('people set for notices reach the scheduled copy', () async {
+    final me = Profile(
+        name: '지수', birth: DateTime(1990, 5, 3), gender: Gender.female);
+    await Prefs.instance.saveProfile(me);
+    final people = [
+      for (var i = 0; i < 5; i++)
+        NoticePerson(
+          name: '친구$i',
+          card: SajuCard.of(Profile(
+              name: '친구$i',
+              birth: DateTime(1985 + i * 3, 1 + i * 2, 5 + i * 5),
+              gender: Gender.male)),
+          pairKey: 'p$i',
+        ),
+    ];
+    notifications.setPeople(people);
+    await withClock(Clock.fixed(DateTime.utc(2026, 9, 21, 23, 34)), () async {
+      expect(await notifications.scheduleDaily(), isTrue);
+    });
+    final titles = [
+      for (final c in calls.where((c) => c.method == 'zonedSchedule'))
+        (c.arguments as Map)['title'] as String
+    ];
+    expect(titles.where((t) => t.contains('님과 궁합')), isNotEmpty);
+    expect(titles.where((t) => t.contains('총운')), isNotEmpty);
   });
 
   test('queued schedule/cancel reads latest settings and rapid off wins',
@@ -195,7 +247,7 @@ void main() {
     final entered = Completer<void>();
     final scheduled = Completer<void>();
     replies['zonedSchedule'] = (_) {
-      entered.complete();
+      if (!entered.isCompleted) entered.complete();
       return scheduled.future;
     };
     final first = notifications.scheduleDaily();
@@ -213,7 +265,7 @@ void main() {
     expect(calls.map((c) => c.method), [
       'initialize',
       'areNotificationsEnabled',
-      'zonedSchedule',
+      for (var i = 0; i <= Notifications.batchDays; i++) 'zonedSchedule',
       'cancelAll',
       'cancelAll',
       'cancelAll',

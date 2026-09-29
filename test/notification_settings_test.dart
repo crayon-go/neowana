@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:neowana/core/notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/firebase_boot.dart';
 import 'package:neowana/core/prefs.dart';
@@ -105,6 +106,9 @@ void main() {
     await Prefs.init();
   });
 
+  // One scheduling pass: the dated batch plus the repeating fallback.
+  const batch = Notifications.batchDays + 1;
+
   List<MethodCall> methodCalls(String method) =>
       calls.where((call) => call.method == method).toList();
 
@@ -156,10 +160,11 @@ void main() {
     expect(Prefs.instance.notifyMinute, 35);
     expect(await preferences.persisted(timeKey), 9 * 60 + 35);
     expect(find.text('오전 9시 35분 · 한국시간'), findsOneWidget);
-    final args = methodCalls('zonedSchedule').single.arguments as Map;
+    final args = methodCalls('zonedSchedule').first.arguments as Map;
     final date = DateTime.parse(args['scheduledDateTime'] as String);
     expect((date.hour, date.minute, date.second), (9, 35, 0));
     expect(args['timeZoneName'], 'Asia/Seoul');
+    expect(methodCalls('zonedSchedule'), hasLength(batch));
     expect(methodCalls('requestNotificationsPermission'), isEmpty);
     expect(methodCalls('cancelAll'), isEmpty);
 
@@ -169,7 +174,7 @@ void main() {
         const TimeOfDay(hour: 9, minute: 35));
     await tester.runAsync(() async => Navigator.pop(tester.element(dialog)));
     await tester.pumpAndSettle();
-    expect(methodCalls('zonedSchedule'), hasLength(1));
+    expect(methodCalls('zonedSchedule'), hasLength(batch));
     expect(toggle(tester).onChanged, isNotNull);
   });
 
@@ -193,7 +198,7 @@ void main() {
     await tap(tester, retry);
     expect(Prefs.instance.notifyEnabled, isTrue);
     expect(toggle(tester).value, isTrue);
-    expect(methodCalls('zonedSchedule'), hasLength(1));
+    expect(methodCalls('zonedSchedule'), hasLength(batch));
   });
 
   testWidgets('schedule failure restores saved UI and needs explicit retry',
@@ -230,7 +235,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(methodCalls('zonedSchedule'), hasLength(1));
     await tap(tester, retry);
-    expect(methodCalls('zonedSchedule'), hasLength(2));
+    expect(methodCalls('zonedSchedule'), hasLength(1 + batch));
     expect(methodCalls('requestNotificationsPermission'), hasLength(1));
     expect(methodCalls('cancelAll'), isEmpty);
     expect(find.text(error), findsNothing);
@@ -268,7 +273,7 @@ void main() {
     await tap(tester, retry);
     expect(Prefs.instance.notifyHour, 9);
     expect(Prefs.instance.notifyMinute, 35);
-    expect(methodCalls('zonedSchedule'), hasLength(1));
+    expect(methodCalls('zonedSchedule'), hasLength(batch));
   });
 
   testWidgets('turning notifications off cancels exactly once without prompt',

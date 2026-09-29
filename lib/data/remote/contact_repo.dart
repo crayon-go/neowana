@@ -102,6 +102,9 @@ class ContactRepo {
       .snapshots(includeMetadataChanges: true)
       .map(PeopleSnapshot.fromContacts);
 
+  Future<PeopleSnapshot<ManualContact>> fetch(String expectedUid) async =>
+      PeopleSnapshot.fromContacts(await _col(expectedUid).get());
+
   Future<ContactWriteResult> add(Profile p,
       {required String creationId, required String expectedUid}) async {
     if (!p.isValid) throw FormatException(p.validationError!);

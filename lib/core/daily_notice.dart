@@ -1,0 +1,74 @@
+import '../data/fortune_engine.dart';
+import '../data/profile.dart';
+import '../data/relation_role.dart';
+import '../data/saju_card.dart';
+
+/// 알림 문구에 쓸 인연 한 명. [pairKey]는 인연 화면과 같은 값을 써야 문구가 일치한다.
+class NoticePerson {
+  const NoticePerson({
+    required this.name,
+    required this.card,
+    required this.pairKey,
+  });
+
+  final String name;
+  final SajuCard card;
+  final String pairKey;
+}
+
+typedef NoticeCopy = ({String title, String body});
+
+const genericNotice = (title: '오늘의 운세를 확인해보세요', body: '총운·애정운·금전운을 확인해보세요');
+
+/// 인연 문구에 올릴 최소 궁합 점수. 낮은 점수를 알림으로 보내면 열어볼 이유가 없다.
+const noticeMinScore = 70;
+
+int _epochDay(DateTime d) =>
+    DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/
+    Duration.millisecondsPerDay;
+
+/// [date] 하루치 알림 문구. 같은 입력이면 항상 같은 문구가 나온다.
+///
+/// 한 쌍의 궁합 점수는 날마다 거의 안 변해서 최고점만 고르면 매일 같은 사람이 뜬다.
+/// 그래서 인연 문구는 격일로, 기준을 넘는 사람을 돌아가며 올린다.
+NoticeCopy dailyNotice({
+  required Profile? me,
+  required List<NoticePerson> people,
+  required DateTime date,
+}) {
+  if (me == null || !me.isValid) return genericNotice;
+  final day = _epochDay(date);
+  if (day.isOdd && people.isNotEmpty) {
+    final mine = SajuCard.of(me);
+    final candidates = [
+      for (final p in [
+        ...people,
+      ]..sort((a, b) => a.pairKey.compareTo(b.pairKey)))
+        (
+          person: p,
+          relation: dailyRelationOf(
+            me: mine,
+            other: p.card,
+            pairKey: p.pairKey,
+            date: date,
+          ),
+        ),
+    ].where((c) => !c.relation.caution && c.relation.score >= noticeMinScore);
+    if (candidates.isNotEmpty) {
+      final list = candidates.toList();
+      final pick = list[(day ~/ 2) % list.length];
+      return (
+        title: '오늘 ${pick.person.name}님과 궁합 ${pick.relation.score}점',
+        body: '${pick.relation.roleLabel} · ${pick.relation.line}',
+      );
+    }
+  }
+  final fortune = const FortuneEngine().generate(me, date);
+  final name = me.name.trim();
+  return (
+    title: name.isEmpty
+        ? '오늘 총운 ${fortune.total}점'
+        : '$name님, 오늘 총운 ${fortune.total}점',
+    body: fortune.headline,
+  );
+}
