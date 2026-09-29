@@ -173,6 +173,43 @@ class Notifications {
         matchDateTimeComponents: repeat ? DateTimeComponents.time : null,
       );
 
+  static const _connectionChannel = AndroidNotificationChannel(
+    'connections',
+    '인연 연결',
+    description: '친구가 내 초대로 연결되면 알려드립니다',
+    importance: Importance.high,
+  );
+  static const _connectionId = 1200;
+
+  /// 서버 푸시가 앱이 꺼져 있을 때 쓸 채널. 앱 설정에서 따로 끌 수 있다.
+  Future<void> ensureConnectionChannel() async {
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(_connectionChannel);
+  }
+
+  /// 앱이 켜져 있으면 시스템이 푸시를 띄우지 않으므로 직접 보여준다.
+  Future<void> showConnection(String? title, String? body) async {
+    if (!_supported) return;
+    await init();
+    await _plugin.show(
+      id: _connectionId,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _connectionChannel.id,
+          _connectionChannel.name,
+          channelDescription: _connectionChannel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+          visibility: NotificationVisibility.private,
+        ),
+      ),
+    );
+  }
+
   // Call the plugin directly inside queued operations to avoid queue recursion.
   Future<void> cancelAll() => _enqueue(() async {
         if (_supported) await _plugin.cancelAll();

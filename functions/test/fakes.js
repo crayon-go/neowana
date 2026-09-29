@@ -7,6 +7,7 @@ const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 class Reference {
   constructor(db, path) { this.db = db; this.path = path; this.id = path.split('/').at(-1); }
   collection(name) { return new Query(this.db, `${this.path}/${name}`); }
+  async get() { return this.db.read(this); }
 }
 
 class Snapshot {

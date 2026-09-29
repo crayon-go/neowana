@@ -92,7 +92,9 @@ test('deletes all known data, including one-sided and parentless legacy mirrors 
   f.db.seed('connections/no-own-mirror', { uids: ['target', 'friend'] });
   f.db.seed('inviteCodes/OLD', { ownerUid: 'target' });
   f.db.seed('inviteCodes/NEW', { ownerUid: 'target' });
+  f.db.seed('pushTokens/target', { tokens: ['device'] });
   const survivors = {
+    'pushTokens/friend': { tokens: ['other device'] },
     'users/friend': { private: 'other original' },
     'users/friend/links/unrelated': { private: 'other snapshot' },
     'groups/example/links/target': {},

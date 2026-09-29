@@ -16,6 +16,7 @@ import 'core/notice_people.dart';
 import 'core/notifications.dart';
 import 'core/prefs.dart';
 import 'core/profile_session.dart';
+import 'core/push_tokens.dart';
 import 'core/record_store.dart';
 import 'core/theme.dart';
 import 'core/today.dart';
@@ -91,7 +92,10 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     _session?.addListener(_sessionChanged);
     _uid = _session?.uid;
     if (_session != null) unawaited(_session.start());
-    if (_uid != null) unawaited(_syncNotices());
+    if (_uid != null) {
+      unawaited(_syncNotices());
+      unawaited(_attachPush());
+    }
   }
 
   @override
@@ -125,6 +129,14 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
   DateTime? _noticesLoadedAt;
 
   /// 알림 문구에 인연 이름을 넣으려고 목록을 한 번 읽는다. 실패하면 운세 문구만 쓴다.
+  Future<void> _attachPush() async {
+    try {
+      await PushTokens.instance.attach(_uid);
+    } catch (e) {
+      debugPrint('push token: $e');
+    }
+  }
+
   Future<void> _syncNotices() async {
     final token = ++_noticeGeneration;
     final uid = _uid;
@@ -190,6 +202,7 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     if (_uid != _session?.uid) {
       _uid = _session?.uid;
       unawaited(_syncNotices());
+      unawaited(_attachPush());
       final token = ++_accountGeneration;
       _resettingNavigation = true;
       WidgetsBinding.instance.addPostFrameCallback((_) async {

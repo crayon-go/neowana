@@ -6,6 +6,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import 'push_tokens.dart';
+
 /// 로그인. 인연 지도에서만 필요하므로 앱 시작이 아니라 인연 탭 진입 시
 /// 처음 쓰인다. 익명 인증을 쓰지 않는 이유: 서버에 뭔가를 쓰기 전에는
 /// 계정이 필요 없고, 쓰기 시작한 뒤에는 재설치해도 연결을 되찾을 수 있는
@@ -86,6 +88,7 @@ class AuthService {
 
   Future<void> signOut({String? expectedUid}) async {
     if (expectedUid != null) requireUser(expectedUid);
+    if (PushTokens.instance.attached) await PushTokens.instance.detach();
     try {
       await _auth.signOut();
     } finally {

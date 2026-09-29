@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/analytics.dart';
 import '../../core/auth_service.dart';
 import '../../core/install_invite.dart';
+import '../../core/notifications.dart';
 import '../../core/inyeon_theme.dart';
 import '../../core/theme.dart';
 import '../../core/prefs.dart';
@@ -158,6 +159,10 @@ class _InviteScreenState extends State<_InviteContent> {
       if (result.status == ShareResultStatus.success) {
         Analytics.share('invite');
         _toast('초대코드를 공유했어요');
+        // Ask now so the "friend connected" push can actually be shown.
+        Notifications.instance
+            .requestPermission()
+            .then<void>((_) {}, onError: (Object _) {});
       }
     } catch (_) {
       _toast('초대코드를 보내지 못했어요. 다시 시도해 주세요.');

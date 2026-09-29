@@ -220,6 +220,7 @@ export function createDeletionService({ db, auth, clock = Date.now,
           const now = clock();
           // Root deletion and completion are atomic, and happen only after Auth success.
           tx.delete(db.collection('users').doc(uid));
+          tx.delete(db.collection('pushTokens').doc(uid));
           tx.update(ref, {
             status: 'completed', phase: 'completed', cursor: null,
             completedAt: new Date(now), expiresAt: new Date(now + limits.retentionMs),

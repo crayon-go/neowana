@@ -48,6 +48,7 @@ try {
   await check('map denied after disconnect', () => denied(() => getDocs(collection(db(b), 'users', a, 'links'))));
   await import('./stage2_test.mjs');
   await import('./stage3_test.mjs');
+  await import('./stage7_push_test.mjs');
 } finally {
   await finish();
 }

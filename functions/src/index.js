@@ -1,12 +1,14 @@
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { logger } from 'firebase-functions';
 import { createDeletionService, DeletionError, failureCode } from './deletion.js';
+import { createConnectionNotice } from './connection-notice.js';
 import { emulatorOptions } from './emulator-safety.js';
 
 const local = process.env.FUNCTIONS_EMULATOR === 'true'
@@ -57,5 +59,24 @@ export const retryAccountDeletions = onSchedule({
   } catch (error) {
     logFailure(failureCode(error));
     throw new Error('account-deletion-retry-failed');
+  }
+});
+
+const notifyConnection = createConnectionNotice({ db: getFirestore(), messaging: getMessaging() });
+
+// A missed notice is not worth a duplicate, so failures are not retried.
+export const notifyInviterOnConnection = onDocumentCreated({
+  document: 'connections/{id}', region, retry: false,
+  timeoutSeconds: 30, memory: '256MiB', maxInstances: 2, concurrency: 8,
+  ...(!local ? { serviceAccount: 'neowana-push@neowana-2b09b.iam.gserviceaccount.com' } : {}),
+}, async (event) => {
+  try {
+    const outcome = await notifyConnection(event.data?.data());
+    logger.info('connection-notice', { outcome });
+  } catch (error) {
+    const code = String(error?.code ?? '');
+    logger.error('connection-notice-failure', {
+      code: code.startsWith('messaging/') ? code : failureCode(error),
+    });
   }
 });

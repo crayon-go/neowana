@@ -232,6 +232,18 @@ service cloud.firestore {
       allow delete: if signedIn() && activeAfter(request.auth.uid) && resource.data.ownerUid == request.auth.uid;
     }
 
+    // Device tokens are read only by Functions.
+    match /pushTokens/{uid} {
+      allow read: if false;
+      allow create, update: if signedIn() && request.auth.uid == uid && activeAfter(uid)
+        && request.resource.data.keys().hasAll(['tokens', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['tokens', 'updatedAt'])
+        && request.resource.data.tokens is list
+        && request.resource.data.tokens.size() <= 10
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     match /connections/{id} {
       allow read: if signedIn() && active(request.auth.uid) && request.auth.uid in resource.data.uids;
       allow create: if signedIn()
