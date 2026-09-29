@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/ad_service.dart';
+import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/day_key.dart';
 import '../core/firebase_boot.dart';
@@ -62,6 +63,7 @@ class _CompatScreenState extends State<CompatScreen> {
     );
     await Prefs.instance.rememberPartner(partner);
     if (!mounted) return;
+    Analytics.log('compat_view');
     setState(() {
       _recent = Prefs.instance.partners;
       _result = result;
@@ -158,6 +160,7 @@ class _CompatScreenState extends State<CompatScreen> {
     final current = isCurrent();
     if (!mounted) return;
     setState(() => _sharing = false);
+    if (outcome == ShareOutcome.shared) Analytics.share('compat');
     if (!current) return;
     if (outcome == ShareOutcome.failed) {
       ScaffoldMessenger.of(context).showSnackBar(

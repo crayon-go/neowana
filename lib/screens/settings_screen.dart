@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/consent.dart';
 import '../core/firebase_boot.dart';
@@ -30,6 +31,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late bool _notify = Prefs.instance.notifyEnabled;
+  late bool _analytics = Prefs.instance.analyticsEnabled;
   late int _hour = Prefs.instance.notifyHour;
   late int _minute = Prefs.instance.notifyMinute;
   bool _notificationBusy = false;
@@ -429,6 +431,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: '맞춤 광고 동의를 변경할 수 있어요',
               onTap: ConsentManager.showPrivacyOptions,
             ),
+          SwitchListTile(
+            value: _analytics,
+            activeThumbColor: AppTheme.gold,
+            title: const Text('이용 통계 보내기'),
+            subtitle: const Text('이름·생년월일 없이 어떤 기능을 쓰는지만 보내요'),
+            onChanged: (v) {
+              setState(() => _analytics = v);
+              Analytics.setEnabled(v).ignore();
+            },
+          ),
           const _Row(title: '버전', subtitle: '1.0.0'),
 
           const SizedBox(height: Sp.xxl),
@@ -438,7 +450,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               '본 서비스에서 제공하는 운세·타로·인연 지도 결과는 엔터테인먼트 목적의 '
               '콘텐츠이며, 어떠한 사실이나 미래도 보장하지 않습니다. '
               '로그인 없이 입력한 운세 정보와 기록은 앱에서 Firebase 서버로 '
-              '업로드하지 않으며, 광고 SDK 통신과 기기 백업은 별도입니다. '
+              '업로드하지 않으며, 광고·이용 통계 SDK 통신과 기기 백업은 별도입니다. '
               '자세한 내용은 개인정보처리방침을 확인해 주세요.',
             ),
           ),

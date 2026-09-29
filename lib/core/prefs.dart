@@ -86,6 +86,7 @@ class Prefs {
   static const _kPartnersImported = 'partners_imported';
   static const _kInstallInvite = 'install_invite';
   static const _kInstallInviteLanded = 'install_invite_landed';
+  static const _kAnalyticsEnabled = 'analytics_enabled';
 
   // ── 프로필 ─────────────────────────────────────────────────
 
@@ -421,6 +422,12 @@ class Prefs {
       _values[_kInstallInviteLanded] as bool? ?? false;
   Future<void> markInstallInviteLanded() =>
       _enqueue(() => _write(_kInstallInviteLanded, true));
+
+  // ── 이용 통계 ──────────────────────────────────────────────
+
+  bool get analyticsEnabled => _values[_kAnalyticsEnabled] as bool? ?? true;
+  Future<void> setAnalyticsEnabled(bool on) =>
+      _enqueue(() => _write(_kAnalyticsEnabled, on));
 
   // ── 연속 출석 ──────────────────────────────────────────────
   //

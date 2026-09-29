@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/analytics.dart';
 import '../core/install_invite.dart';
 import '../core/inyeon_theme.dart';
 import '../core/prefs.dart';
@@ -39,6 +40,14 @@ class _RootShellState extends State<RootShell> {
   /// 기록 탭에 들어올 때마다 새로 만든다 — 홈에서 남긴 적중 답변이
   /// 탭 전환만으로는 갱신되지 않기 때문이다.
   Key _recordKey = UniqueKey();
+
+  static const _screens = ['today', 'inyeon', 'record'];
+
+  @override
+  void initState() {
+    super.initState();
+    Analytics.screen(_screens[_index]);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +109,7 @@ class _RootShellState extends State<RootShell> {
             selectedIndex: _index,
             onDestinationSelected: (i) => setState(() {
               if (i == 2 && _index != 2) _recordKey = UniqueKey();
+              if (i != _index) Analytics.screen(_screens[i]);
               _index = i;
             }),
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,

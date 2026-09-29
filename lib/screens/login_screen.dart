@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
@@ -30,11 +31,12 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _run(Future<void> Function() flow) async {
+  Future<void> _run(String method, Future<void> Function() flow) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
       await flow();
+      Analytics.login(method);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, true);
       }
@@ -61,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _toast('이메일과 비밀번호를 입력해 주세요.');
       return;
     }
-    await _run(() async {
+    await _run(register ? 'email_register' : 'email', () async {
       register
           ? await AuthService.instance.registerWithEmail(email, password)
           : await AuthService.instance.signInWithEmail(email, password);
@@ -118,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
               icon: Icons.g_mobiledata_rounded,
               onPressed: _busy
                   ? null
-                  : () => _run(() => AuthService.instance.signInWithGoogle()),
+                  : () => _run('google', AuthService.instance.signInWithGoogle),
             ),
             if (Platform.isIOS) ...[
               const SizedBox(height: Sp.md),
@@ -127,7 +129,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 icon: Icons.apple_rounded,
                 onPressed: _busy
                     ? null
-                    : () => _run(() => AuthService.instance.signInWithApple()),
+                    : () => _run('apple', AuthService.instance.signInWithApple),
               ),
             ],
             if (AuthService.kakaoEnabled) ...[
@@ -137,7 +139,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 icon: Icons.chat_bubble_rounded,
                 onPressed: _busy
                     ? null
-                    : () => _run(() => AuthService.instance.signInWithKakao()),
+                    : () => _run('kakao', AuthService.instance.signInWithKakao),
               ),
             ],
             const SizedBox(height: Sp.xxl),

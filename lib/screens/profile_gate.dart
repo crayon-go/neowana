@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/firebase_boot.dart';
 import '../core/prefs.dart';
@@ -128,6 +129,7 @@ class _ProfileGateState extends State<ProfileGate> {
               initial: _initial,
               onSave: _saveCallback,
               onDone: () {
+                Analytics.log('onboarding_complete');
                 if (!mounted) return;
                 setState(() {
                   _editing = false;

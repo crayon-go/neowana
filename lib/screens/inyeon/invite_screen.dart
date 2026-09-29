@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/analytics.dart';
 import '../../core/auth_service.dart';
 import '../../core/install_invite.dart';
 import '../../core/inyeon_theme.dart';
@@ -154,7 +155,10 @@ class _InviteScreenState extends State<_InviteContent> {
         sharePositionOrigin: origin,
       ));
       if (!_canUseInvite) return;
-      if (result.status == ShareResultStatus.success) _toast('초대코드를 공유했어요');
+      if (result.status == ShareResultStatus.success) {
+        Analytics.share('invite');
+        _toast('초대코드를 공유했어요');
+      }
     } catch (_) {
       _toast('초대코드를 보내지 못했어요. 다시 시도해 주세요.');
     } finally {
@@ -168,6 +172,7 @@ class _InviteScreenState extends State<_InviteContent> {
     try {
       final owner = await InviteRepo.instance
           .redeem(_codeInput.text, expectedUid: _viewerUid!);
+      Analytics.log('invite_redeem', {'from_install': _fromInstall ? 1 : 0});
       InstallInvite.instance.consume().ignore();
       if (!mounted || !_canUseInvite) return;
       if (ModalRoute.of(context)?.isCurrent == true) {

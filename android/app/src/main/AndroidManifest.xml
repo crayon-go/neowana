@@ -46,6 +46,18 @@
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-7394067648690237~7866785214"/>
 
+        <!-- 이용 통계는 Analytics.init()이 배포 빌드·설정 허용일 때만 켠다.
+             광고 ID는 통계에 쓰지 않는다(Play 광고 ID 선언 목적은 광고만). -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false"/>
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false"/>
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false"/>
+
         <!-- 예약 알림을 재부팅 후에도 복원한다 -->
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"

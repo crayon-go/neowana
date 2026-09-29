@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart';
 
 import 'core/ad_service.dart';
+import 'core/analytics.dart';
 import 'core/consent.dart';
 import 'core/firebase_boot.dart';
 import 'core/install_invite.dart';
@@ -37,6 +38,7 @@ Future<void> main() async {
 
   // 실패해도 그냥 지나간다 — 인연 지도만 비활성화되고 나머지는 전부 로컬.
   await FirebaseBoot.init();
+  unawaited(Analytics.init());
 
   // Reconcile existing schedules without prompting or blocking the first frame.
   unawaited(Notifications.instance

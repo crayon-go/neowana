@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neowana/core/analytics.dart';
 import 'package:neowana/core/install_invite.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/data/relation_role.dart';
@@ -31,6 +32,7 @@ void main() {
   const other = 'users/peer/links/actor';
   const code = 'GHJKLM';
   String? returned;
+  late List<List<Object>> events;
 
   setUpAll(identity.install);
   tearDownAll(() => identity.auth.changes.close());
@@ -44,6 +46,10 @@ void main() {
     addTearDown(session.dispose);
     returned = null;
     addTearDown(InstallInvite.instance.reset);
+    events = [];
+    final previous = Analytics.sink;
+    Analytics.sink = (name, params) => events.add([name, params]);
+    addTearDown(() => Analytics.sink = previous);
     db.docs['users/actor'] = {
       ...directoryMe.toJson(),
       'card': SajuCard.of(directoryMe).toJson(),
@@ -158,6 +164,7 @@ void main() {
     await tap(tester, '초대코드로 연결');
     expect(returned, peer.name);
     expect(InstallInvite.instance.pending.value, isNull);
+    expect(events, [['invite_redeem', {'from_install': 1}]]);
     for (var i = 0; i < 3; i++) {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();

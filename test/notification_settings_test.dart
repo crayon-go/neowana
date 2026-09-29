@@ -109,7 +109,8 @@ void main() {
       calls.where((call) => call.method == method).toList();
 
   SwitchListTile toggle(WidgetTester tester) =>
-      tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      tester.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, '매일 운세 알림'));
 
   Future<void> mount(WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(

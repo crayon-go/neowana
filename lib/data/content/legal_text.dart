@@ -17,7 +17,7 @@
 library;
 
 /// 최종 개정일. 내용을 고치면 이 날짜도 올려야 한다.
-const legalRevisedAt = '2026년 9월 22일';
+const legalRevisedAt = '2026년 9월 29일';
 
 const appDisplayName = '너와 나의 운세';
 
@@ -42,8 +42,8 @@ const privacySections = <LegalSection>[
         '• 인연 지도(친구 연결): 로그인이 필요하며, 아래 2조의 정보가 '
         '운영자가 이용하는 클라우드 서버(Google Firebase)에 저장됩니다.\n\n'
         '로그인 없이 사용하는 운세 입력값과 기록을 운영자의 Firebase 서버에 '
-        '업로드하지 않습니다. 다만 광고 SDK 등은 로그인 여부와 별개로 '
-        '통신할 수 있으며, 광고 관련 정보는 7조를 확인해 주십시오. '
+        '업로드하지 않습니다. 다만 광고 SDK와 이용 통계 SDK는 로그인 여부와 '
+        '별개로 통신할 수 있으며, 처리되는 정보는 7조를 확인해 주십시오. '
         '기기 백업과 이전에 관한 사항은 6조에 안내합니다.',
   ),
   LegalSection(
@@ -93,10 +93,12 @@ const privacySections = <LegalSection>[
     '5. 처리 위탁 및 국외 이전',
     '본 앱은 서비스 운영을 위해 데이터 보관을 아래 업체에 위탁합니다.\n\n'
         '• 수탁자: Google LLC (Firebase Authentication, Cloud Firestore, '
-        'Cloud Functions 등)\n'
-        '• 위탁 업무: 계정 인증, 2조 정보의 저장·동기화 및 삭제 작업 처리\n'
+        'Cloud Functions, Google Analytics for Firebase 등)\n'
+        '• 위탁 업무: 계정 인증, 2조 정보의 저장·동기화 및 삭제 작업 처리, '
+        '앱 이용 통계 분석(7조)\n'
         '• 보관 장소: Firestore와 삭제 처리 함수는 서울 리전을 사용하며, '
-        '인증 등 Google 서비스 처리 과정에는 국외 서버가 포함될 수 있습니다.\n\n'
+        '인증과 이용 통계 등 Google 서비스 처리 과정에는 국외 서버가 포함될 수 '
+        '있습니다.\n\n'
         'Google의 개인정보 처리에 관한 사항은 Firebase 개인정보처리방침'
         '(https://firebase.google.com/support/privacy)을 확인해 주십시오.',
   ),
@@ -125,7 +127,7 @@ const privacySections = <LegalSection>[
         '공유 대상과 파일 보관·삭제를 직접 관리해 주세요.',
   ),
   LegalSection(
-    '7. 광고 서비스를 통해 처리되는 정보',
+    '7. 광고·이용 통계 서비스를 통해 처리되는 정보',
     '본 앱은 무료로 제공되며 운영을 위해 Google AdMob 광고를 게재합니다. '
         '광고 제공을 위해 Google 및 그 협력업체가 아래 정보를 처리할 수 '
         '있습니다.\n\n'
@@ -139,7 +141,18 @@ const privacySections = <LegalSection>[
         '(https://policies.google.com/privacy) 및 '
         '"Google의 파트너 사이트 및 앱 사용 시 데이터 처리 방식"'
         '(https://policies.google.com/technologies/partner-sites)을 '
-        '확인해 주십시오.',
+        '확인해 주십시오.\n\n'
+        '또한 어떤 기능이 많이 쓰이는지 파악해 앱을 개선하기 위해 '
+        'Google Analytics for Firebase로 아래 이용 통계를 수집합니다.\n\n'
+        '• 앱 인스턴스 식별자(앱을 설치할 때마다 새로 만들어지는 임의의 값)\n'
+        '• 기기 정보(모델, 운영체제 버전, 언어, 국가·지역)\n'
+        '• 앱 이용 기록(첫 실행·방문 시각, 이동한 화면, 공유·초대 연결·궁합 보기·'
+        '로그인 등 주요 기능의 사용 여부, 앱을 설치한 경로)\n\n'
+        '이용 통계에는 이름, 생년월일, 태어난 시간, 초대코드, 기록 내용을 '
+        '넣지 않으며, 로그인 계정과 연결하지 않고, 광고 식별자를 쓰지 않습니다. '
+        '앱의 [설정] > [이용 통계 보내기]를 끄면 이후 수집이 중단됩니다. '
+        '수집한 통계는 Google 애널리틱스의 데이터 보관 기간 설정에 따라 '
+        '자동으로 삭제됩니다.',
   ),
   LegalSection(
     '8. 맞춤 광고 동의 및 철회',
