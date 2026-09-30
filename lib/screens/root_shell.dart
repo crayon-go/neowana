@@ -9,6 +9,9 @@ import '../core/inyeon_theme.dart';
 import '../core/prefs.dart';
 import '../core/profile_session.dart';
 import '../core/theme.dart';
+import '../core/today.dart';
+import '../data/compat_challenge.dart';
+import 'challenge_screen.dart';
 import 'home_screen.dart';
 import 'inyeon/map_screen.dart';
 import 'record_screen.dart';
@@ -47,6 +50,35 @@ class _RootShellState extends State<RootShell> {
   void initState() {
     super.initState();
     Analytics.screen(_screens[_index]);
+    // 설치 링크 확인이 첫 화면보다 늦게 끝날 수도 있어 도착을 기다린다.
+    InstallInvite.instance.challenge.addListener(_landChallenge);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _landChallenge());
+  }
+
+  @override
+  void dispose() {
+    InstallInvite.instance.challenge.removeListener(_landChallenge);
+    super.dispose();
+  }
+
+  Future<void> _landChallenge() async {
+    if (!mounted) return;
+    final CompatChallenge? challenge =
+        InstallInvite.instance.takeChallengeLanding();
+    if (challenge == null) return;
+    final connect = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ChallengeScreen(
+          profile: Prefs.instance.profile!,
+          challenge: challenge,
+          date: Today.instance.date,
+        ),
+      ),
+    );
+    if (!mounted || connect != true || _index == 1) return;
+    Analytics.screen(_screens[1]);
+    setState(() => _index = 1);
   }
 
   @override

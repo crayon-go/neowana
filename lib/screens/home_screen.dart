@@ -20,6 +20,7 @@ import '../widgets/hit_chips.dart';
 import '../widgets/score_ring.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
+import 'challenge_screen.dart';
 import 'compat_screen.dart';
 import 'detail_screen.dart';
 import 'group_compat_screen.dart';
@@ -379,6 +380,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: '궁합 보기',
                     subtitle: _compatSubtitle(),
                     onTap: _openCompat,
+                  ),
+                  const SizedBox(height: Sp.sm),
+                  EntryTile(
+                    leading: const EmojiBadge('💌'),
+                    title: '궁합 도전장',
+                    subtitle: '생일을 몰라도 링크 하나로 궁합 확인',
+                    onTap: () => sendChallenge(context, _profile),
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(

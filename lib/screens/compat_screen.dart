@@ -17,6 +17,7 @@ import '../widgets/birth_input.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
+import 'challenge_screen.dart';
 
 /// 받은 사람이 이미지만 보고 끝나지 않도록 설치 링크를 붙인다.
 String compatShareText(String me, String partner, int score) =>
@@ -235,6 +236,31 @@ class _CompatScreenState extends State<CompatScreen> {
           ),
         ),
         const SizedBox(height: Sp.section),
+        ValueListenableBuilder(
+          valueListenable: InstallInvite.instance.challenge,
+          builder: (context, challenge, _) => challenge == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: Sp.xxl),
+                  child: EntryTile(
+                    leading: const EmojiBadge('💌'),
+                    title: '${challenge.senderCall}이 보낸 도전장',
+                    subtitle: '오늘 두 사람의 궁합 다시 보기',
+                    accent: true,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ChallengeScreen(
+                          profile: widget.profile,
+                          challenge: challenge,
+                          date: widget.date,
+                          canConnect: false,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
         if (_recent.isNotEmpty) ...[
           const SectionHeader('최근 본 상대'),
           for (final p in _recent) ...[
@@ -251,6 +277,13 @@ class _CompatScreenState extends State<CompatScreen> {
           onPressed: _openInput,
           icon: const Icon(Icons.favorite_outline_rounded, size: 20),
           label: const Text('상대 정보 입력하기'),
+        ),
+        const SizedBox(height: Sp.sm),
+        OutlinedButton.icon(
+          onPressed: () => sendChallenge(context, widget.profile),
+          icon: const Icon(Icons.send_rounded, size: 20, color: AppTheme.gold),
+          label: const Text('생일을 모르면 도전장 보내기',
+              style: TextStyle(color: AppTheme.gold)),
         ),
         const SizedBox(height: Sp.lg),
         const Footnote(
@@ -270,8 +303,8 @@ class _CompatScreenState extends State<CompatScreen> {
         // 캡처 대상. 화면에 보이는 그대로 공유되므로 사용자가 미리 볼 수 있다.
         RepaintBoundary(
           key: _cardKey,
-          child: _ScoreCard(
-            result: r,
+          child: CompatScoreCard.of(
+            r,
             myLabel: _myLabel(),
             partnerLabel: _partnerLabel(r),
           ),
@@ -298,7 +331,7 @@ class _CompatScreenState extends State<CompatScreen> {
           child: Column(
             children: [
               for (final f in r.factors) ...[
-                _FactorRow(factor: f),
+                CompatFactorRow(factor: f),
                 if (f != r.factors.last) const Divider(),
               ],
             ],
@@ -340,22 +373,52 @@ class _CompatScreenState extends State<CompatScreen> {
 ///
 /// [ScoreRing]을 쓰지 않는 이유: 게이지가 차오르는 도중에 공유 버튼을 누르면
 /// 절반만 채워진 이미지가 나간다.
-class _ScoreCard extends StatelessWidget {
-  const _ScoreCard({
-    required this.result,
+///
+/// 궁합 도전장처럼 상대 생년월일 없이 사주 요약만 있는 경우에도 같은 카드를 쓴다.
+class CompatScoreCard extends StatelessWidget {
+  const CompatScoreCard({
+    super.key,
+    required this.date,
+    required this.score,
     required this.myLabel,
+    required this.myAnimal,
     required this.partnerLabel,
+    required this.partnerAnimal,
+    required this.headline,
+    required this.ohaengBond,
+    required this.zhiBond,
+    required this.complementCount,
   });
 
-  final CompatResult result;
+  CompatScoreCard.of(
+    CompatResult r, {
+    super.key,
+    required this.myLabel,
+    required this.partnerLabel,
+  })  : date = r.date,
+        score = r.score,
+        myAnimal = r.mine.animal,
+        partnerAnimal = r.theirs.animal,
+        headline = r.headline,
+        ohaengBond = r.ohaengBond,
+        zhiBond = r.zhiBond,
+        complementCount = r.complementCount;
+
+  final DateTime date;
+  final int score;
   final String myLabel;
+  final String myAnimal;
   final String partnerLabel;
+  final String partnerAnimal;
+  final String headline;
+  final OhaengBond ohaengBond;
+  final ZhiBond zhiBond;
+  final int complementCount;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final r = result;
-    final color = AppTheme.tierColor(r.score);
+    final color = AppTheme.tierColor(score);
 
     return AppCard(
       gradient: true,
@@ -363,20 +426,20 @@ class _ScoreCard extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '${r.date.year}년 ${r.date.month}월 ${r.date.day}일',
+            '${date.year}년 ${date.month}월 ${date.day}일',
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.lg),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Flexible(child: _Name(myLabel, sub: r.mine.animal)),
+              Flexible(child: _Name(myLabel, sub: myAnimal)),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: Sp.lg),
                 child: Text('♡',
                     style: TextStyle(color: AppTheme.gold, fontSize: 20)),
               ),
-              Flexible(child: _Name(partnerLabel, sub: r.theirs.animal)),
+              Flexible(child: _Name(partnerLabel, sub: partnerAnimal)),
             ],
           ),
           const SizedBox(height: Sp.xl),
@@ -386,7 +449,7 @@ class _ScoreCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                '${r.score}',
+                '$score',
                 style: TextStyle(
                   color: color,
                   fontSize: 60,
@@ -401,12 +464,12 @@ class _ScoreCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.sm),
           Text(
-            compatTierLabel(r.tier),
+            compatTierLabel(FortuneTier.of(score)),
             style: t.labelMedium?.copyWith(color: color, letterSpacing: 1.4),
           ),
           const SizedBox(height: Sp.lg),
           Text(
-            r.headline,
+            headline,
             textAlign: TextAlign.center,
             style: t.titleSmall?.copyWith(fontSize: 17, height: 1.5),
           ),
@@ -418,10 +481,10 @@ class _ScoreCard extends StatelessWidget {
             spacing: Sp.sm,
             runSpacing: Sp.sm,
             children: [
-              Pill(ohaengBondLabel[r.ohaengBond]!, color: AppTheme.goldSoft),
-              Pill(zhiBondLabel[r.zhiBond]!, color: AppTheme.goldSoft),
-              if (r.complementCount > 0)
-                Pill('오행 보완 ${r.complementCount}', color: AppTheme.goldSoft),
+              Pill(ohaengBondLabel[ohaengBond]!, color: AppTheme.goldSoft),
+              Pill(zhiBondLabel[zhiBond]!, color: AppTheme.goldSoft),
+              if (complementCount > 0)
+                Pill('오행 보완 $complementCount', color: AppTheme.goldSoft),
             ],
           ),
           const SizedBox(height: Sp.xl),
@@ -458,8 +521,8 @@ class _Name extends StatelessWidget {
   }
 }
 
-class _FactorRow extends StatelessWidget {
-  const _FactorRow({required this.factor});
+class CompatFactorRow extends StatelessWidget {
+  const CompatFactorRow({super.key, required this.factor});
   final CompatFactor factor;
 
   @override

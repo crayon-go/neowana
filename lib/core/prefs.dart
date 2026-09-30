@@ -86,6 +86,8 @@ class Prefs {
   static const _kPartnersImported = 'partners_imported';
   static const _kInstallInvite = 'install_invite';
   static const _kInstallInviteLanded = 'install_invite_landed';
+  static const _kInstallChallenge = 'install_challenge';
+  static const _kInstallChallengeLanded = 'install_challenge_landed';
   static const _kAnalyticsEnabled = 'analytics_enabled';
 
   // ── 프로필 ─────────────────────────────────────────────────
@@ -422,6 +424,16 @@ class Prefs {
       _values[_kInstallInviteLanded] as bool? ?? false;
   Future<void> markInstallInviteLanded() =>
       _enqueue(() => _write(_kInstallInviteLanded, true));
+
+  /// 받은 궁합 도전장(JSON). 보낸 사람의 사주 요약만 들어 있다.
+  String? get installChallenge => _values[_kInstallChallenge] as String?;
+  Future<void> setInstallChallenge(String json) =>
+      _enqueue(() => _write(_kInstallChallenge, json));
+
+  bool get installChallengeLanded =>
+      _values[_kInstallChallengeLanded] as bool? ?? false;
+  Future<void> markInstallChallengeLanded() =>
+      _enqueue(() => _write(_kInstallChallengeLanded, true));
 
   // ── 이용 통계 ──────────────────────────────────────────────
 

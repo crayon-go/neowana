@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -88,8 +89,9 @@ Future<void> showSharePreview(
   BuildContext context, {
   required Widget card,
   required String fileName,
-  required String text,
+  required FutureOr<String> text,
   required String type,
+  String? footnote,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -99,6 +101,7 @@ Future<void> showSharePreview(
       fileName: fileName,
       text: text,
       type: type,
+      footnote: footnote,
     ),
   );
 }
@@ -110,12 +113,18 @@ class SharePreviewSheet extends StatefulWidget {
     required this.fileName,
     required this.text,
     required this.type,
+    this.footnote,
   });
 
   final Widget card;
   final String fileName;
-  final String text;
+
+  /// 초대코드처럼 서버에서 받아야 하는 값이 있으면 시트를 연 뒤에 채워진다.
+  final FutureOr<String> text;
   final String type;
+
+  /// 이미지 밖에서 알려야 할 것(링크에 무엇이 담기는지 등).
+  final String? footnote;
 
   @override
   State<SharePreviewSheet> createState() => _SharePreviewSheetState();
@@ -152,10 +161,12 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
       _sharing = true;
       _notice = null;
     });
+    final text = await widget.text;
+    if (!mounted) return;
     final outcome = await shareBoundaryImage(
       boundaryKey: _cardKey,
       fileName: widget.fileName,
-      text: widget.text,
+      text: text,
       sharePositionOrigin: origin,
       isCurrent: isCurrent,
     );
@@ -196,6 +207,10 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
                   child: RepaintBoundary(key: _cardKey, child: widget.card),
                 ),
               ),
+              if (widget.footnote != null) ...[
+                const SizedBox(height: Sp.md),
+                Footnote(widget.footnote!, center: true),
+              ],
               if (_notice != null) ...[
                 const SizedBox(height: Sp.md),
                 Text(_notice!,
