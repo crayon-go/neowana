@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth_service.dart';
 import '../../core/firebase_boot.dart';
 import '../../core/install_invite.dart';
+import '../../core/invite_pass.dart';
 import '../../core/inyeon_theme.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
@@ -54,10 +55,33 @@ class _DirectoryState extends State<_Directory> {
   bool _importing = false;
   bool _adding = false;
 
+  @override
+  void initState() {
+    super.initState();
+    InvitePass.instance.inviteRequests.addListener(_onInviteRequest);
+  }
+
+  @override
+  void dispose() {
+    InvitePass.instance.inviteRequests.removeListener(_onInviteRequest);
+    super.dispose();
+  }
+
+  /// 광고 잠금 화면에서 '친구 초대'를 눌렀다. 로그인 전이면 인연 탭 첫 화면이 곧 안내다.
+  void _onInviteRequest() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final uid = _streamUid;
+      if (uid != null && _canAct(uid)) _openInvite(uid);
+    });
+  }
+
   void _subscribe(String uid) {
     if (_streamUid == uid && _links != null && _contacts != null) return;
     _streamUid = uid;
-    _links = ConnectionRepo.instance.watchLinks(uid);
+    _links = ConnectionRepo.instance.watchLinks(uid).map((snapshot) {
+      InvitePass.instance.observe(uid, snapshot.items).ignore();
+      return snapshot;
+    });
     _contacts = ContactRepo.instance.watch();
   }
 
@@ -124,7 +148,12 @@ class _DirectoryState extends State<_Directory> {
     if (!_canAct(uid)) return;
     final name = await InyeonTheme.push<String>(
         context, InviteScreen(profile: Prefs.instance.profile!));
-    if (mounted && _canAct(uid) && name != null) _toast('$name님과 연결됐어요.');
+    if (mounted &&
+        _canAct(uid) &&
+        name != null &&
+        !InvitePass.instance.announcedFor(name)) {
+      _toast('$name님과 연결됐어요.');
+    }
   }
 
   Future<void> _editContact(String uid, [ManualContact? contact]) async {

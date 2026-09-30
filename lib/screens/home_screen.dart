@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/ad_service.dart';
 import '../core/day_key.dart';
+import '../core/invite_pass.dart';
 import '../core/notifications.dart';
 import '../core/prefs.dart';
 import '../core/record_store.dart';
@@ -500,9 +501,17 @@ class _UnlockCard extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: InvitePass.instance,
+        builder: (context, _) => _build(context),
+      );
+
+  Widget _build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final unlocked = Prefs.instance.isUnlocked(Prefs.featureDetail, date);
+    final passDay = Prefs.instance.passCovers(date)
+        ? Prefs.instance.passLastDay
+        : null;
 
     return AppCard(
       onTap: onOpen,
@@ -521,14 +530,18 @@ class _UnlockCard extends StatelessWidget {
                   children: [
                     Text(unlocked ? '상세 운세 보기' : '오늘의 상세 운세',
                         style: t.titleSmall),
-                    if (unlocked) ...[
+                    if (passDay != null)
+                      const Pill('🎟 초대 이용권', color: AppTheme.goldSoft)
+                    else if (unlocked)
                       const Pill('열림', color: AppTheme.tierGood),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  unlocked
+                  passDay != null
+                      ? '심층 해설 · 시간대별 흐름 · 오늘의 조언\n'
+                          '${passUntilLabel(passDay)}까지 광고 없이 열려요'
+                      : unlocked
                       ? '심층 해설 · 시간대별 흐름 · 오늘의 조언'
                       : '심층 해설 · 시간대별 흐름 · 오늘의 조언\n'
                           '광고 후 이 해설을 오늘 자정까지 볼 수 있어요',

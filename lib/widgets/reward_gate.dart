@@ -2,6 +2,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../core/invite_pass.dart';
+import '../core/prefs.dart';
 import '../core/theme.dart';
 import 'ui.dart';
 
@@ -97,6 +99,17 @@ class RewardGate extends StatelessWidget {
           '광고 수익으로 앱을 무료로 운영하고 있어요',
           textAlign: TextAlign.center,
           style: t.labelSmall,
+        ),
+        const SizedBox(height: Sp.sm),
+        // 광고가 망설여지는 바로 이 자리가 초대를 권하기 가장 좋은 때다.
+        TextButton(
+          onPressed: loading ? null : InvitePass.instance.requestInvite,
+          child: Text(
+            '💌 친구를 초대해 연결하면 '
+            '${Prefs.passDaysPerLink}일 동안 광고 없이 열려요',
+            textAlign: TextAlign.center,
+            style: t.labelLarge?.copyWith(color: AppTheme.goldSoft),
+          ),
         ),
         if (onLater != null) ...[
           const SizedBox(height: Sp.xs),

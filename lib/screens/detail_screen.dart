@@ -177,10 +177,12 @@ class _TimelineRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              // 큰 글씨에서 시간대 이름이 길면 점수를 다음 줄로 넘긴다.
+              Wrap(
+                spacing: Sp.sm,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(slot.slot, style: t.titleSmall),
-                  const SizedBox(width: Sp.sm),
                   Text(
                     '${slot.score}점',
                     style: t.labelMedium?.copyWith(color: color),

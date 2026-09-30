@@ -6,9 +6,11 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/analytics.dart';
 import '../../core/auth_service.dart';
 import '../../core/install_invite.dart';
+import '../../core/invite_pass.dart';
 import '../../core/notifications.dart';
 import '../../core/inyeon_theme.dart';
 import '../../core/theme.dart';
+import '../../core/today.dart';
 import '../../core/prefs.dart';
 import '../../data/profile.dart';
 import '../../data/remote/connection_repo.dart';
@@ -22,6 +24,7 @@ String inviteShareText(String name, String code) =>
     '$name님이 \'너와 나의 운세\'에 초대했어요.\n'
     '아래 링크로 설치하면 초대코드가 자동으로 들어가서 '
     '우리 둘의 궁합과 인연 지도를 바로 볼 수 있어요.\n'
+    '연결되면 우리 둘 다 ${Prefs.passDaysPerLink}일 동안 광고 없이 해설을 볼 수 있어요 🎟\n'
     '${InstallInvite.storeLink(source: 'invite', invite: code)}\n'
     '이미 앱이 있다면 인연 탭에서 초대코드 [$code]를 입력해 주세요.';
 
@@ -179,6 +182,8 @@ class _InviteScreenState extends State<_InviteContent> {
           .redeem(_codeInput.text, expectedUid: _viewerUid!);
       Analytics.log('invite_redeem', {'from_install': _fromInstall ? 1 : 0});
       InstallInvite.instance.consume().ignore();
+      // 지도 스트림보다 먼저 알려 두면 이용권 소식이 연결 토스트와 겹치지 않는다.
+      InvitePass.instance.observe(_viewerUid!, [owner]).ignore();
       if (!mounted || !_canUseInvite) return;
       if (ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, owner.name);
@@ -335,6 +340,8 @@ class _InviteScreenState extends State<_InviteContent> {
                                         onPressed: _sending ? null : _share,
                                         child: const Text('초대코드 보내기'),
                                       ),
+                                      const SizedBox(height: Sp.sm),
+                                      const InvitePassNote(),
                                       const SizedBox(height: 8),
                                       ExpansionTile(
                                         tilePadding: EdgeInsets.zero,
@@ -403,4 +410,28 @@ class _InviteScreenState extends State<_InviteContent> {
               )),
     );
   }
+}
+
+/// 초대 이용권 한 줄 안내. 이용권이 남아 있으면 마지막 날을 보여준다.
+class InvitePassNote extends StatelessWidget {
+  const InvitePassNote({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: InvitePass.instance,
+        builder: (context, _) {
+          final today = Today.instance.date;
+          final last = Prefs.instance.passCovers(today)
+              ? Prefs.instance.passLastDay
+              : null;
+          const days = Prefs.passDaysPerLink;
+          return Footnote(
+            last == null
+                ? '🎟 연결되면 둘 다 $days일 동안 광고 없이 해설을 봐요'
+                : '🎟 ${passUntilLabel(last)}까지 광고 없이 열려요\n'
+                    '또 연결되면 둘 다 $days일씩 늘어나요',
+            center: true,
+          );
+        },
+      );
 }

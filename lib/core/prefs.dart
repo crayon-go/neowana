@@ -89,6 +89,7 @@ class Prefs {
   static const _kInstallChallenge = 'install_challenge';
   static const _kInstallChallengeLanded = 'install_challenge_landed';
   static const _kAnalyticsEnabled = 'analytics_enabled';
+  static const _kPassGrants = 'invite_pass_grants';
 
   // ── 프로필 ─────────────────────────────────────────────────
 
@@ -261,10 +262,91 @@ class Prefs {
   static const featureCompat = 'compat';
   static const featureRelation = 'relation';
 
+  /// 광고로 연 날이거나, 초대 이용권이 [date]를 덮으면 열려 있다.
   bool isUnlocked(String feature, DateTime date) =>
       (_values[scopedKey(_kUnlockPrefix + feature)] as List<String>? ??
               const [])
-          .contains(dayKey(date));
+          .contains(dayKey(date)) ||
+      passCovers(date);
+
+  // ── 초대 이용권 ────────────────────────────────────────────
+  //
+  // 인연이 한 명 연결될 때마다 양쪽 모두 [passDaysPerLink]일 동안 광고 없이
+  // 해설을 연다. 연결 시각은 서버가 찍은 createdAt이라 기기마다 같게 나온다.
+  // 상대 uid별로 처음 본 시각만 남긴다 — 끊었다 다시 이어도 새로 주지 않는다.
+
+  static const passDaysPerLink = 3;
+
+  /// 연결 시각들로 이용권 기간(첫날, 마지막 날)을 낸다. 연결한 날부터 3일이고,
+  /// 이용권이 남아 있는 동안 또 연결되면 끝난 다음 날부터 이어 붙인다.
+  static List<(DateTime, DateTime)> passWindowsOf(Iterable<DateTime> grants) {
+    final windows = <(DateTime, DateTime)>[];
+    for (final g in [...grants]..sort()) {
+      final day = dayStart(g);
+      final prev = windows.isEmpty ? null : windows.last;
+      if (prev != null && !day.isAfter(prev.$2)) {
+        final end = prev.$2;
+        windows.last = (prev.$1, DateTime(end.year, end.month, end.day + passDaysPerLink));
+      } else {
+        windows.add((day, DateTime(day.year, day.month, day.day + passDaysPerLink - 1)));
+      }
+    }
+    return windows;
+  }
+
+  static DateTime? passLastDayOf(Iterable<DateTime> grants) {
+    final windows = passWindowsOf(grants);
+    return windows.isEmpty ? null : windows.last.$2;
+  }
+
+  Map<String, int> get passGrants => _grantsAt(scopedKey(_kPassGrants));
+
+  Map<String, int> _grantsAt(String key) {
+    final raw = _values[key];
+    if (raw is! String) return const {};
+    try {
+      return {
+        for (final e in (jsonDecode(raw) as Map).entries)
+          if (e.key is String && e.value is int) e.key as String: e.value as int,
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  List<DateTime> get _passGrantTimes => [
+        for (final ms in passGrants.values)
+          DateTime.fromMillisecondsSinceEpoch(ms),
+      ];
+
+  DateTime? get passLastDay => passLastDayOf(_passGrantTimes);
+
+  bool passCovers(DateTime date) {
+    final day = dayStart(date);
+    return passWindowsOf(_passGrantTimes)
+        .any((w) => !day.isBefore(w.$1) && !day.isAfter(w.$2));
+  }
+
+  /// 처음 보는 상대만 더한다. 새로 더한 uid를 돌려준다.
+  Future<Set<String>> addPassGrants(String uid, Map<String, DateTime> seen) {
+    final key = scopedKey(_kPassGrants, uid: uid);
+    return _enqueue(() async {
+      final current = _grantsAt(key);
+      final added = {
+        for (final e in seen.entries)
+          if (!current.containsKey(e.key)) e.key,
+      };
+      if (added.isEmpty) return added;
+      await _write(
+        key,
+        jsonEncode({
+          ...current,
+          for (final id in added) id: seen[id]!.millisecondsSinceEpoch,
+        }),
+      );
+      return added;
+    });
+  }
 
   Future<void> unlock(String feature, DateTime date) {
     final key = scopedKey(_kUnlockPrefix + feature);

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/analytics.dart';
 import '../core/install_invite.dart';
+import '../core/invite_pass.dart';
 import '../core/inyeon_theme.dart';
 import '../core/prefs.dart';
 import '../core/profile_session.dart';
@@ -53,12 +54,36 @@ class _RootShellState extends State<RootShell> {
     // 설치 링크 확인이 첫 화면보다 늦게 끝날 수도 있어 도착을 기다린다.
     InstallInvite.instance.challenge.addListener(_landChallenge);
     WidgetsBinding.instance.addPostFrameCallback((_) => _landChallenge());
+    InvitePass.instance.news.addListener(_announcePass);
+    InvitePass.instance.inviteRequests.addListener(_goInvite);
   }
 
   @override
   void dispose() {
     InstallInvite.instance.challenge.removeListener(_landChallenge);
+    InvitePass.instance.news.removeListener(_announcePass);
+    InvitePass.instance.inviteRequests.removeListener(_goInvite);
     super.dispose();
+  }
+
+  void _announcePass() {
+    final news = InvitePass.instance.news.value;
+    if (!mounted || news == null) return;
+    InvitePass.instance.news.value = null;
+    Analytics.log('invite_pass_grant', {'others': news.others});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('🎟 ${news.message}')),
+    );
+  }
+
+  /// 잠금 화면에서 '친구 초대'를 누르면 떠 있는 화면을 닫고 인연 탭으로 간다.
+  void _goInvite() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    Analytics.log('invite_pass_tap');
+    if (_index == 1) return;
+    Analytics.screen(_screens[1]);
+    setState(() => _index = 1);
   }
 
   Future<void> _landChallenge() async {
