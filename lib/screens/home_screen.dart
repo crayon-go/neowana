@@ -10,6 +10,7 @@ import '../core/today.dart';
 import '../data/day_record.dart';
 import '../data/fortune.dart';
 import '../data/fortune_engine.dart';
+import '../data/new_year.dart';
 import '../data/profile.dart';
 import '../data/record_stats.dart';
 import '../data/saju.dart';
@@ -24,6 +25,7 @@ import 'challenge_screen.dart';
 import 'compat_screen.dart';
 import 'detail_screen.dart';
 import 'group_compat_screen.dart';
+import 'new_year_screen.dart';
 import 'record_screen.dart';
 import 'saju_screen.dart';
 import 'settings_screen.dart';
@@ -153,6 +155,31 @@ class _HomeScreenState extends State<HomeScreen> {
         text: dailyShareText(_profile.name, _fortune),
         type: 'daily',
       );
+
+  /// 10월부터 2월까지는 신년운세를 찾는 철이라 눈에 띄게 둔다.
+  ({int year, String name, bool season}) get _newYear {
+    final today = Today.instance.date;
+    final year = newYearOf(today);
+    return (
+      year: year,
+      name: '${yearPillarOf(year).label}년',
+      season: today.month >= 10 || today.month <= 2,
+    );
+  }
+
+  Future<void> _openNewYear() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NewYearScreen(
+          profile: _profile,
+          date: Today.instance.date,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    await AdService.instance.maybeShowInterstitial();
+  }
 
   Future<void> _openZodiac() async {
     await Navigator.push(
@@ -343,6 +370,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
                   // ── 더 보기 ───────────────────────────────
                   const SectionHeader('더 보기'),
+                  EntryTile(
+                    leading: const EmojiBadge('🎍'),
+                    title: '${_newYear.year} 신년운세',
+                    subtitle: '${_newYear.name} · 나에게 어떤 해일까',
+                    highlight: _newYear.season,
+                    onTap: _openNewYear,
+                  ),
+                  const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('🃏'),
                     title: '타로 3장 뽑기',
