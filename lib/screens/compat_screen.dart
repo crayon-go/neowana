@@ -80,7 +80,7 @@ class _CompatScreenState extends State<CompatScreen> {
     await showModalBottomSheet<Profile>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _PartnerSheet(initial: initial, onSave: _run),
+      builder: (_) => PartnerSheet(initial: initial, onSave: _run),
     );
   }
 
@@ -598,17 +598,23 @@ class _RecentRow extends StatelessWidget {
 
 /// 상대 정보 입력 시트. 온보딩과 같은 항목을 쓰지만 성별은 묻지 않는다
 /// (궁합 계산에 쓰이지 않는데 남의 정보를 더 받을 이유가 없다).
-class _PartnerSheet extends StatefulWidget {
-  const _PartnerSheet({this.initial, required this.onSave});
+class PartnerSheet extends StatefulWidget {
+  const PartnerSheet({
+    super.key,
+    this.initial,
+    required this.onSave,
+    this.submitLabel = '궁합 보기',
+  });
 
   final Profile? initial;
   final Future<void> Function(Profile) onSave;
+  final String submitLabel;
 
   @override
-  State<_PartnerSheet> createState() => _PartnerSheetState();
+  State<PartnerSheet> createState() => _PartnerSheetState();
 }
 
-class _PartnerSheetState extends State<_PartnerSheet> {
+class _PartnerSheetState extends State<PartnerSheet> {
   late final _name = TextEditingController(text: widget.initial?.name ?? '');
   late final _birthInput = BirthInputController(initial: widget.initial)
     ..addListener(_changed);
@@ -690,7 +696,7 @@ class _PartnerSheetState extends State<_PartnerSheet> {
                 FilledButton(
                   onPressed:
                       !_saving && profile?.isValid == true ? _save : null,
-                  child: Text(_saving ? '저장 중' : '궁합 보기'),
+                  child: Text(_saving ? '저장 중' : widget.submitLabel),
                 ),
               ],
             ),

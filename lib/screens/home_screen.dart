@@ -15,11 +15,14 @@ import '../data/record_stats.dart';
 import '../data/saju.dart';
 import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/daily_share_card.dart';
 import '../widgets/hit_chips.dart';
 import '../widgets/score_ring.dart';
+import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
 import 'compat_screen.dart';
 import 'detail_screen.dart';
+import 'group_compat_screen.dart';
 import 'record_screen.dart';
 import 'saju_screen.dart';
 import 'settings_screen.dart';
@@ -126,6 +129,29 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {}); // 최근 본 상대 부제목 갱신
     await AdService.instance.maybeShowInterstitial();
   }
+
+  Future<void> _openGroupCompat() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GroupCompatScreen(
+          profile: _profile,
+          date: Today.instance.date,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {}); // 직접 추가한 사람이 궁합 보기의 최근 상대에도 들어간다
+    await AdService.instance.maybeShowInterstitial();
+  }
+
+  Future<void> _shareToday() => showSharePreview(
+        context,
+        card: DailyShareCard(name: _profile.name, fortune: _fortune),
+        fileName: 'neowana_today_${dayKey(_fortune.date)}',
+        text: dailyShareText(_profile.name, _fortune),
+        type: 'daily',
+      );
 
   Future<void> _openZodiac() async {
     await Navigator.push(
@@ -258,6 +284,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: t.bodyLarge,
                     ),
                   ),
+                  const SizedBox(height: Sp.lg),
+                  Center(
+                    child: OutlinedButton.icon(
+                      onPressed: _shareToday,
+                      icon: const Icon(Icons.ios_share_rounded,
+                          size: 20, color: AppTheme.gold),
+                      label: const Text('오늘 운세 공유하기',
+                          style: TextStyle(color: AppTheme.gold)),
+                    ),
+                  ),
 
                   const SizedBox(height: Sp.section),
 
@@ -343,6 +379,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: '궁합 보기',
                     subtitle: _compatSubtitle(),
                     onTap: _openCompat,
+                  ),
+                  const SizedBox(height: Sp.sm),
+                  EntryTile(
+                    leading: const EmojiBadge('👯'),
+                    title: '모임 궁합',
+                    subtitle: '친구 여럿의 궁합을 한 장에',
+                    onTap: _openGroupCompat,
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(

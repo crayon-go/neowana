@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/ad_service.dart';
+import '../core/day_key.dart';
+import '../core/install_invite.dart';
 import '../core/prefs.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
@@ -9,7 +11,12 @@ import '../data/content/tarot_deck.dart';
 import '../data/profile.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/reward_gate.dart';
+import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
+
+String tarotShareText(List<String> cardNames) =>
+    '오늘의 타로 세 장: ${cardNames.join(' · ')}\n'
+    '내 카드도 뽑아 보기 ${InstallInvite.storeLink(source: 'tarot_share')}';
 
 /// 타로 3장 뽑기.
 ///
@@ -103,6 +110,15 @@ class _TarotScreenState extends State<TarotScreen> {
     }
   }
 
+  // 해석은 광고로 여는 부분이라 싣지 않고, 카드와 키워드만 보낸다.
+  Future<void> _share() => showSharePreview(
+        context,
+        card: _TarotShareCard(date: _today, cards: _cards),
+        fileName: 'neowana_tarot_${dayKey(_today)}',
+        text: tarotShareText([for (final c in _cards) c.card.name]),
+        type: 'tarot',
+      );
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -169,6 +185,16 @@ class _TarotScreenState extends State<TarotScreen> {
                     },
                   ),
                   if (allRevealed) ...[
+                    const SizedBox(height: Sp.xl),
+                    Center(
+                      child: OutlinedButton.icon(
+                        onPressed: _share,
+                        icon: const Icon(Icons.ios_share_rounded,
+                            size: 20, color: AppTheme.gold),
+                        label: const Text('오늘의 카드 공유하기',
+                            style: TextStyle(color: AppTheme.gold)),
+                      ),
+                    ),
                     const SizedBox(height: Sp.section),
                     if (_interpretUnlocked)
                       for (var i = 0; i < 3; i++) ...[
@@ -362,6 +388,78 @@ class _CardFront extends StatelessWidget {
           ),
           const SizedBox(height: Sp.sm),
           Text(drawn.orientation, style: t.labelMedium?.copyWith(color: tone)),
+        ],
+      ),
+    );
+  }
+}
+
+class _TarotShareCard extends StatelessWidget {
+  const _TarotShareCard({required this.date, required this.cards});
+
+  final DateTime date;
+  final List<_DrawnCard> cards;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return AppCard(
+      gradient: true,
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xxl, Sp.lg, Sp.xl),
+      child: Column(
+        children: [
+          Text('${date.year}년 ${date.month}월 ${date.day}일',
+              style: t.labelMedium),
+          const SizedBox(height: Sp.sm),
+          Text('오늘의 타로 세 장', style: t.titleMedium),
+          const SizedBox(height: Sp.xl),
+          // 이름이 두 줄인 카드가 있어도 세 장의 높이를 맞춘다.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < cards.length; i++) ...[
+                  Expanded(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 140),
+                      child: _CardFront(drawn: cards[i]),
+                    ),
+                  ),
+                  if (i < cards.length - 1) const SizedBox(width: Sp.sm),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: Sp.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < cards.length; i++) ...[
+                Expanded(
+                  child: Column(
+                    children: [
+                      // 좁은 카드 폭에 '미래 · 생각해볼 방향'이 두 줄로 밀려 앞말만 싣는다.
+                      Text(
+                        cards[i].position.split(' · ').first,
+                        style: t.labelMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        cards[i].card.keyword,
+                        textAlign: TextAlign.center,
+                        style: t.labelSmall?.copyWith(color: AppTheme.goldSoft),
+                      ),
+                    ],
+                  ),
+                ),
+                if (i < cards.length - 1) const SizedBox(width: Sp.sm),
+              ],
+            ],
+          ),
+          const SizedBox(height: Sp.xl),
+          Divider(color: AppTheme.text.withValues(alpha: 0.08)),
+          const SizedBox(height: Sp.md),
+          const ShareWatermark(),
         ],
       ),
     );

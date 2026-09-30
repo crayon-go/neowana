@@ -5,7 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/analytics.dart';
+import '../core/auth_service.dart';
+import '../core/firebase_boot.dart';
+import '../core/prefs.dart';
 import '../core/theme.dart';
+import 'ui.dart';
 
 /// 화면에 그려진 카드를 이미지로 떠서 공유 시트에 넘긴다.
 ///
@@ -73,6 +78,146 @@ Future<ShareOutcome> shareBoundaryImage({
 }
 
 enum ShareOutcome { shared, dismissed, unconfirmed, failed }
+
+/// 공유될 이미지를 바텀시트로 먼저 보여주고, 그 카드를 그대로 떠서 공유한다.
+///
+/// 화면의 점수는 `ScoreRing`처럼 움직이므로 바로 뜨면 반쯤 찬 게이지가 나간다.
+/// 공유용 정지 카드를 따로 그려 보여주는 편이 안전하고, 무엇이 나가는지도 보인다.
+/// [type]은 이용 통계의 고정 라벨이다(이름·생일을 넣지 않는다).
+Future<void> showSharePreview(
+  BuildContext context, {
+  required Widget card,
+  required String fileName,
+  required String text,
+  required String type,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => SharePreviewSheet(
+      card: card,
+      fileName: fileName,
+      text: text,
+      type: type,
+    ),
+  );
+}
+
+class SharePreviewSheet extends StatefulWidget {
+  const SharePreviewSheet({
+    super.key,
+    required this.card,
+    required this.fileName,
+    required this.text,
+    required this.type,
+  });
+
+  final Widget card;
+  final String fileName;
+  final String text;
+  final String type;
+
+  @override
+  State<SharePreviewSheet> createState() => _SharePreviewSheetState();
+}
+
+class _SharePreviewSheetState extends State<SharePreviewSheet> {
+  final _cardKey = GlobalKey();
+  final _buttonKey = GlobalKey();
+  bool _sharing = false;
+
+  // 시트 뒤의 스낵바는 가려지므로 안내는 시트 안에 쓴다.
+  String? _notice;
+
+  Future<void> _share() async {
+    if (_sharing) return;
+    final prefs = Prefs.instance;
+    final uid = prefs.activeUid;
+    bool isCurrent() {
+      try {
+        return mounted &&
+            identical(prefs, Prefs.instance) &&
+            prefs.activeUid == uid &&
+            (!FirebaseBoot.ready || AuthService.instance.user?.uid == uid);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    final box = _buttonKey.currentContext?.findRenderObject();
+    final origin = box is RenderBox && box.attached && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+    setState(() {
+      _sharing = true;
+      _notice = null;
+    });
+    final outcome = await shareBoundaryImage(
+      boundaryKey: _cardKey,
+      fileName: widget.fileName,
+      text: widget.text,
+      sharePositionOrigin: origin,
+      isCurrent: isCurrent,
+    );
+    if (outcome == ShareOutcome.shared) Analytics.share(widget.type);
+    if (!mounted) return;
+    if (outcome == ShareOutcome.shared) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _sharing = false;
+      _notice = switch (outcome) {
+        ShareOutcome.failed => '이미지를 만들거나 공유하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        ShareOutcome.unconfirmed => '공유 결과를 확인할 수 없어요. 선택한 앱에서 확인해 주세요.',
+        _ => null,
+      };
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        child: Padding(
+          padding: sheetInsets,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('이 이미지로 공유해요', style: t.titleMedium),
+              const SizedBox(height: Sp.lg),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: RepaintBoundary(key: _cardKey, child: widget.card),
+                ),
+              ),
+              if (_notice != null) ...[
+                const SizedBox(height: Sp.md),
+                Text(_notice!,
+                    style: t.bodySmall
+                        ?.copyWith(color: Theme.of(context).colorScheme.error)),
+              ],
+              const SizedBox(height: Sp.xl),
+              FilledButton.icon(
+                key: _buttonKey,
+                onPressed: _sharing ? null : _share,
+                icon: _sharing
+                    ? const ButtonSpinner()
+                    : const Icon(Icons.ios_share_rounded, size: 20),
+                label: Text(_sharing ? '만드는 중…' : '공유하기'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// 공유 이미지 하단 워터마크.
 ///

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/day_key.dart';
+import '../core/install_invite.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
@@ -7,7 +9,14 @@ import '../data/zodiac.dart';
 import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/score_ring.dart';
+import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
+
+/// 라벨이 전부 '띠'·'자리'로 끝나 받침이 없으므로 조사는 '는'으로 고정이다.
+String zodiacShareText(SignBoard board, String myLabel) =>
+    '오늘 ${board.kind == SignKind.animal ? '띠별' : '별자리'} 운세 '
+    '1위는 ${board.signs.first.label}! 내 $myLabel는 ${board.rankOf(myLabel)}위\n'
+    '12개 순위 전체 보기 ${InstallInvite.storeLink(source: 'zodiac_share')}';
 
 /// 오늘의 띠·별자리 운세.
 ///
@@ -64,6 +73,15 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
     );
   }
 
+  // 대화방에서 각자 자기 띠를 찾아보도록 12개 순위를 통째로 보낸다.
+  Future<void> _share(SignBoard board) => showSharePreview(
+        context,
+        card: ZodiacShareCard(board: board, myLabel: _myLabel),
+        fileName: 'neowana_${board.kind.name}_${dayKey(board.date)}',
+        text: zodiacShareText(board, _myLabel),
+        type: 'zodiac',
+      );
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -97,6 +115,14 @@ class _ZodiacScreenState extends State<ZodiacScreen> {
                     rank: myRank,
                     kind: _kind,
                     total: board.signs.length,
+                  ),
+                  const SizedBox(height: Sp.md),
+                  OutlinedButton.icon(
+                    onPressed: () => _share(board),
+                    icon: const Icon(Icons.ios_share_rounded,
+                        size: 20, color: AppTheme.gold),
+                    label: Text('오늘 ${_kind.label} 순위 공유하기',
+                        style: const TextStyle(color: AppTheme.gold)),
                   ),
                   const SizedBox(height: Sp.section),
                   SectionHeader(
@@ -448,6 +474,171 @@ class _SignRow extends StatelessWidget {
                     style: t.titleMedium?.copyWith(color: color)),
               ],
             ),
+    );
+  }
+}
+
+/// 공유 이미지. 점수 게이지([ScoreRing])는 움직이므로 숫자로만 그린다.
+class ZodiacShareCard extends StatelessWidget {
+  const ZodiacShareCard({
+    super.key,
+    required this.board,
+    required this.myLabel,
+  });
+
+  final SignBoard board;
+  final String myLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final mine = board.byLabel(myLabel);
+    final rank = board.rankOf(myLabel);
+    final color = AppTheme.tierColor(mine.score);
+    final d = board.date;
+    final half = (board.signs.length / 2).ceil();
+
+    return AppCard(
+      gradient: true,
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xxl, Sp.lg, Sp.xl),
+      child: Column(
+        children: [
+          Text('${d.year}년 ${d.month}월 ${d.day}일', style: t.labelMedium),
+          const SizedBox(height: Sp.sm),
+          Text('오늘의 ${board.kind.label} 운세 순위', style: t.titleMedium),
+          const SizedBox(height: Sp.xl),
+          Text(mine.symbol, style: const TextStyle(fontSize: 32)),
+          const SizedBox(height: Sp.xs),
+          Text('내 ${board.kind.label} · $myLabel', style: t.titleSmall),
+          const SizedBox(height: Sp.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                '${mine.score}',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 48,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                  letterSpacing: -2,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Text('점', style: t.titleSmall?.copyWith(color: AppTheme.textDim)),
+            ],
+          ),
+          const SizedBox(height: Sp.sm),
+          _RankPill(rank: rank, total: board.signs.length),
+          const SizedBox(height: Sp.md),
+          Text(
+            mine.headline,
+            textAlign: TextAlign.center,
+            style: t.titleSmall?.copyWith(color: color, height: 1.5),
+          ),
+          const SizedBox(height: Sp.xl),
+          Container(
+            padding: const EdgeInsets.all(Sp.sm),
+            decoration: BoxDecoration(
+              color: AppTheme.ink.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(Rad.inner),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final start in [0, half]) ...[
+                  if (start > 0) const SizedBox(width: Sp.sm),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        for (var i = start;
+                            i < start + half && i < board.signs.length;
+                            i++)
+                          _ShareRankRow(
+                            sign: board.signs[i],
+                            rank: i + 1,
+                            mine: board.signs[i].label == myLabel,
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: Sp.xl),
+          Divider(color: AppTheme.text.withValues(alpha: 0.08)),
+          const SizedBox(height: Sp.md),
+          const ShareWatermark(),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShareRankRow extends StatelessWidget {
+  const _ShareRankRow({
+    required this.sign,
+    required this.rank,
+    required this.mine,
+  });
+
+  final SignFortune sign;
+  final int rank;
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Sp.sm, vertical: 6),
+      decoration: mine
+          ? BoxDecoration(
+              color: AppTheme.gold.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(Rad.inner - 4),
+            )
+          : null,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: Text(
+              '$rank',
+              textAlign: TextAlign.center,
+              style: t.labelMedium?.copyWith(
+                color: rank <= 3 ? AppTheme.gold : AppTheme.textDim,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: Sp.xs),
+          Text(sign.symbol, style: const TextStyle(fontSize: 15)),
+          const SizedBox(width: Sp.xs),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                sign.label,
+                style: t.labelMedium?.copyWith(
+                  color: mine ? AppTheme.goldSoft : AppTheme.text,
+                  fontWeight: mine ? FontWeight.w700 : null,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: Sp.xs),
+          Text(
+            '${sign.score}',
+            style: t.labelMedium?.copyWith(
+              color: AppTheme.tierColor(sign.score),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
