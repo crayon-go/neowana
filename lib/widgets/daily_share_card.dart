@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../data/fortune.dart';
 import 'share_card.dart';
 import 'ui.dart';
+import 'share_frame.dart';
 
 String dailyShareText(String name, DailyFortune fortune) {
   final who = name.trim().isEmpty ? '' : '${name.trim()}님 ';
@@ -28,8 +29,8 @@ class DailyShareCard extends StatelessWidget {
     final d = f.date;
     final who = name.trim().isEmpty ? '오늘의 운세' : '${name.trim()}님의 오늘';
 
-    return AppCard(
-      gradient: true,
+    return ShareCardFrame(
+      theme: ShareTheme.daily,
       padding: const EdgeInsets.fromLTRB(Sp.xxl, Sp.xxl, Sp.xxl, Sp.xl),
       child: Column(
         children: [

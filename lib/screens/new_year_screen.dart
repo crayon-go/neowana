@@ -11,6 +11,8 @@ import '../widgets/score_ring.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
 import 'compat_screen.dart';
+import '../widgets/share_frame.dart';
+import '../widgets/celebration.dart';
 
 String _months(List<MonthFortune> ms) =>
     ms.map((m) => '${m.month}월').join(' · ');
@@ -72,8 +74,12 @@ class _NewYearScreenState extends State<NewYearScreen> {
               child: ListView(
                 padding: Sp.pageInsets,
                 children: [
-                  AppCard(
-                    gradient: true,
+                  CelebrationBurst(
+        bursts: 3,
+        strength: 1.1,
+        origin: const Alignment(0, -0.1),
+        child: ShareCardFrame(
+                    theme: ShareTheme.newYear,
                     padding: const EdgeInsets.fromLTRB(
                       Sp.xl,
                       Sp.xxl,
@@ -133,6 +139,7 @@ class _NewYearScreenState extends State<NewYearScreen> {
                       ],
                     ),
                   ),
+      ),
                   const SizedBox(height: Sp.md),
                   OutlinedButton.icon(
                     onPressed: _share,
@@ -465,8 +472,8 @@ class NewYearShareCard extends StatelessWidget {
     final color = AppTheme.tierColor(f.total);
     final who = name.trim().isEmpty ? '나의 신년운세' : '${name.trim()}님의 신년운세';
 
-    return AppCard(
-      gradient: true,
+    return ShareCardFrame(
+      theme: ShareTheme.newYear,
       padding: const EdgeInsets.fromLTRB(Sp.xxl, Sp.xxl, Sp.xxl, Sp.xl),
       child: Column(
         children: [

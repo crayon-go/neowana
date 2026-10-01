@@ -15,6 +15,7 @@ import '../widgets/banner_ad_slot.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
 import 'compat_screen.dart';
+import '../widgets/share_frame.dart';
 
 /// 모임 궁합. 단톡방에 한 장 올리면 거기 있는 사람 수만큼 궁금해진다.
 ///
@@ -515,8 +516,8 @@ class GroupShareCard extends StatelessWidget {
     final g = group;
     final rival = g.rival;
     final d = g.date;
-    return AppCard(
-      gradient: true,
+    return ShareCardFrame(
+      theme: ShareTheme.group,
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xxl, Sp.lg, Sp.xl),
       child: Column(
         children: [

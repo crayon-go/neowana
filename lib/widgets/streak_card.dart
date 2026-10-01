@@ -9,7 +9,9 @@ import '../data/profile.dart';
 import '../data/saju_card.dart';
 import '../data/streak_milestone.dart';
 import 'inyeon_sky.dart' show InyeonMotion;
+import 'celebration.dart';
 import 'ohaeng_character.dart';
+import 'share_frame.dart';
 import 'share_card.dart';
 import 'ui.dart';
 
@@ -62,8 +64,8 @@ class StreakShareCard extends StatelessWidget {
     final milestone = streakMilestoneAt(streak);
     final next = nextStreakMilestone(streak);
     final who = name.trim().isEmpty ? '나와 운세' : '${name.trim()}님과 운세';
-    return AppCard(
-      gradient: true,
+    final frame = ShareCardFrame(
+      theme: ShareTheme.streak,
       padding: const EdgeInsets.fromLTRB(Sp.xxl, Sp.xxl, Sp.xxl, Sp.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -73,12 +75,14 @@ class StreakShareCard extends StatelessWidget {
             style: t.labelMedium?.copyWith(color: AppTheme.gold),
           ),
           const SizedBox(height: Sp.xl),
-          OhaengCharacter(
-            element: SajuCard.of(profile).gan.ohaeng,
-            seed: 'streak',
-            size: 88,
-            animate: InyeonMotion.enabledOf(context),
-            ring: AppTheme.gold,
+          JumpOnce(
+            child: OhaengCharacter(
+              element: SajuCard.of(profile).gan.ohaeng,
+              seed: 'streak',
+              size: 88,
+              animate: InyeonMotion.enabledOf(context),
+              ring: AppTheme.gold,
+            ),
           ),
           const SizedBox(height: Sp.lg),
           Text(
@@ -121,5 +125,9 @@ class StreakShareCard extends StatelessWidget {
         ],
       ),
     );
+    // 기념일에만 금빛 가루가 한 번 터진다. 그냥 열어 본 날은 조용하다.
+    return milestone == null
+        ? frame
+        : CelebrationBurst(origin: const Alignment(0, -0.3), child: frame);
   }
 }

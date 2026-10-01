@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:neowana/core/analytics.dart';
 import 'package:neowana/widgets/inyeon_sky.dart';
+import 'package:neowana/widgets/share_frame.dart';
 import 'package:neowana/widgets/sky_layers.dart';
 import 'package:neowana/widgets/tarot_card_view.dart';
 
@@ -13,6 +14,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // 그림 디코딩은 가짜 시계를 못 넘어 테스트마다 결과가 달라진다. 그림이 필요한 테스트만 켠다.
   SkyImages.enabled = false;
   TarotArt.enabled = false;
+  ShareArt.enabled = false;
   Analytics.sink = (_, _) {};
   await testMain();
 }

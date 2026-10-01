@@ -11,6 +11,7 @@ import '../widgets/banner_ad_slot.dart';
 import '../widgets/score_ring.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
+import '../widgets/share_frame.dart';
 
 /// 라벨이 전부 '띠'·'자리'로 끝나 받침이 없으므로 조사는 '는'으로 고정이다.
 String zodiacShareText(SignBoard board, String myLabel) =>
@@ -498,8 +499,8 @@ class ZodiacShareCard extends StatelessWidget {
     final d = board.date;
     final half = (board.signs.length / 2).ceil();
 
-    return AppCard(
-      gradient: true,
+    return ShareCardFrame(
+      theme: ShareTheme.zodiac,
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xxl, Sp.lg, Sp.xl),
       child: Column(
         children: [

@@ -14,6 +14,7 @@ import '../widgets/reward_gate.dart';
 import '../widgets/share_card.dart';
 import '../widgets/tarot_card_view.dart';
 import '../widgets/ui.dart';
+import '../widgets/share_frame.dart';
 
 String tarotShareText(List<String> cardNames) =>
     '오늘의 타로 세 장: ${cardNames.join(' · ')}\n'
@@ -349,8 +350,8 @@ class _TarotShareCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return AppCard(
-      gradient: true,
+    return ShareCardFrame(
+      theme: ShareTheme.tarot,
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xxl, Sp.lg, Sp.xl),
       child: Column(
         children: [

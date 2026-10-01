@@ -12,6 +12,8 @@ import '../widgets/inyeon_sky.dart' show InyeonMotion;
 import '../widgets/ohaeng_character.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
+import '../widgets/share_frame.dart';
+import '../widgets/celebration.dart';
 
 String _days(List<int> days) =>
     '${days.map((i) => weekdayNames[i]).join('·')}요일';
@@ -231,8 +233,12 @@ class _Hero extends StatelessWidget {
     final star = r.star;
     final p = star ?? r.top!;
     final best = p.days[p.bestDay];
-    return AppCard(
-      gradient: true,
+    return CelebrationBurst(
+        bursts: 1,
+        strength: 0.85,
+        origin: const Alignment(0, -0.15),
+        child: ShareCardFrame(
+      theme: ShareTheme.weekly,
       padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xxl, Sp.xl, Sp.xl),
       child: Column(
         children: [
@@ -246,13 +252,13 @@ class _Hero extends StatelessWidget {
             style: t.titleMedium,
           ),
           const SizedBox(height: Sp.xl),
-          OhaengCharacter(
+          JumpOnce(child: OhaengCharacter(
             element: p.person.card.gan.ohaeng,
             seed: p.person.pairKey,
             size: 88,
             animate: InyeonMotion.enabledOf(context),
             ring: AppTheme.tierColor(p.average),
-          ),
+          )),
           const SizedBox(height: Sp.lg),
           Text(
             p.called,
@@ -290,7 +296,8 @@ class _Hero extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ),
+      );
   }
 }
 
@@ -526,8 +533,8 @@ class WeeklyShareCard extends StatelessWidget {
     final p = star ?? r.top!;
     final who = name.trim().isEmpty ? '나의 이번 주 인연' : '${name.trim()}님의 이번 주 인연';
     final myBest = r.myBestDay;
-    return AppCard(
-      gradient: true,
+    return ShareCardFrame(
+      theme: ShareTheme.weekly,
       padding: const EdgeInsets.fromLTRB(Sp.xxl, Sp.xxl, Sp.xxl, Sp.xl),
       child: Column(
         mainAxisSize: MainAxisSize.min,
