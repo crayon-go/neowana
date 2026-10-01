@@ -8,6 +8,7 @@ import 'package:neowana/core/theme.dart';
 import 'package:neowana/core/today.dart';
 import 'package:neowana/data/content/tarot_deck.dart';
 import 'package:neowana/data/profile.dart';
+import 'package:neowana/widgets/inyeon_sky.dart' show InyeonMotion;
 import 'package:neowana/screens/tarot_screen.dart';
 import 'package:neowana/widgets/reward_gate.dart';
 import 'package:neowana/widgets/ui.dart';
@@ -59,7 +60,13 @@ void main() {
       (tester) async {
     for (final size in [(320.0, 2.0), (360.0, 2.0), (320.0, 1.0)]) {
       await mount(tester, width: size.$1, scale: size.$2, unlocked: true);
-      expect(find.byType(AspectRatio), findsNothing);
+      // 글자를 키운 세로 배치에서도 카드는 그림 비율을 지키고, 화면 폭만큼 커지지는 않는다.
+      expect(find.byType(AspectRatio), findsNWidgets(3));
+      for (final ratio in tester.widgetList<AspectRatio>(
+        find.byType(AspectRatio),
+      )) {
+        expect(ratio.aspectRatio, closeTo(2 / 3, 1e-9));
+      }
       final rects = [
         for (final position in spreadPositions) tester.getRect(card(position)),
       ];
@@ -103,7 +110,12 @@ void main() {
 
   testWidgets('360 at 1x retains three cards and normal flip animation',
       (tester) async {
+    // 테스트는 기본으로 움직임을 끈다. 뒤집는 연출을 보려면 켠다. 안 뒤집은 카드는
+    // 계속 떠다녀서 pumpAndSettle이 끝나지 않으니, 시간을 정해 흘려보낸다.
+    InyeonMotion.debugStill = false;
+    addTearDown(() => InyeonMotion.debugStill = true);
     await mount(tester);
+    await tester.pump(const Duration(seconds: 3));
     expect(find.text('✦'), findsNWidgets(3));
     expect(find.byType(AspectRatio), findsNWidgets(3));
     final rects = [
@@ -122,11 +134,12 @@ void main() {
               of: card(spreadPositions[i]), matching: find.byType(Transform))
           .first);
       expect(flip.transform.entry(0, 2).abs(), greaterThan(0.01));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
       expect(tester.takeException(), isNull);
     }
     expect(find.text('✦'), findsNothing);
     expect(find.byType(RewardGate), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(

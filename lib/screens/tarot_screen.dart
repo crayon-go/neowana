@@ -12,6 +12,7 @@ import '../data/profile.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/share_card.dart';
+import '../widgets/tarot_card_view.dart';
 import '../widgets/ui.dart';
 
 String tarotShareText(List<String> cardNames) =>
@@ -156,6 +157,7 @@ class _TarotScreenState extends State<TarotScreen> {
                       final tiles = [
                         for (var i = 0; i < 3; i++)
                           _CardTile(
+                            index: i,
                             drawn: _cards[i],
                             revealed: _revealed.contains(i),
                             onTap: () => _reveal(i),
@@ -246,15 +248,17 @@ class _DrawnCard {
   String get orientation => isReversed ? '역방향' : '정방향';
 }
 
-/// 카드 한 장. 탭하면 3D로 뒤집힌다.
+/// 카드 한 장. 탭하면 떠올라 3D로 돌며 열린다(연출은 [TarotFlipCard]).
 class _CardTile extends StatelessWidget {
   const _CardTile({
+    required this.index,
     required this.drawn,
     required this.revealed,
     required this.onTap,
     required this.naturalHeight,
   });
 
+  final int index;
   final _DrawnCard drawn;
   final bool revealed;
   final VoidCallback onTap;
@@ -262,30 +266,17 @@ class _CardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget face = MediaQuery.disableAnimationsOf(context)
-        ? (revealed ? _CardFront(drawn: drawn) : const _CardBack())
-        : TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: revealed ? 1 : 0),
-            duration: const Duration(milliseconds: 520),
-            curve: Curves.easeInOutCubic,
-            builder: (context, value, _) {
-              // 0.5를 넘어가면 앞면으로 교체 — 그래야 글자가 뒤집혀 보이지 않는다
-              final showFront = value >= 0.5;
-              return Transform(
-                alignment: Alignment.center,
-                transform: Matrix4.identity()
-                  ..setEntry(3, 2, 0.0012) // 원근감
-                  ..rotateY(value * 3.14159),
-                child: showFront
-                    ? Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()..rotateY(3.14159),
-                        child: _CardFront(drawn: drawn),
-                      )
-                    : const _CardBack(),
-              );
-            },
-          );
+    final Widget face = TarotFlipCard(
+      index: index,
+      revealed: revealed,
+      back: const TarotBack(),
+      front: TarotFace(
+        number: drawn.card.number,
+        name: drawn.card.name,
+        isReversed: drawn.isReversed,
+        orientation: drawn.orientation,
+      ),
+    );
     return Semantics(
       container: true,
       excludeSemantics: true,
@@ -307,11 +298,15 @@ class _CardTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               naturalHeight
-                  ? ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 160),
-                      child: face,
+                  // 글자를 키운 세로 배치에서는 카드가 화면 폭만큼 커지지 않게 한다.
+                  ? Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: AspectRatio(
+                            aspectRatio: TarotArt.aspect, child: face),
+                      ),
                     )
-                  : AspectRatio(aspectRatio: 0.6, child: face),
+                  : AspectRatio(aspectRatio: TarotArt.aspect, child: face),
               const SizedBox(height: Sp.sm),
               // The caption also keeps focus feedback visible beside the face.
               Text(
@@ -322,73 +317,6 @@ class _CardTile extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _CardBack extends StatelessWidget {
-  const _CardBack();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Rad.inner),
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2A2C58), Color(0xFF1B1D3D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35)),
-      ),
-      child: const Center(
-        child: Text('✦', style: TextStyle(color: AppTheme.gold, fontSize: 28)),
-      ),
-    );
-  }
-}
-
-class _CardFront extends StatelessWidget {
-  const _CardFront({required this.drawn});
-  final _DrawnCard drawn;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final tone = drawn.isReversed ? AppTheme.tierCaution : AppTheme.gold;
-    return Container(
-      padding: const EdgeInsets.all(Sp.md),
-      decoration: BoxDecoration(
-        color: AppTheme.inkLift,
-        borderRadius: BorderRadius.circular(Rad.inner),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.55)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text('${drawn.card.number}', style: t.labelMedium),
-          const SizedBox(height: Sp.sm),
-          // 방향은 화살표로 알려준다.
-          //
-          // 카드 이름을 180도 돌려 찍으면 "역방향"의 느낌은 사는데 정작
-          // 무슨 카드를 뽑았는지 읽을 수 없다. 그림 없이 글자만 있는 카드라서
-          // 이름이 유일한 식별 수단이므로, 이름은 똑바로 두고 방향만 따로 표시한다.
-          Icon(
-            drawn.isReversed ? Icons.south_rounded : Icons.north_rounded,
-            size: 16,
-            color: tone,
-          ),
-          const SizedBox(height: Sp.xs),
-          Text(
-            drawn.card.name,
-            textAlign: TextAlign.center,
-            style: t.titleSmall?.copyWith(height: 1.3),
-          ),
-          const SizedBox(height: Sp.sm),
-          Text(drawn.orientation, style: t.labelMedium?.copyWith(color: tone)),
-        ],
       ),
     );
   }
@@ -413,16 +341,22 @@ class _TarotShareCard extends StatelessWidget {
           const SizedBox(height: Sp.sm),
           Text('오늘의 타로 세 장', style: t.titleMedium),
           const SizedBox(height: Sp.xl),
-          // 이름이 두 줄인 카드가 있어도 세 장의 높이를 맞춘다.
+          // 세 장 모두 같은 비율의 그림이라 높이가 저절로 맞는다.
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (var i = 0; i < cards.length; i++) ...[
                   Expanded(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 140),
-                      child: _CardFront(drawn: cards[i]),
+                    child: AspectRatio(
+                      aspectRatio: TarotArt.aspect,
+                      child: TarotFace(
+                        number: cards[i].card.number,
+                        name: cards[i].card.name,
+                        isReversed: cards[i].isReversed,
+                        orientation: cards[i].orientation,
+                        compact: true,
+                      ),
                     ),
                   ),
                   if (i < cards.length - 1) const SizedBox(width: Sp.sm),
@@ -479,15 +413,44 @@ class _Interpretation extends StatelessWidget {
         children: [
           Eyebrow(drawn.position, color: AppTheme.goldSoft),
           const SizedBox(height: Sp.sm),
-          Wrap(
-            spacing: Sp.sm,
-            runSpacing: Sp.sm,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(drawn.card.name, style: t.titleMedium),
-              Pill(
-                '${drawn.orientation} · ${drawn.card.keyword}',
-                color: AppTheme.textDim,
+              if (TarotArt.enabled) ...[
+                // 해석을 읽는 동안 어떤 카드인지 그림으로 다시 보인다.
+                SizedBox(
+                  width: 64,
+                  child: AspectRatio(
+                    aspectRatio: TarotArt.aspect,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(Rad.inner / 2),
+                      child: Transform.rotate(
+                        angle: drawn.isReversed ? 3.14159265 : 0,
+                        child: Image.asset(
+                          TarotArt.assetOf(drawn.card.number),
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Sp.md),
+              ],
+              Expanded(
+                child: Wrap(
+                  spacing: Sp.sm,
+                  runSpacing: Sp.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(drawn.card.name, style: t.titleMedium),
+                    Pill(
+                      '${drawn.orientation} · ${drawn.card.keyword}',
+                      color: AppTheme.textDim,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
