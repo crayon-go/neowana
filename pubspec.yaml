@@ -69,6 +69,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # 하늘 바탕 그림(힉스필드로 만든 성운·오로라). 지도와 홈 배경에 깐다.
+  assets:
+    - assets/sky/
+
   # Pretendard (SIL Open Font License 1.1 — 상업적 사용 가능, 라이선스 파일 동봉)
   # 앱에서 쓰는 굵기만 넣는다. 굵기 하나가 1.5MB이므로 전부 넣으면 앱이 커진다.
   fonts:

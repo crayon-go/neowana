@@ -194,6 +194,25 @@ MapLayout layoutRelationMap({
     return blocked.every((r) => !r.overlaps(b));
   }
 
+  // 칸 가장자리는 여백이라 조금(6px) 겹치는 건 봐준다. 그래야 한 방향에 몰려도 다 보인다.
+  const neighbourSlack = 6.0;
+  // 얼굴과 이름표를 합친 칸이 이미 앉은 이웃의 칸과 겹치지 않는지. 중심 사이 거리만
+  // 보면 위아래로 가까운 둘의 이름표가 서로의 얼굴을 덮는다.
+  bool clearOfNeighbours(double radius, double angle) {
+    if (box == null) return true;
+    final core = box.deflate(neighbourSlack);
+    final mine = core.shift(
+      Offset(radius * math.cos(angle), radius * math.sin(angle)),
+    );
+    return spots.every(
+      (s) => !core
+          .shift(
+            Offset(s.radius * math.cos(s.angle), s.radius * math.sin(s.angle)),
+          )
+          .overlaps(mine),
+    );
+  }
+
   // 흩뿌릴 때: 구역 가운데 선을 따라 막히기 직전까지가 그 방향의 바깥 끝이다.
   final reach = <RelationSector, double>{};
   // 구역 안 순서. 점수가 아니라 id로 정해야 매일 자리가 흔들리지 않는다.
@@ -253,33 +272,41 @@ MapLayout layoutRelationMap({
     // 밀려난 노드가 죄다 섹터 한쪽 끝에 쌓인다.
     final firstSign = hash.isEven ? 1 : -1;
 
-    MapSpot? placed;
-    // 반지름은 점수를 뜻하니 되도록 안 건드린다 — 각도를 다 시도한 뒤에 옮긴다.
-    for (var ri = 0; placed == null && ri * 6 <= outer - rMin; ri++) {
-      for (final rs in ri == 0 ? const [0] : [firstSign, -firstSign]) {
-        final radius = wantRadius + rs * ri * 6;
-        if (radius < rMin - 0.001 || radius > outer + 0.001) continue;
+    // 이웃 칸과 안 겹치는 자리를 먼저 찾고, 없으면 예전처럼 중심 간격만 지킨다 —
+    // 겹침을 피하려고 사람을 목록으로 보내는 것보다 조금 겹쳐도 보이는 게 낫다.
+    MapSpot? search(bool strict) {
+      MapSpot? placed;
+      // 반지름은 점수를 뜻하니 되도록 안 건드린다 — 각도를 다 시도한 뒤에 옮긴다.
+      for (var ri = 0; placed == null && ri * 6 <= outer - rMin; ri++) {
+        for (final rs in ri == 0 ? const [0] : [firstSign, -firstSign]) {
+          final radius = wantRadius + rs * ri * 6;
+          if (radius < rMin - 0.001 || radius > outer + 0.001) continue;
 
-        for (var ai = 0; ai <= 17; ai++) {
-          for (final asign in ai == 0 ? const [0] : [firstSign, -firstSign]) {
-            final angle = wantAngle + asign * ai * (2 * math.pi / 180);
-            if ((angle - center).abs() > spread + 1e-9) continue;
+          for (var ai = 0; ai <= 17; ai++) {
+            for (final asign in ai == 0 ? const [0] : [firstSign, -firstSign]) {
+              final angle = wantAngle + asign * ai * (2 * math.pi / 180);
+              if ((angle - center).abs() > spread + 1e-9) continue;
 
-            final free =
-                spots.every(
-                  (s) => _distance(radius, angle, s.radius, s.angle) >= minSep,
-                ) &&
-                fits(radius, angle);
-            if (free) {
-              placed = MapSpot(id: person.id, angle: angle, radius: radius);
-              break;
+              final free =
+                  spots.every(
+                    (s) => _distance(radius, angle, s.radius, s.angle) >= minSep,
+                  ) &&
+                  fits(radius, angle) &&
+                  (!strict || clearOfNeighbours(radius, angle));
+              if (free) {
+                placed = MapSpot(id: person.id, angle: angle, radius: radius);
+                break;
+              }
             }
+            if (placed != null) break;
           }
           if (placed != null) break;
         }
-        if (placed != null) break;
       }
+      return placed;
     }
+
+    final placed = search(true) ?? search(false);
 
     if (placed != null) {
       spots.add(placed);

@@ -289,6 +289,65 @@ void main() {
     });
   });
 
+  group('이웃과의 간격', () {
+    test('얼굴과 이름표 칸이 이웃과 (여백 6px만 빼고) 겹치지 않는다', () {
+      const half = 56.0 / 2;
+      Rect boxOf(double chip) =>
+          Rect.fromLTRB(-half, -chip / 2, half, chip / 2 + 26);
+      const bounds = Rect.fromLTWH(-175, -215, 350, 420);
+      // 한 방향에 셋 이상 몰리면 자리가 모자라 조금 겹치더라도 보이게 둔다(아래 테스트).
+      // 여유가 있을 때는 겹치지 않아야 한다.
+      for (final (n, sector) in <(int, RelationSector?)>[
+        for (var n = 2; n <= 7; n++) (n, null),
+        for (final s in RelationSector.values) (2, s),
+      ]) {
+        {
+          final layout = layoutRelationMap(
+            people: people(n, forceSector: sector),
+            rim: 184,
+            minRadius: 112,
+            byScore: false,
+            nodeBox: boxOf,
+            bounds: bounds,
+          );
+          final cores = [
+            for (final s in layout.spots)
+              boxOf(layout.chipSize)
+                  .deflate(6)
+                  .shift(
+                    Offset(
+                      s.radius * math.cos(s.angle),
+                      s.radius * math.sin(s.angle),
+                    ),
+                  ),
+          ];
+          for (var i = 0; i < cores.length; i++) {
+            for (var j = i + 1; j < cores.length; j++) {
+              expect(
+                cores[i].overlaps(cores[j]),
+                isFalse,
+                reason: 'n=$n sector=$sector $i,$j',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('칸 겹침을 따져도 여러 방향에 나뉜 12명은 다 보인다', () {
+      const half = 56.0 / 2;
+      final layout = layoutRelationMap(
+        people: people(12),
+        rim: 184,
+        minRadius: 112,
+        byScore: false,
+        nodeBox: (chip) => Rect.fromLTRB(-half, -chip / 2, half, chip / 2 + 26),
+        bounds: const Rect.fromLTWH(-175, -215, 350, 420),
+      );
+      expect(layout.hidden, isEmpty);
+    });
+  });
+
   group('흩뿌리기(byScore: false)', () {
     const bounds = Rect.fromLTRB(-175, -210, 175, 200);
     Rect box(double chip) {

@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../core/seed.dart';
 import '../core/theme.dart';
+import '../core/today.dart';
 import '../data/content/inyeon_story.dart';
 import '../data/relation_role.dart';
 import '../data/saju_card.dart';
+import '../data/weekly_report.dart' show dayPillarOf;
 import 'inyeon_sky.dart';
 import 'relation_layout.dart';
 import 'relation_map.dart' show MapNode;
+import 'sky_layers.dart';
 
 /// 별자리 인연 지도. 다섯 방향을 희미한 선으로 나눠 사람을 구역 전체에 흩뿌린다.
 /// 거리는 궁합과 무관하다(점수는 목록에 있다). 선 위의 빛이 기운이 흐르는 쪽으로 움직인다.
@@ -21,6 +24,7 @@ class ConstellationMap extends StatelessWidget {
     required this.nodes,
     required this.onTapNode,
     this.onExpand,
+    this.date,
   });
 
   final String centerLabel;
@@ -28,6 +32,9 @@ class ConstellationMap extends StatelessWidget {
   final List<MapNode> nodes;
   final ValueChanged<MapNode> onTapNode;
   final VoidCallback? onExpand;
+
+  /// 하늘 색을 정하는 날. 없으면 오늘.
+  final DateTime? date;
 
   /// 이보다 좁으면 지도를 빼고 목록만 둔다.
   static const minWidth = 300.0;
@@ -143,6 +150,8 @@ class ConstellationMap extends StatelessWidget {
           },
         );
 
+        final dayOhaeng = dayPillarOf(date ?? Today.instance.date).gan.ohaeng;
+        final tone = SkyTone.of(dayOhaeng);
         final byId = {for (final n in nodes) n.id: n};
         final layout = layoutRelationMap(
           people: [
@@ -208,7 +217,8 @@ class ConstellationMap extends StatelessWidget {
               width: w,
               child: Column(
                 children: [
-                  SkyClock(
+                  MapReveal(
+                    builder: (context, reveal) => SkyClock(
                     builder: (context, clock) => GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: onExpand,
@@ -222,10 +232,14 @@ class ConstellationMap extends StatelessWidget {
                             child: Stack(
                               children: [
                                 Positioned.fill(
+                                  child: SkyBackdrop(tone: tone, clock: clock),
+                                ),
+                                Positioned.fill(
                                   child: CustomPaint(
                                     painter: StarFieldPainter(
                                       seed: 'star|$centerLabel',
                                       clock: clock,
+                                      count: 64,
                                     ),
                                   ),
                                 ),
@@ -240,8 +254,36 @@ class ConstellationMap extends StatelessWidget {
                                 ),
                                 Positioned.fill(
                                   child: CustomPaint(
+                                    painter: ZoneMoodPainter(
+                                      center: center,
+                                      inner: _me / 2 + 12,
+                                      radius: rim * 1.15,
+                                      angleOf: angleOf,
+                                      half: _half,
+                                      strength: {
+                                        for (final s in RelationSector.values)
+                                          s: (counts[s] ?? 0) > 0 ? 1.0 : 0.4,
+                                      },
+                                      clock: clock,
+                                    ),
+                                  ),
+                                ),
+                                Positioned.fill(
+                                  child: CustomPaint(
                                     painter: FlowPainter(
                                       links: links,
+                                      clock: clock,
+                                      reveal: reveal,
+                                    ),
+                                  ),
+                                ),
+                                Positioned.fill(
+                                  child: CustomPaint(
+                                    painter: CenterOrbitPainter(
+                                      center: center,
+                                      radius: _me / 2,
+                                      tint: ohaengTint(centerCard.gan.ohaeng),
+                                      ripple: tone.glow,
                                       clock: clock,
                                     ),
                                   ),
@@ -260,26 +302,34 @@ class ConstellationMap extends StatelessWidget {
                                   left: center.dx - 60,
                                   width: 120,
                                   top: center.dy - _me / 2,
-                                  child: CenterMoon(
-                                    element: centerCard.gan.ohaeng,
-                                    seed: 'center|$centerLabel',
-                                    label: centerLabel,
-                                    size: _me,
-                                    clock: clock,
+                                  child: StarBirth(
+                                    reveal: reveal,
+                                    from: 0,
+                                    child: CenterMoon(
+                                      element: centerCard.gan.ohaeng,
+                                      seed: 'center|$centerLabel',
+                                      label: centerLabel,
+                                      size: _me,
+                                      clock: clock,
+                                    ),
                                   ),
                                 ),
-                                for (final p in placed)
+                                for (final (i, p) in placed.indexed)
                                   Positioned(
                                     left: p.at.dx - starW / 2,
                                     top: p.at.dy - face / 2,
                                     width: starW,
-                                    child: PersonStar(
-                                      node: p.node,
-                                      face: face,
-                                      width: starW,
-                                      onTap: onTapNode,
-                                      clock: clock,
-                                      label: shortName(p.node),
+                                    child: StarBirth(
+                                      reveal: reveal,
+                                      from: 0.1 + 0.45 * i / math.max(1, placed.length),
+                                      child: PersonStar(
+                                        node: p.node,
+                                        face: face,
+                                        width: starW,
+                                        onTap: onTapNode,
+                                        clock: clock,
+                                        label: shortName(p.node),
+                                      ),
                                     ),
                                   ),
                               ],
@@ -287,6 +337,7 @@ class ConstellationMap extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   ),
                   if (hidden > 0) ...[

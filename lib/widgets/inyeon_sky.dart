@@ -70,6 +70,18 @@ double loopPhase(Animation<double> clock, double period, double offset) {
   return v - v.floorToDouble();
 }
 
+/// [reveal] 구간 [from]~[to]를 0~1로 펴고 [curve]를 입힌다. reveal이 null이면 1.
+double revealStep(
+  Animation<double>? reveal,
+  double from,
+  double to, [
+  Curve curve = Curves.easeOutCubic,
+]) {
+  if (reveal == null) return 1;
+  final t = ((reveal.value - from) / (to - from)).clamp(0.0, 1.0);
+  return curve.transform(t);
+}
+
 /// 밤하늘 카드 배경.
 const skyDecoration = BoxDecoration(
   gradient: LinearGradient(
@@ -180,28 +192,56 @@ class FlowLink {
 /// 선과, 선을 따라 흐르는 빛. 움직임이 꺼져 있으면 빛 대신 끝에 작은
 /// 화살촉만 남아 방향을 알린다.
 class FlowPainter extends CustomPainter {
-  FlowPainter({required this.links, this.clock}) : super(repaint: clock);
+  FlowPainter({required this.links, this.clock, this.reveal})
+      : super(repaint: Listenable.merge([clock, reveal]));
 
   final List<FlowLink> links;
   final Animation<double>? clock;
+
+  /// 처음 열릴 때 선이 하나씩 그려지는 시계. null이면 다 그려진 상태.
+  final Animation<double>? reveal;
 
   static const _periods = [2.5, 3.0, 3.75, 4.0];
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final link in links) {
-      final line = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..strokeCap = StrokeCap.round
-        ..color = link.color.withValues(alpha: link.faint ? 0.14 : 0.36);
+    for (final (i, link) in links.indexed) {
+      // 선은 사람이 태어난 뒤에 하나씩 그려진다.
+      final start = 0.3 + 0.4 * i / math.max(1, links.length);
+      final drawn = revealStep(reveal, start, start + 0.3);
+      if (drawn <= 0) continue;
       final c = link.control;
+      final full = Path()
+        ..moveTo(link.from.dx, link.from.dy)
+        ..quadraticBezierTo(c.dx, c.dy, link.to.dx, link.to.dy);
+      final path = drawn >= 1
+          ? full
+          : (() {
+              final metric = full.computeMetrics().first;
+              return metric.extractPath(0, metric.length * drawn);
+            })();
+      // 선 둘레의 은은한 번짐. 블러 없이 굵은 반투명 선을 겹친다.
+      if (!link.faint) {
+        for (final (width, alpha) in [(7.0, 0.05), (3.6, 0.09)]) {
+          canvas.drawPath(
+            path,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = width
+              ..strokeCap = StrokeCap.round
+              ..color = link.color.withValues(alpha: alpha),
+          );
+        }
+      }
       canvas.drawPath(
-        Path()
-          ..moveTo(link.from.dx, link.from.dy)
-          ..quadraticBezierTo(c.dx, c.dy, link.to.dx, link.to.dy),
-        line,
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..strokeCap = StrokeCap.round
+          ..color = link.color.withValues(alpha: link.faint ? 0.14 : 0.42),
       );
+      if (drawn < 1) continue;
       final head = Paint()
         ..color = link.color.withValues(alpha: link.faint ? 0.18 : 0.6);
       _head(canvas, link.to, link.tangentAt(1), head);
@@ -214,11 +254,29 @@ class FlowPainter extends CustomPainter {
       final offset = ((h >> 3) % 100) / 100;
       for (var k = 0; k < link.pulses; k++) {
         final u = loopPhase(clock, period, offset + k / link.pulses);
-        _pulse(canvas, link.at(u), u, link.color);
+        _comet(canvas, link, u, false);
         if (link.both) {
           final back = loopPhase(clock, period, offset + 0.5 + k / link.pulses);
-          _pulse(canvas, link.at(1 - back), back, link.color);
+          _comet(canvas, link, back, true);
         }
+      }
+    }
+  }
+
+  /// 꼬리를 끌며 지나가는 빛. [reverse]면 to에서 from으로.
+  void _comet(Canvas canvas, FlowLink link, double u, bool reverse) {
+    for (var j = 5; j >= 0; j--) {
+      final back = (u - j * 0.02).clamp(0.0, 1.0);
+      final at = link.at(reverse ? 1 - back : back);
+      final fade = math.sin(math.pi * u) * (1 - j / 6);
+      if (j == 0) {
+        _pulse(canvas, at, u, link.color);
+      } else {
+        canvas.drawCircle(
+          at,
+          2.4 - j * 0.3,
+          Paint()..color = link.color.withValues(alpha: 0.5 * fade),
+        );
       }
     }
   }
@@ -250,7 +308,7 @@ class FlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(FlowPainter old) =>
-      old.links != links || old.clock != clock;
+      old.links != links || old.clock != clock || old.reveal != reveal;
 }
 
 /// 궁합이 좋을수록 밝은 후광. 0~1.
@@ -284,14 +342,19 @@ class FloatingCharacterPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.shortestSide;
     final center = Offset(size.width / 2, size.height / 2);
+    // 궁합이 아주 좋은 날은 후광이 숨을 쉰다.
+    final pulse = clock;
+    final breath = (pulse == null || glow < 0.75)
+        ? 0.0
+        : 0.5 + 0.5 * math.sin(2 * math.pi * loopPhase(pulse, 3.0, look.phaseOffset));
     if (halo case final tint?) {
-      final r = s * (0.78 + 0.22 * glow);
+      final r = s * (0.78 + 0.22 * glow + 0.1 * breath);
       canvas.drawCircle(
         center,
         r,
         Paint()
           ..shader = RadialGradient(colors: [
-            tint.withValues(alpha: 0.12 + 0.34 * glow),
+            tint.withValues(alpha: 0.12 + 0.34 * glow + 0.1 * breath),
             tint.withValues(alpha: 0),
           ]).createShader(Rect.fromCircle(center: center, radius: r)),
       );
@@ -344,30 +407,63 @@ class PersonStar extends StatelessWidget {
         key: ValueKey('map-person-${node.id}'),
         borderRadius: BorderRadius.circular(Rad.inner),
         onTap: () => onTap(node),
-        child: SizedBox(
-          width: width,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CustomPaint(
-                size: Size.square(face),
-                painter: FloatingCharacterPainter(
-                  element: node.card.gan.ohaeng,
-                  seed: node.id,
-                  clock: clock,
-                  halo: sectorTint(node.relation.sector),
-                  glow: glowOf(node.relation.score),
+        child: _Pressable(
+          child: SizedBox(
+            width: width,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CustomPaint(
+                  size: Size.square(face),
+                  painter: FloatingCharacterPainter(
+                    element: node.card.gan.ohaeng,
+                    seed: node.id,
+                    clock: clock,
+                    halo: sectorTint(node.relation.sector),
+                    glow: glowOf(node.relation.score),
+                  ),
                 ),
-              ),
-              const SizedBox(height: Sp.xs),
-              NamePill(label ??
-                  (node.isMe ? '${node.displayName}(나)' : node.displayName)),
-            ],
+                const SizedBox(height: Sp.xs),
+                NamePill(label ??
+                    (node.isMe ? '${node.displayName}(나)' : node.displayName)),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// 누르는 동안 살짝 눌렸다가 통통 튀며 돌아온다.
+class _Pressable extends StatefulWidget {
+  const _Pressable({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Pressable> createState() => _PressableState();
+}
+
+class _PressableState extends State<_Pressable> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+          scale: _down ? 0.88 : 1,
+          duration: Duration(milliseconds: _down ? 90 : 320),
+          curve: _down ? Curves.easeOut : Curves.easeOutBack,
+          child: widget.child,
+        ),
+      );
 }
 
 class NamePill extends StatelessWidget {
