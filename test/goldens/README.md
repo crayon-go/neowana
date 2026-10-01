@@ -35,6 +35,12 @@ the three `inyeon_map_{0,5,14}` page images were replaced from CI run
 constellation stopped mapping score to distance, from CI run 36375546550 at
 commit `3c91880`.
 
+The sky-layers change (day-tone sky, direction moods, reveal, neighbour-box
+avoidance) replaced the same five images. macOS files were regenerated locally;
+the Linux files are the `testImage` outputs of CI run 36825641383 at commit
+`e18c371`. Sky pictures are switched off in tests (`SkyImages.enabled`), so
+the baselines show the painted layers only.
+
 Run on the corresponding host:
 
 ```sh
