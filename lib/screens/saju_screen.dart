@@ -6,6 +6,9 @@ import '../data/content/saju_text.dart';
 import '../data/profile.dart';
 import '../data/saju.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/home_motion.dart';
+import '../widgets/inyeon_sky.dart' show InyeonMotion;
+import '../widgets/ohaeng_cycle.dart';
 import '../widgets/ohaeng_character.dart';
 import '../widgets/ui.dart';
 
@@ -47,11 +50,11 @@ class SajuScreen extends StatelessWidget {
               child: ListView(
                 padding: Sp.pageInsets,
                 children: [
-                  _SelfCard(chart: chart, profile: profile),
+                  StaggerIn(index: 0, child: _SelfCard(chart: chart, profile: profile)),
                   const SizedBox(height: Sp.section),
 
                   const SectionHeader('네 기둥', subtitle: '태어난 해·월·일·시를 간지로 나타낸 값이에요.'),
-                  _PillarRow(chart: chart, colors: _ohaengColor),
+                  StaggerIn(index: 1, child: _PillarRow(chart: chart, colors: _ohaengColor)),
                   if (!chart.hourKnown) ...[
                     const SizedBox(height: Sp.md),
                     const Footnote('설정에서 태어난 시간을 입력하면 시주까지 나옵니다.'),
@@ -63,6 +66,20 @@ class SajuScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // 다섯 구슬이 서로 살려주는 순서로 기운이 흐르는 고리.
+                        OhaengCycle(
+                          balance: balance,
+                          colors: _ohaengColor,
+                          self: chart.self.ohaeng,
+                        ),
+                        const SizedBox(height: Sp.sm),
+                        Text(
+                          '목 → 화 → 토 → 금 → 수 → 다시 목, 앞의 기운이 뒤의 기운을 '
+                          '살려주는 순서예요. 없는 오행은 점선 구슬이고, 거기서는 기운이 흐르지 않아요.',
+                          textAlign: TextAlign.center,
+                          style: t.bodySmall,
+                        ),
+                        const SizedBox(height: Sp.xl),
                         _OhaengBars(balance: balance, colors: _ohaengColor),
                         const SizedBox(height: Sp.xl),
                         Text(strongOhaengText[balance.strongest]!, style: t.bodyMedium),
@@ -278,11 +295,22 @@ class _OhaengBars extends StatelessWidget {
               Expanded(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: total == 0 ? 0 : balance[e] / total,
-                    minHeight: 8,
-                    backgroundColor: AppTheme.inkLift,
-                    valueColor: AlwaysStoppedAnimation(colors[e]!),
+                  // 열릴 때 막대가 차오른다. 움직임이 꺼져 있으면 바로 채운다.
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(
+                      begin: 0,
+                      end: total == 0 ? 0 : balance[e] / total,
+                    ),
+                    duration: InyeonMotion.enabledOf(context)
+                        ? Duration(milliseconds: 700 + 120 * e.index)
+                        : Duration.zero,
+                    curve: Curves.easeOutCubic,
+                    builder: (context, value, _) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 8,
+                      backgroundColor: AppTheme.inkLift,
+                      valueColor: AlwaysStoppedAnimation(colors[e]!),
+                    ),
                   ),
                 ),
               ),

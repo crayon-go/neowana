@@ -4,6 +4,7 @@ import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
 import '../widgets/birth_input.dart';
+import '../widgets/onboarding_sky.dart';
 import '../widgets/ui.dart';
 
 /// 온보딩.
@@ -92,7 +93,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               if (!_isEditing) ...[
                 const SizedBox(height: Sp.xxl),
-                const Text('🌙', style: TextStyle(fontSize: 48)),
+                // 달이 떠오르고 다섯 기운의 캐릭터가 차례로 인사한다.
+                const OnboardingSky(),
                 const SizedBox(height: Sp.xl),
                 Text('오늘의 운세를\n확인해볼까요?', style: t.displaySmall),
                 const SizedBox(height: Sp.md),
