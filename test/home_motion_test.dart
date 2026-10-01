@@ -185,7 +185,51 @@ void main() {
       expect(taps, 1, reason: '하늘이 터치를 가로채지 않는다');
     });
 
-    test('유성은 12초 중 앞 1초쯤에만 그려지고 어느 순간에도 예외가 없다', () {
+    test('유성 일정은 간격이 5~8초이고 시계가 한 바퀴 돌아도 이어진다', () {
+      final starts = ShootingStarSchedule.starts;
+      final gaps = ShootingStarSchedule.gaps;
+      expect(starts, hasLength(ShootingStarSchedule.count));
+      expect(gaps, hasLength(ShootingStarSchedule.count));
+      for (final g in gaps) {
+        expect(g, inInclusiveRange(5.0, 8.0));
+      }
+      expect(gaps.reduce((a, b) => a + b), closeTo(60, 1e-9));
+      expect(gaps.toSet().length, greaterThan(5), reason: '들쭉날쭉하다');
+      for (var i = 1; i < starts.length; i++) {
+        expect(starts[i], greaterThan(starts[i - 1]));
+      }
+      expect(starts.last, lessThan(60));
+      // 같은 시드면 늘 같은 일정.
+      expect(ShootingStarSchedule.starts, same(starts));
+    });
+
+    test('유성은 일정에 맞춰 날고 사이에는 아무것도 그리지 않는다', () {
+      final controller = AnimationController(
+        vsync: const TestVSync(),
+        duration: const Duration(seconds: 60),
+      );
+      addTearDown(controller.dispose);
+      int drawn(double seconds) {
+        controller.value = seconds / 60;
+        final recorder = PictureRecorder();
+        ShootingStarPainter(
+          clock: controller,
+        ).paint(Canvas(recorder), const Size(390, 520));
+        return recorder.endRecording().approximateBytesUsed;
+      }
+
+      final empty = drawn(0.0 + 0.001);
+      final first = ShootingStarSchedule.starts.first;
+      // 날고 있는 순간(가운데)은 그림이 있고, 다음 유성 전 한가운데는 비어 있다.
+      expect(
+        drawn(first + ShootingStarPainter.duration / 2),
+        greaterThan(empty),
+      );
+      final gap = ShootingStarSchedule.gaps.first;
+      expect(drawn(first + gap / 2), empty);
+    });
+
+    test('유성은 어느 순간에도 예외가 없다', () {
       final controller = AnimationController(
         vsync: const TestVSync(),
         duration: const Duration(seconds: 60),

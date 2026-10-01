@@ -73,24 +73,80 @@ class HomeSky extends StatelessWidget {
   }
 }
 
-/// 12초마다 한 번, 1초 남짓 하늘을 가로지르는 유성. 자리는 번째마다 고정이다.
+/// 유성이 나타나는 때. 60초 시계 한 바퀴에 아홉 번, 간격이 5~8초 사이에서 들쭉날쭉하다.
+///
+/// 시계가 60초마다 돌아 0으로 가므로 마지막 간격까지 합쳐 정확히 60초가 되게 짠다
+/// (돌아가는 이음매에서 간격이 튀지 않는다). 같은 시드면 늘 같은 일정이다.
+class ShootingStarSchedule {
+  ShootingStarSchedule._();
+
+  static const count = 9;
+  static const minGap = 5.0;
+  static const maxGap = 8.0;
+
+  /// 각 유성이 시작하는 초(0~60). 오름차순.
+  static final List<double> starts = _build();
+
+  /// [starts]의 간격들. 마지막은 60초를 돌아 첫 유성까지의 간격이다.
+  static List<double> get gaps => [
+    for (var i = 0; i < count; i++)
+      (i + 1 < count ? starts[i + 1] : starts[0] + SkyClock.loopSeconds) -
+          starts[i],
+  ];
+
+  static List<double> _build() {
+    final rng = math.Random(Seed.hashOf('shoot|schedule'));
+    while (true) {
+      final gaps = [
+        for (var i = 0; i < count; i++)
+          minGap + (maxGap - minGap) * rng.nextDouble(),
+      ];
+      final sum = gaps.fold<double>(0, (a, b) => a + b);
+      // 합이 60에 가까운 조합만 쓰고, 남는 차이는 모든 간격에 고르게 나눈다.
+      if ((sum - SkyClock.loopSeconds).abs() > 2.5) continue;
+      final shift = (SkyClock.loopSeconds - sum) / count;
+      final fixed = [for (final g in gaps) g + shift];
+      if (fixed.any((g) => g < minGap || g > maxGap)) continue;
+      final out = <double>[];
+      var t = 1.0 + rng.nextDouble() * 2;
+      for (final g in fixed) {
+        out.add(t);
+        t += g;
+      }
+      return out;
+    }
+  }
+}
+
+/// 5~8초에 한 번, 1초 남짓 하늘을 가로지르는 유성. 자리는 번째마다 고정이다.
 class ShootingStarPainter extends CustomPainter {
   ShootingStarPainter({this.clock}) : super(repaint: clock);
 
   final Animation<double>? clock;
 
-  static const period = 12.0;
-  static const _visible = 0.09;
+  /// 한 번 지나가는 데 걸리는 초.
+  static const duration = 1.1;
 
   @override
   void paint(Canvas canvas, Size size) {
     final c = clock;
     if (c == null) return;
-    final cycle = (c.value * SkyClock.loopSeconds / period).floor();
-    final p = loopPhase(c, period, 0);
-    if (p >= _visible) return;
-    final t = p / _visible;
-    final rng = math.Random(Seed.hashOf('shoot|$cycle'));
+    final now = c.value * SkyClock.loopSeconds;
+    final starts = ShootingStarSchedule.starts;
+    // 지금 날고 있는 유성. 시계가 돌아가는 이음매에서는 마지막 유성이 아직 날고 있을 수 있다.
+    int? index;
+    double? t;
+    for (var i = 0; i < starts.length; i++) {
+      var elapsed = now - starts[i];
+      if (elapsed < 0) elapsed += SkyClock.loopSeconds;
+      if (elapsed < duration) {
+        index = i;
+        t = elapsed / duration;
+        break;
+      }
+    }
+    if (index == null || t == null) return;
+    final rng = math.Random(Seed.hashOf('shoot|$index'));
     final start = Offset(
       size.width * (0.45 + 0.5 * rng.nextDouble()),
       size.height * (0.03 + 0.2 * rng.nextDouble()),
