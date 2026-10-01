@@ -15,12 +15,14 @@ import '../data/new_year.dart';
 import '../data/profile.dart';
 import '../data/record_stats.dart';
 import '../data/saju.dart';
+import '../data/streak_milestone.dart';
 import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/daily_share_card.dart';
 import '../widgets/hit_chips.dart';
 import '../widgets/score_ring.dart';
 import '../widgets/share_card.dart';
+import '../widgets/streak_card.dart';
 import '../widgets/ui.dart';
 import 'challenge_screen.dart';
 import 'compat_screen.dart';
@@ -204,6 +206,33 @@ class _HomeScreenState extends State<HomeScreen> {
       debugPrint('방문 기록을 저장하지 못했어요.');
     }
 
+    await _prepareNotifications();
+    await _celebrateStreak();
+  }
+
+  /// 연속 방문 기념일이면 하루에 한 번 축하 시트를 띄운다. 알림 준비가 끝난 뒤에
+  /// 띄워야 한다 — 시트가 열려 있으면 그 준비를 건너뛴다.
+  Future<void> _celebrateStreak() async {
+    if (!mounted || Prefs.instance.activeUid != _accountUid) return;
+    final days = _streak;
+    final today = Today.instance.date;
+    if (streakMilestoneAt(days) == null ||
+        Prefs.instance.wasStreakCelebrated(today, days) ||
+        ModalRoute.of(context)?.isCurrent != true ||
+        !TickerMode.valuesOf(context).enabled) {
+      return;
+    }
+    try {
+      await Prefs.instance.markStreakCelebrated(today, days);
+    } catch (_) {
+      debugPrint('기념 기록을 저장하지 못했어요.');
+      return;
+    }
+    if (!mounted) return;
+    await showStreakSheet(context, profile: _profile, streak: days);
+  }
+
+  Future<void> _prepareNotifications() async {
     // 알림 권한은 운세를 이미 보여준 뒤에 요청한다.
     // 가치를 먼저 보여주면 허용률이 크게 오른다.
     await Future.delayed(const Duration(milliseconds: 2500));
@@ -274,7 +303,24 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       if (_streak > 1) ...[
-                        Pill('🔥 $_streak일 연속', color: AppTheme.goldSoft),
+                        Semantics(
+                          button: true,
+                          label: '$_streak일 연속, 기념 카드 보기',
+                          excludeSemantics: true,
+                          child: InkWell(
+                            key: const ValueKey('streak-pill'),
+                            borderRadius: BorderRadius.circular(Rad.pill),
+                            onTap: () => showStreakSheet(context,
+                                profile: _profile, streak: _streak),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Center(
+                                child: Pill('🔥 $_streak일 연속',
+                                    color: AppTheme.goldSoft),
+                              ),
+                            ),
+                          ),
+                        ),
                         const SizedBox(width: Sp.xs),
                       ],
                       IconButton(

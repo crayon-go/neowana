@@ -92,6 +92,7 @@ Future<void> showSharePreview(
   required FutureOr<String> text,
   required String type,
   String? footnote,
+  String title = '이 이미지로 공유해요',
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -102,6 +103,7 @@ Future<void> showSharePreview(
       text: text,
       type: type,
       footnote: footnote,
+      title: title,
     ),
   );
 }
@@ -114,9 +116,13 @@ class SharePreviewSheet extends StatefulWidget {
     required this.text,
     required this.type,
     this.footnote,
+    this.title = '이 이미지로 공유해요',
   });
 
   final Widget card;
+
+  /// 시트 맨 위 문구. 기념일처럼 '공유'보다 '축하'가 먼저인 때 바꾼다.
+  final String title;
   final String fileName;
 
   /// 초대코드처럼 서버에서 받아야 하는 값이 있으면 시트를 연 뒤에 채워진다.
@@ -200,7 +206,7 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('이 이미지로 공유해요', style: t.titleMedium),
+              Text(widget.title, style: t.titleMedium),
               const SizedBox(height: Sp.lg),
               Flexible(
                 child: SingleChildScrollView(

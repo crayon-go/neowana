@@ -82,6 +82,7 @@ class Prefs {
   static const _kTarotDrawDate = 'tarot_draw_date';
   static const _kStreak = 'streak';
   static const _kLastOpen = 'last_open';
+  static const _kStreakCelebrated = 'streak_celebrated';
   static const _kPartners = 'compat_partners';
   static const _kPartnersImported = 'partners_imported';
   static const _kInstallInvite = 'install_invite';
@@ -533,6 +534,19 @@ class Prefs {
   /// 마지막 방문일 키. [touchStreak]가 오늘로 덮어쓰기 **전에** 읽어야
   /// "어제 앱을 열었는가"를 판단할 수 있다.
   String? get lastOpenKey => _values[scopedKey(_kLastOpen)] as String?;
+
+  /// 연속 방문 기념을 띄운 날과 기념일수. 예: '20261001:7'. 같은 날 다시
+  /// 앱을 열어도 한 번만 띄우고, 끊겼다가 다시 같은 기념일에 닿으면 또 띄운다.
+  String? get streakCelebrated =>
+      _values[scopedKey(_kStreakCelebrated)] as String?;
+
+  bool wasStreakCelebrated(DateTime today, int days) =>
+      streakCelebrated == '${dayKey(today)}:$days';
+
+  Future<void> markStreakCelebrated(DateTime today, int days) {
+    final key = scopedKey(_kStreakCelebrated);
+    return _enqueue(() => _write(key, '${dayKey(today)}:$days'));
+  }
 
   /// 앱 진입 시 한 번 호출. 갱신된 연속일수를 돌려준다.
   Future<int> touchStreak(DateTime today) {
