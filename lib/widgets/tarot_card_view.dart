@@ -45,6 +45,7 @@ class TarotFace extends StatelessWidget {
     required this.isReversed,
     required this.orientation,
     this.compact = false,
+    this.large = false,
   });
 
   final int number;
@@ -56,6 +57,9 @@ class TarotFace extends StatelessWidget {
 
   /// 공유 카드처럼 작게 쓸 때.
   final bool compact;
+
+  /// 크게 보기 화면처럼 크게 쓸 때.
+  final bool large;
 
   @override
   Widget build(BuildContext context) {
@@ -109,13 +113,20 @@ class TarotFace extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,
-                        style: (compact ? t.labelLarge : t.titleSmall)
-                            ?.copyWith(height: 1.25, color: AppTheme.text),
+                        style:
+                            (compact
+                                    ? t.labelLarge
+                                    : large
+                                    ? t.titleLarge
+                                    : t.titleSmall)
+                                ?.copyWith(height: 1.25, color: AppTheme.text),
                       ),
                       SizedBox(height: compact ? 2 : Sp.xs),
                       Text(
                         orientation,
-                        style: t.labelSmall?.copyWith(color: tone),
+                        style: (large ? t.labelLarge : t.labelSmall)?.copyWith(
+                          color: tone,
+                        ),
                       ),
                     ],
                   ),
@@ -534,4 +545,146 @@ class _GoldDustPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GoldDustPainter old) =>
       old.progress != progress || old.seed != seed;
+}
+
+
+/// 열린 카드를 크게 본다. 손가락으로 카드를 기울이면 빛이 따라온다.
+///
+/// 해석([meaning])은 보상형 광고로 여는 부분이라, 열려 있을 때만 넘긴다.
+/// 키워드까지는 공유 카드에도 나가는 공개 정보다.
+Future<void> showTarotZoom(
+  BuildContext context, {
+  required int number,
+  required String name,
+  required bool isReversed,
+  required String orientation,
+  required String position,
+  required String keyword,
+  String? meaning,
+}) {
+  final motion = InyeonMotion.enabledOf(context);
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: '닫기',
+    barrierColor: Colors.black.withValues(alpha: 0.94),
+    transitionDuration: motion
+        ? const Duration(milliseconds: 320)
+        : Duration.zero,
+    pageBuilder: (context, _, _) => _TarotZoom(
+      number: number,
+      name: name,
+      isReversed: isReversed,
+      orientation: orientation,
+      position: position,
+      keyword: keyword,
+      meaning: meaning,
+      motion: motion,
+    ),
+    transitionBuilder: (context, animation, _, child) => FadeTransition(
+      opacity: animation,
+      child: ScaleTransition(
+        scale: Tween(begin: 0.88, end: 1.0).animate(
+          CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _TarotZoom extends StatelessWidget {
+  const _TarotZoom({
+    required this.number,
+    required this.name,
+    required this.isReversed,
+    required this.orientation,
+    required this.position,
+    required this.keyword,
+    required this.meaning,
+    required this.motion,
+  });
+
+  final int number;
+  final String name;
+  final bool isReversed;
+  final String orientation;
+  final String position;
+  final String keyword;
+  final String? meaning;
+  final bool motion;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Material(
+      type: MaterialType.transparency,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Sp.page,
+              vertical: Sp.lg,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 340),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    container: true,
+                    label: '$position 카드, $name, $orientation',
+                    child: ExcludeSemantics(
+                      child: AspectRatio(
+                        aspectRatio: TarotArt.aspect,
+                        child: TarotFlipCard(
+                          revealed: true,
+                          back: const TarotBack(),
+                          front: TarotFace(
+                            number: number,
+                            name: name,
+                            isReversed: isReversed,
+                            orientation: orientation,
+                            large: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: Sp.lg),
+                  Text(
+                    '$position · $keyword',
+                    textAlign: TextAlign.center,
+                    style: t.titleSmall?.copyWith(color: AppTheme.goldSoft),
+                  ),
+                  if (meaning != null) ...[
+                    const SizedBox(height: Sp.md),
+                    Text(
+                      meaning!,
+                      textAlign: TextAlign.center,
+                      style: t.bodyLarge,
+                    ),
+                  ],
+                  if (motion) ...[
+                    const SizedBox(height: Sp.md),
+                    Text(
+                      '카드에 손가락을 대고 움직여 보세요',
+                      textAlign: TextAlign.center,
+                      style: t.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: Sp.lg),
+                  OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('닫기'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

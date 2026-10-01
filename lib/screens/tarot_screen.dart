@@ -85,6 +85,21 @@ class _TarotScreenState extends State<TarotScreen> {
     }
   }
 
+  /// 열린 카드를 크게 본다. 해석은 광고로 연 뒤에만 함께 보인다.
+  void _zoom(int index) {
+    final drawn = _cards[index];
+    showTarotZoom(
+      context,
+      number: drawn.card.number,
+      name: drawn.card.name,
+      isReversed: drawn.isReversed,
+      orientation: drawn.orientation,
+      position: drawn.position,
+      keyword: drawn.card.keyword,
+      meaning: _interpretUnlocked ? drawn.meaning : null,
+    );
+  }
+
   Future<void> _unlockInterpretation() async {
     if (_loadingAd || _interpretUnlocked) return;
     setState(() => _loadingAd = true);
@@ -161,6 +176,7 @@ class _TarotScreenState extends State<TarotScreen> {
                             drawn: _cards[i],
                             revealed: _revealed.contains(i),
                             onTap: () => _reveal(i),
+                            onZoom: () => _zoom(i),
                             naturalHeight: vertical,
                           ),
                       ];
@@ -255,6 +271,7 @@ class _CardTile extends StatelessWidget {
     required this.drawn,
     required this.revealed,
     required this.onTap,
+    required this.onZoom,
     required this.naturalHeight,
   });
 
@@ -262,6 +279,7 @@ class _CardTile extends StatelessWidget {
   final _DrawnCard drawn;
   final bool revealed;
   final VoidCallback onTap;
+  final VoidCallback onZoom;
   final bool naturalHeight;
 
   @override
@@ -280,16 +298,16 @@ class _CardTile extends StatelessWidget {
     return Semantics(
       container: true,
       excludeSemantics: true,
-      button: !revealed,
+      button: true,
       label: revealed
           ? '${drawn.position} 카드, ${drawn.card.name}, ${drawn.orientation}'
           : '${drawn.position} 카드, 공개 전',
-      hint: revealed ? null : '눌러서 카드 공개',
-      onTap: revealed ? null : onTap,
+      hint: revealed ? '눌러서 크게 보기' : '눌러서 카드 공개',
+      onTap: revealed ? onZoom : onTap,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
-          onTap: revealed ? null : onTap,
+          onTap: revealed ? onZoom : onTap,
           canRequestFocus: !revealed,
           excludeFromSemantics: true,
           borderRadius: BorderRadius.circular(Rad.inner),

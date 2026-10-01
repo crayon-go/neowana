@@ -272,4 +272,98 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('크게 보기', () {
+    Future<void> mount(WidgetTester tester, {required bool unlocked}) async {
+      tester.view
+        ..physicalSize = const Size(390, 1800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(() async {
+        await Prefs.init();
+        await Prefs.instance.markTarotDrawn(Today.instance.date);
+        if (unlocked) {
+          await Prefs.instance.unlock(Prefs.featureTarot, Today.instance.date);
+        }
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(),
+          home: TarotScreen(
+            profile: Profile(
+              name: 'T',
+              birth: DateTime(1990, 3, 22),
+              gender: Gender.unspecified,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('열린 카드를 누르면 크게 보이고, 해석은 광고로 연 뒤에만 함께 보인다', (tester) async {
+      for (final unlocked in [false, true]) {
+        await mount(tester, unlocked: unlocked);
+        final face = tester.widgetList<TarotFace>(find.byType(TarotFace)).first;
+        final card = tarotDeck.firstWhere((c) => c.number == face.number);
+        final meaning = face.isReversed ? card.reversed : card.upright;
+        int meaningCount() => find
+            .byWidgetPredicate((w) => w is Text && w.data == meaning)
+            .evaluate()
+            .length;
+        // 해석 카드는 광고로 연 뒤에만 있다.
+        expect(meaningCount(), unlocked ? 1 : 0);
+        expect(find.text('닫기'), findsNothing);
+        final facesBefore = find.byType(TarotFace).evaluate().length;
+
+        await tester.tap(find.byType(TarotFlipCard).first);
+        await tester.pumpAndSettle();
+        expect(find.text('닫기'), findsOneWidget);
+        expect(
+          find.byType(TarotFace).evaluate().length,
+          facesBefore + 1,
+          reason: '큰 카드가 하나 더 뜬다',
+        );
+        expect(
+          find.textContaining('· ${card.keyword}'),
+          findsWidgets,
+          reason: '위치 · 키워드',
+        );
+        // 잠겨 있으면 크게 보기에도 해석이 없고, 열려 있으면 한 번 더 보인다.
+        expect(meaningCount(), unlocked ? 2 : 0);
+
+        await tester.tap(find.text('닫기'));
+        await tester.pumpAndSettle();
+        expect(find.text('닫기'), findsNothing);
+        expect(find.byType(TarotFace).evaluate().length, facesBefore);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+
+    testWidgets('아직 안 연 카드를 누르면 열리기만 하고 크게 보기는 안 뜬다', (tester) async {
+      tester.view
+        ..physicalSize = const Size(390, 1800)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      await tester.runAsync(Prefs.init);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.build(),
+          home: TarotScreen(
+            profile: Profile(
+              name: 'T',
+              birth: DateTime(1990, 3, 22),
+              gender: Gender.unspecified,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(TarotFlipCard).first);
+      await tester.pumpAndSettle();
+      expect(find.text('닫기'), findsNothing);
+      expect(find.byType(TarotFace), findsOneWidget);
+    });
+  });
 }
