@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth_service.dart';
+import '../../core/daily_notice.dart';
 import '../../core/firebase_boot.dart';
 import '../../core/install_invite.dart';
 import '../../core/invite_pass.dart';
@@ -11,6 +12,7 @@ import '../../core/inyeon_theme.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../core/today.dart';
+import '../../core/weekly_landing.dart';
 import '../../data/content/relation_reading.dart';
 import '../../data/profile.dart';
 import '../../data/relation_role.dart';
@@ -18,6 +20,7 @@ import '../../data/remote/connection_repo.dart';
 import '../../data/remote/contact_repo.dart';
 import '../../data/remote/people_snapshot.dart';
 import '../../data/saju_card.dart';
+import '../../data/weekly_report.dart';
 import '../../widgets/banner_ad_slot.dart';
 import '../../widgets/contact_pending_panel.dart';
 import '../../widgets/contact_ui.dart';
@@ -28,6 +31,7 @@ import '../../widgets/ui.dart';
 import '../login_screen.dart';
 import '../onboarding_screen.dart';
 import '../profile_gate.dart';
+import '../weekly_report_screen.dart';
 import 'invite_screen.dart';
 import 'person_input_sheet.dart';
 import 'relation_detail_screen.dart';
@@ -59,11 +63,13 @@ class _DirectoryState extends State<_Directory> {
   void initState() {
     super.initState();
     InvitePass.instance.inviteRequests.addListener(_onInviteRequest);
+    WeeklyLanding.instance.pending.addListener(_onWeeklyLanding);
   }
 
   @override
   void dispose() {
     InvitePass.instance.inviteRequests.removeListener(_onInviteRequest);
+    WeeklyLanding.instance.pending.removeListener(_onWeeklyLanding);
     super.dispose();
   }
 
@@ -73,6 +79,11 @@ class _DirectoryState extends State<_Directory> {
       final uid = _streamUid;
       if (uid != null && _canAct(uid)) _openInvite(uid);
     });
+  }
+
+  /// 주간 리포트 알림으로 들어왔다. 목록을 받은 뒤 build에서 연다.
+  void _onWeeklyLanding() {
+    if (mounted && WeeklyLanding.instance.pending.value) setState(() {});
   }
 
   void _subscribe(String uid) {
@@ -242,6 +253,16 @@ class _DirectoryState extends State<_Directory> {
     if (uid == null || !_canAct(uid)) return;
     InyeonTheme.push<void>(
         context, RelationDetailScreen(me: profile, node: node, date: date));
+  }
+
+  void _weekly(List<NoticePerson> people, Profile profile, DateTime date,
+      {String from = 'tab'}) {
+    final uid = _streamUid;
+    if (uid == null || !_canAct(uid)) return;
+    InyeonTheme.push<void>(
+        context,
+        WeeklyReportScreen(
+            profile: profile, date: date, people: people, from: from));
   }
 
   void _map(List<MapNode> nodes, Profile profile, DateTime date) {
@@ -446,6 +467,15 @@ class _DirectoryState extends State<_Directory> {
                                   pairKey: 'c|${contact.id}',
                                   date: date)),
                     ];
+                    final people = noticePeopleOf(user.uid, nodes);
+                    if (WeeklyLanding.instance.pending.value) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (_canAct(user.uid) &&
+                            WeeklyLanding.instance.take()) {
+                          _weekly(people, profile, date, from: 'notice');
+                        }
+                      });
+                    }
                     return _PeopleList(
                         key: ValueKey(user.uid),
                         profile: profile,
@@ -466,7 +496,9 @@ class _DirectoryState extends State<_Directory> {
                         onImport: _importPartners,
                         onRetry: _retryReads,
                         onOpen: (node) => _detail(node, profile, date),
-                        onMap: () => _map(nodes, profile, date));
+                        onMap: () => _map(nodes, profile, date),
+                        onWeekly: () => _weekly(people, profile, date),
+                        people: people);
                   },
                 ),
               )),
@@ -493,6 +525,8 @@ class _PeopleList extends StatefulWidget {
       required this.onRetry,
       required this.onEditProfile,
       required this.onImport,
+      required this.onWeekly,
+      required this.people,
       required this.importing});
   final Profile profile;
   final String uid;
@@ -502,6 +536,10 @@ class _PeopleList extends StatefulWidget {
   final DateTime date;
   final VoidCallback onAdd, onMap, onEditProfile, onImport, onRetry;
   final ValueChanged<MapNode> onOpen;
+  final VoidCallback onWeekly;
+
+  /// 주간 리포트 재료. [nodes]와 같은 사람들.
+  final List<NoticePerson> people;
   final bool importing;
   @override
   State<_PeopleList> createState() => _PeopleListState();
@@ -511,6 +549,22 @@ class _PeopleListState extends State<_PeopleList> {
   final _search = TextEditingController();
   bool? _contact;
   bool _asMap = true;
+
+  // 검색어를 칠 때마다 7일 x 2주치를 다시 계산하지 않게, 목록이 바뀔 때만 만든다.
+  (List<NoticePerson>, DateTime, WeeklyReport)? _weekly;
+  WeeklyReport get _report {
+    final cached = _weekly;
+    if (cached != null &&
+        identical(cached.$1, widget.people) &&
+        cached.$2 == widget.date) {
+      return cached.$3;
+    }
+    final report = weeklyReportOf(
+        me: widget.profile, people: widget.people, date: widget.date);
+    _weekly = (widget.people, widget.date, report);
+    return report;
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -565,6 +619,11 @@ class _PeopleListState extends State<_PeopleList> {
                       label: const Text('추가')),
                 ]),
                 const SizedBox(height: 10),
+                // 지도가 첫 화면에 다 보이도록 날짜 줄에 붙여 둔다.
+                Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: Sp.sm,
+                    children: [
                 Text(
                     '${widget.date.month}월 ${widget.date.day}일 ${const [
                       '월요일',
@@ -576,6 +635,10 @@ class _PeopleListState extends State<_PeopleList> {
                       '일요일'
                     ][widget.date.weekday - 1]}',
                     style: t.bodyMedium),
+                      if (widget.people.isNotEmpty)
+                        _WeeklyButton(
+                            report: _report, onTap: widget.onWeekly),
+                    ]),
                 if (widget.profile.name.trim().isEmpty) ...[
                   const SizedBox(height: 16),
                   TextButton(
@@ -760,6 +823,65 @@ class _PeopleListState extends State<_PeopleList> {
             )));
   }
 }
+
+/// 인연 화면의 주간 리포트 입구. 이번 주 앞에 서는 사람 이름을 붙여 궁금하게 한다.
+class _WeeklyButton extends StatelessWidget {
+  const _WeeklyButton({required this.report, required this.onTap});
+  final WeeklyReport report;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final star = report.star;
+    return Semantics(
+      button: true,
+      label: '이번 주 인연 리포트 보기',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const ValueKey('weekly-report-tile'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(Rad.pill),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36),
+          padding: const EdgeInsets.symmetric(horizontal: Sp.md, vertical: Sp.xs),
+          decoration: BoxDecoration(
+            color: AppTheme.gold.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(Rad.pill),
+            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(
+              child: Text(
+                star != null
+                    ? '📮 주간 리포트 · ${star.called}'
+                    : '📮 이번 주 인연 리포트',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.copyWith(color: AppTheme.gold),
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded,
+                size: 18, color: AppTheme.gold),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// 인연 화면과 같은 pairKey로 알림·리포트용 인연 목록을 만든다.
+List<NoticePerson> noticePeopleOf(String uid, List<MapNode> nodes) => [
+      for (final n in nodes)
+        NoticePerson(
+            name: n.name,
+            card: n.card,
+            pairKey: n.contact != null
+                ? 'c|${n.contact!.id}'
+                : connIdOf(uid, n.id)),
+    ];
 
 class _MessagePage extends StatelessWidget {
   const _MessagePage({required this.title, required this.child});

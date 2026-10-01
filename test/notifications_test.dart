@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/daily_notice.dart';
 import 'package:neowana/core/notifications.dart';
 import 'package:neowana/core/prefs.dart';
+import 'package:neowana/core/weekly_landing.dart';
 import 'package:neowana/data/profile.dart';
 import 'package:neowana/data/saju_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -240,6 +241,73 @@ void main() {
     ];
     expect(titles.where((t) => t.contains('님과 궁합')), isNotEmpty);
     expect(titles.where((t) => t.contains('총운')), isNotEmpty);
+  });
+
+  test('Monday copies carry the weekly payload only when there are people',
+      () async {
+    await Prefs.instance.saveProfile(Profile(
+        name: '지수', birth: DateTime(1990, 5, 3), gender: Gender.female));
+    Future<List<Map>> schedule() async {
+      calls.clear();
+      await withClock(Clock.fixed(DateTime.utc(2026, 9, 21, 23, 34)),
+          () async {
+        expect(await notifications.scheduleDaily(), isTrue);
+      });
+      return [
+        for (final c in calls.where((c) => c.method == 'zonedSchedule'))
+          c.arguments as Map
+      ];
+    }
+
+    final alone = await schedule();
+    expect(alone.map((a) => a['payload']).toSet(), {''});
+
+    notifications.setPeople([
+      NoticePerson(
+        name: '민지',
+        card: SajuCard.of(Profile(
+            name: '민지', birth: DateTime(1993, 2, 8), gender: Gender.male)),
+        pairKey: 'p0',
+      ),
+    ]);
+    final scheduled = await schedule();
+    for (final args in scheduled.take(Notifications.batchDays)) {
+      final monday = DateTime.parse(args['scheduledDateTime'] as String)
+              .weekday ==
+          DateTime.monday;
+      expect(args['payload'], monday ? Notifications.weeklyPayload : '');
+      expect(args['title'] == '지수님의 이번 주 인연 리포트', monday);
+    }
+    expect(
+        scheduled
+            .where((a) => a['payload'] == Notifications.weeklyPayload)
+            .length,
+        2,
+        reason: '9/28, 10/5');
+    expect(scheduled.last['payload'], '', reason: '반복 기본 문구');
+  });
+
+  test('a weekly notice that launched the app requests the report', () async {
+    addTearDown(() => WeeklyLanding.instance.pending.value = false);
+    Object? launch(String? payload) => {
+          'notificationLaunchedApp': payload != null,
+          if (payload != null)
+            'notificationResponse': {
+              'notificationId': 1103,
+              'notificationResponseType': 0,
+              'payload': payload,
+            },
+        };
+    for (final (payload, opens) in [
+      (null, false),
+      ('', false),
+      (Notifications.weeklyPayload, true),
+    ]) {
+      notifications = Notifications.test();
+      replies['getNotificationAppLaunchDetails'] = (_) => launch(payload);
+      await notifications.checkLaunch();
+      expect(WeeklyLanding.instance.take(), opens, reason: '$payload');
+    }
   });
 
   test('queued schedule/cancel reads latest settings and rapid off wins',

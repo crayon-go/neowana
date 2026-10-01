@@ -55,6 +55,10 @@ void main() {
               case final r when !r.caution && r.score >= noticeMinScore)
             p.name: r,
       };
+      if (d.weekday == DateTime.monday) {
+        expect(copy.title, '지수님의 이번 주 인연 리포트');
+        continue;
+      }
       if (!oddDay(d) || eligible.isEmpty) {
         expect(copy.title, contains('총운'));
         continue;
@@ -84,6 +88,7 @@ void main() {
           dailyRelationOf(me: mine, other: p.card, pairKey: p.pairKey, date: d)
               .caution,
           isTrue);
+      if (d.weekday == DateTime.monday) continue;
       expect(dailyNotice(me: me, people: [p], date: d).title, contains('총운'));
     }
   });

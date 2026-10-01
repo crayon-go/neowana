@@ -11,6 +11,7 @@ import '../core/prefs.dart';
 import '../core/profile_session.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../core/weekly_landing.dart';
 import '../data/compat_challenge.dart';
 import 'challenge_screen.dart';
 import 'home_screen.dart';
@@ -39,7 +40,10 @@ class RootShell extends StatefulWidget {
 }
 
 class _RootShellState extends State<RootShell> {
-  int _index = InstallInvite.instance.takeLanding() ? 1 : 0;
+  int _index =
+      InstallInvite.instance.takeLanding() || WeeklyLanding.instance.pending.value
+      ? 1
+      : 0;
 
   /// 기록 탭에 들어올 때마다 새로 만든다 — 홈에서 남긴 적중 답변이
   /// 탭 전환만으로는 갱신되지 않기 때문이다.
@@ -56,6 +60,7 @@ class _RootShellState extends State<RootShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _landChallenge());
     InvitePass.instance.news.addListener(_announcePass);
     InvitePass.instance.inviteRequests.addListener(_goInvite);
+    WeeklyLanding.instance.pending.addListener(_goWeekly);
   }
 
   @override
@@ -63,6 +68,7 @@ class _RootShellState extends State<RootShell> {
     InstallInvite.instance.challenge.removeListener(_landChallenge);
     InvitePass.instance.news.removeListener(_announcePass);
     InvitePass.instance.inviteRequests.removeListener(_goInvite);
+    WeeklyLanding.instance.pending.removeListener(_goWeekly);
     super.dispose();
   }
 
@@ -81,6 +87,15 @@ class _RootShellState extends State<RootShell> {
     if (!mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
     Analytics.log('invite_pass_tap');
+    if (_index == 1) return;
+    Analytics.screen(_screens[1]);
+    setState(() => _index = 1);
+  }
+
+  /// 주간 리포트 알림을 눌렀다. 인연 탭으로 옮기면 인연 화면이 리포트를 연다.
+  void _goWeekly() {
+    if (!mounted || !WeeklyLanding.instance.pending.value) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
     if (_index == 1) return;
     Analytics.screen(_screens[1]);
     setState(() => _index = 1);

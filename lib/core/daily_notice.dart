@@ -2,6 +2,7 @@ import '../data/fortune_engine.dart';
 import '../data/profile.dart';
 import '../data/relation_role.dart';
 import '../data/saju_card.dart';
+import '../data/weekly_report.dart';
 
 /// 알림 문구에 쓸 인연 한 명. [pairKey]는 인연 화면과 같은 값을 써야 문구가 일치한다.
 class NoticePerson {
@@ -31,12 +32,16 @@ int _epochDay(DateTime d) =>
 ///
 /// 한 쌍의 궁합 점수는 날마다 거의 안 변해서 최고점만 고르면 매일 같은 사람이 뜬다.
 /// 그래서 인연 문구는 격일로, 기준을 넘는 사람을 돌아가며 올린다.
+/// 인연이 있으면 월요일은 주간 인연 리포트로 바꾼다.
 NoticeCopy dailyNotice({
   required Profile? me,
   required List<NoticePerson> people,
   required DateTime date,
 }) {
   if (me == null || !me.isValid) return genericNotice;
+  if (isWeeklyNoticeDay(me: me, people: people, date: date)) {
+    return weeklyNotice(me, weeklyReportOf(me: me, people: people, date: date));
+  }
   final day = _epochDay(date);
   if (day.isOdd && people.isNotEmpty) {
     final mine = SajuCard.of(me);
@@ -70,5 +75,29 @@ NoticeCopy dailyNotice({
         ? '오늘 총운 ${fortune.total}점'
         : '$name님, 오늘 총운 ${fortune.total}점',
     body: fortune.headline,
+  );
+}
+
+/// 주간 인연 리포트를 알리는 날. 알림을 누르면 리포트가 열린다.
+bool isWeeklyNoticeDay({
+  required Profile? me,
+  required List<NoticePerson> people,
+  required DateTime date,
+}) =>
+    date.weekday == DateTime.monday &&
+    people.isNotEmpty &&
+    me != null &&
+    me.isValid;
+
+NoticeCopy weeklyNotice(Profile me, WeeklyReport report) {
+  final name = me.name.trim();
+  final star = report.star;
+  final top = report.top!;
+  return (
+    title: name.isEmpty ? '이번 주 인연 리포트가 왔어요' : '$name님의 이번 주 인연 리포트',
+    body: star != null
+        ? '이번 주는 ${star.called} 기운이 오르는 주예요 · '
+            '${star.boostDays.map((i) => weekdayNames[i]).join('·')}요일'
+        : '이번 주 가장 잘 맞는 인연은 ${top.called} · 평균 ${top.average}점',
   );
 }

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/inyeon_theme.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/core/theme.dart';
+import 'package:neowana/core/weekly_landing.dart';
 import 'package:neowana/data/relation_role.dart';
 import 'package:neowana/data/remote/connection_repo.dart';
 import 'package:neowana/data/remote/people_snapshot.dart';
@@ -17,6 +18,7 @@ import 'package:neowana/screens/inyeon/relation_detail_screen.dart';
 import 'package:neowana/screens/profile_gate.dart';
 import 'package:neowana/screens/record_screen.dart';
 import 'package:neowana/screens/root_shell.dart';
+import 'package:neowana/screens/weekly_report_screen.dart';
 import 'package:neowana/widgets/birth_input.dart';
 import 'package:neowana/widgets/inyeon_map_view.dart';
 import 'package:neowana/widgets/person_read_issue_tile.dart';
@@ -667,6 +669,8 @@ void main() {
           links: {'peer': directoryLink(friend)},
           contacts: {'private': contact.toJson()});
       for (final id in ['peer', 'contact:private']) {
+        await tester.scrollUntilVisible(row(id), 200,
+            scrollable: find.byType(Scrollable).first);
         await tester.ensureVisible(row(id));
         await tester.pumpAndSettle();
         expect(row(id).hitTestable(), findsOneWidget);
@@ -713,6 +717,78 @@ void main() {
     await tester.tap(find.text('지인 직접 등록'));
     await tester.pumpAndSettle();
     await h.capture(tester, 'input-390x844');
+    await h.finish(tester);
+  });
+
+  testWidgets('weekly report opens from the directory button', (tester) async {
+    await h.mount(tester);
+    await h.ready(tester,
+        links: {'peer': directoryLink(friend)},
+        contacts: {'private': contact.toJson()},
+        asList: false);
+    final button = find.byKey(const ValueKey('weekly-report-tile'));
+    expect(button.hitTestable(), findsOneWidget);
+    expect(find.byKey(const ValueKey('map-person-peer')).hitTestable(),
+        findsOneWidget,
+        reason: '입구가 지도를 첫 화면 밖으로 밀지 않는다');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    final screen =
+        tester.widget<WeeklyReportScreen>(find.byType(WeeklyReportScreen));
+    expect(screen.from, 'tab');
+    expect(screen.people.map((p) => (p.name, p.pairKey)), {
+      (friend.name, connIdOf('actor', 'peer')),
+      (contact.name, 'c|private'),
+    });
+    expect(tester.takeException(), isNull);
+    await h.finish(tester);
+  });
+
+  testWidgets('weekly notice tap closes open screens and opens the report',
+      (tester) async {
+    addTearDown(() => WeeklyLanding.instance.pending.value = false);
+    await h.mount(tester, root: true);
+    await h.ready(tester,
+        links: {'peer': directoryLink(friend)}, asList: false);
+    final nav = find.byType(NavigationBar);
+    await tester.tap(find.descendant(of: nav, matching: find.text('오늘')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(nav)).push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('열려 있던 화면'))));
+    await tester.pumpAndSettle();
+
+    WeeklyLanding.instance.request();
+    await tester.pumpAndSettle();
+    expect(find.text('열려 있던 화면', skipOffstage: false), findsNothing);
+    expect(
+        tester
+            .widget<NavigationBar>(find.byType(NavigationBar, skipOffstage: false))
+            .selectedIndex,
+        1);
+    expect(
+        tester
+            .widget<WeeklyReportScreen>(find.byType(WeeklyReportScreen))
+            .from,
+        'notice');
+    expect(WeeklyLanding.instance.pending.value, isFalse, reason: '한 번만');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(WeeklyReportScreen), findsNothing);
+    expect(find.byType(InyeonMapScreen), findsOneWidget);
+    await h.finish(tester);
+  });
+
+  testWidgets('weekly notice that started the app waits for the people list',
+      (tester) async {
+    addTearDown(() => WeeklyLanding.instance.pending.value = false);
+    WeeklyLanding.instance.request();
+    await h.mount(tester, root: true);
+    final nav = find.byType(NavigationBar);
+    expect(tester.widget<NavigationBar>(nav).selectedIndex, 1);
+    expect(find.byType(WeeklyReportScreen), findsNothing);
+    await h.ready(tester,
+        links: {'peer': directoryLink(friend)}, asList: false);
+    expect(find.byType(WeeklyReportScreen), findsOneWidget);
     await h.finish(tester);
   });
 }

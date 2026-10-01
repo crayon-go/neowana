@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'daily_notice.dart';
 import 'prefs.dart';
+import 'weekly_landing.dart';
 
 /// 한국 시간 기준으로 매일 같은 시각에 오는 로컬 알림. 문구는 날마다 다르다.
 class Notifications {
@@ -22,6 +23,9 @@ class Notifications {
 
   static const _channelId = 'daily_fortune';
   static const _notificationId = 1001;
+
+  /// 주간 인연 리포트 알림. 누르면 리포트가 열린다.
+  static const weeklyPayload = 'weekly';
 
   bool get _supported =>
       !kIsWeb &&
@@ -52,6 +56,7 @@ class Notifications {
             requestSoundPermission: false,
           ),
         ),
+        onDidReceiveNotificationResponse: (r) => _opened(r.payload),
       );
       if (initialized != true) {
         throw StateError('Notification initialization failed');
@@ -59,6 +64,21 @@ class Notifications {
       _ready = true;
     } finally {
       _initializing = null;
+    }
+  }
+
+  static void _opened(String? payload) {
+    if (payload == weeklyPayload) WeeklyLanding.instance.request();
+  }
+
+  /// 꺼져 있던 앱을 알림으로 열었는지 본다. 켜져 있을 때 누른 것은 initialize의
+  /// 콜백이 받는다.
+  Future<void> checkLaunch() async {
+    if (!_supported) return;
+    await init();
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp == true) {
+      _opened(launch!.notificationResponse?.payload);
     }
   }
 
@@ -121,7 +141,10 @@ class Notifications {
           final at = _addDays(first, i);
           final date = DateTime(at.year, at.month, at.day);
           await _schedule(
-              _dayId(date), dailyNotice(me: me, people: _people, date: date), at);
+              _dayId(date), dailyNotice(me: me, people: _people, date: date), at,
+              payload: isWeeklyNoticeDay(me: me, people: _people, date: date)
+                  ? weeklyPayload
+                  : null);
         }
         await _schedule(
             _notificationId, genericNotice, _addDays(first, batchDays),
@@ -150,11 +173,12 @@ class Notifications {
       _people = List.unmodifiable(people);
 
   Future<void> _schedule(int id, NoticeCopy copy, tz.TZDateTime at,
-          {bool repeat = false}) =>
+          {bool repeat = false, String? payload}) =>
       _plugin.zonedSchedule(
         id: id,
         title: copy.title,
         body: copy.body,
+        payload: payload,
         scheduledDate: at,
         notificationDetails: const NotificationDetails(
           android: AndroidNotificationDetails(

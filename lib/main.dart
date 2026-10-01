@@ -51,6 +51,9 @@ Future<void> main() async {
       .catchError((Object _) {
     debugPrint('알림 예약 확인 실패: 앱은 계속 사용할 수 있어요.');
   }));
+  unawaited(Notifications.instance.checkLaunch().catchError((Object _) {
+    debugPrint('알림으로 열었는지 확인하지 못했어요.');
+  }));
 
   // 동의 → 광고 초기화 순서를 지켜야 한다.
   // 반대로 하면 EEA 사용자에게 동의 없이 맞춤 광고가 나가 정책 위반이 된다.
