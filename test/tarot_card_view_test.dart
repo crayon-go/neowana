@@ -87,11 +87,16 @@ void main() {
         } else {
           expect(flips, findsNothing);
         }
-        // 이름 글자는 뒤집힌 그림 밖에 있다.
-        expect(
-          find.ancestor(of: find.text('은둔자'), matching: find.byType(Transform)),
-          findsNothing,
-        );
+        // 이름 글자는 뒤집힌 그림 밖에 있다(카드 안의 어떤 Transform도 이름을 품지 않는다).
+        for (final flip in flips.evaluate()) {
+          expect(
+            find.descendant(
+              of: find.byWidget(flip.widget),
+              matching: find.text('은둔자'),
+            ),
+            findsNothing,
+          );
+        }
       }
     });
 

@@ -20,6 +20,7 @@ import 'package:neowana/screens/record_screen.dart';
 import 'package:neowana/screens/root_shell.dart';
 import 'package:neowana/screens/weekly_report_screen.dart';
 import 'package:neowana/widgets/birth_input.dart';
+import 'package:neowana/widgets/home_motion.dart';
 import 'package:neowana/widgets/inyeon_map_view.dart';
 import 'package:neowana/widgets/person_read_issue_tile.dart';
 
@@ -580,7 +581,10 @@ void main() {
       expect(material.color, expected.navigationBarTheme.backgroundColor);
       final destinations = tester.widget<NavigationBar>(nav).destinations;
       final destination = destinations[index] as NavigationDestination;
-      expect((destination.selectedIcon! as Icon).color, AppTheme.goldSoft);
+      // 선택 아이콘은 통통 튀는 PopIn으로 감싸여 있다.
+      final selected = destination.selectedIcon!;
+      final icon = (selected is PopIn ? selected.child : selected) as Icon;
+      expect(icon.color, AppTheme.goldSoft);
       for (final screen in [HomeScreen, RecordScreen]) {
         final retained = find.byType(screen, skipOffstage: false);
         final retainedTheme = Theme.of(tester.element(retained));

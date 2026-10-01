@@ -14,6 +14,7 @@ import '../core/today.dart';
 import '../core/weekly_landing.dart';
 import '../data/compat_challenge.dart';
 import 'challenge_screen.dart';
+import '../widgets/home_motion.dart';
 import 'home_screen.dart';
 import 'inyeon/map_screen.dart';
 import 'record_screen.dart';
@@ -147,27 +148,38 @@ class _RootShellState extends State<RootShell> {
                 child: IndexedStack(
                   index: _index,
                   children: [
-                    TickerMode(
-                      enabled: _index == 0,
-                      child: Theme(
-                        data: baseTheme,
-                        child: HomeScreen(
-                          key: ValueKey('home:$profileKey'),
-                          onProfileChanged: widget.onProfileChanged,
+                    TabFade(
+                      active: _index == 0,
+                      child: TickerMode(
+                        enabled: _index == 0,
+                        child: Theme(
+                          data: baseTheme,
+                          child: HomeScreen(
+                            key: ValueKey('home:$profileKey'),
+                            onProfileChanged: widget.onProfileChanged,
+                          ),
                         ),
                       ),
                     ),
-                    TickerMode(
-                      enabled: _index == 1,
-                      child: InyeonMapScreen(key: ValueKey('map:$profileKey')),
+                    TabFade(
+                      active: _index == 1,
+                      child: TickerMode(
+                        enabled: _index == 1,
+                        child: InyeonMapScreen(
+                          key: ValueKey('map:$profileKey'),
+                        ),
+                      ),
                     ),
-                    TickerMode(
-                      enabled: _index == 2,
-                      child: Theme(
-                        data: baseTheme,
-                        child: RecordScreen(
-                          key: ValueKey((profileKey, _recordKey)),
-                          profile: profile,
+                    TabFade(
+                      active: _index == 2,
+                      child: TickerMode(
+                        enabled: _index == 2,
+                        child: Theme(
+                          data: baseTheme,
+                          child: RecordScreen(
+                            key: ValueKey((profileKey, _recordKey)),
+                            profile: profile,
+                          ),
                         ),
                       ),
                     ),
@@ -191,20 +203,26 @@ class _RootShellState extends State<RootShell> {
                   Icons.auto_awesome_outlined,
                   color: AppTheme.textDim,
                 ),
-                selectedIcon: Icon(
-                  Icons.auto_awesome,
-                  color: AppTheme.goldSoft,
+                selectedIcon: PopIn(
+                  child: Icon(
+                    Icons.auto_awesome,
+                    color: AppTheme.goldSoft,
+                  ),
                 ),
                 label: '오늘',
               ),
               NavigationDestination(
                 icon: Icon(Icons.people_outline, color: AppTheme.textDim),
-                selectedIcon: Icon(Icons.people, color: AppTheme.goldSoft),
+                selectedIcon: PopIn(
+                  child: Icon(Icons.people, color: AppTheme.goldSoft),
+                ),
                 label: '인연',
               ),
               NavigationDestination(
                 icon: Icon(Icons.book_outlined, color: AppTheme.textDim),
-                selectedIcon: Icon(Icons.book, color: AppTheme.goldSoft),
+                selectedIcon: PopIn(
+                  child: Icon(Icons.book, color: AppTheme.goldSoft),
+                ),
                 label: '기록',
               ),
             ],

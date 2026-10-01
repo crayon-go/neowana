@@ -15,11 +15,16 @@ import '../data/new_year.dart';
 import '../data/profile.dart';
 import '../data/record_stats.dart';
 import '../data/saju.dart';
+import '../data/saju_card.dart';
 import '../data/streak_milestone.dart';
 import '../data/zodiac_engine.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/celebration.dart';
 import '../widgets/daily_share_card.dart';
 import '../widgets/hit_chips.dart';
+import '../widgets/home_motion.dart';
+import '../widgets/inyeon_sky.dart' show InyeonMotion;
+import '../widgets/ohaeng_character.dart';
 import '../widgets/score_ring.dart';
 import '../widgets/share_card.dart';
 import '../widgets/streak_card.dart';
@@ -51,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final String? _accountUid;
   late DailyFortune _fortune;
   int _streak = 0;
+  final _scroll = ScrollController();
 
   /// 적중을 물어볼 어제 날짜. 물어볼 것이 없으면 null.
   String? _promptKey;
@@ -60,6 +66,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// 이번 화면에서 방금 답했는지 (답한 뒤에는 카드가 접힌 형태로 남는다)
   bool _answered = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -270,6 +282,18 @@ class _HomeScreenState extends State<HomeScreen> {
     widget.onProfileChanged();
   }
 
+  /// 총운 링. 운이 아주 좋은 날은 링이 다 차오를 때쯤 금빛 가루가 한 번 터진다.
+  Widget _ring() {
+    final ring = Center(child: ScoreRing(score: _fortune.total, label: '총운'));
+    if (_fortune.total < 85) return ring;
+    return CelebrationBurst(
+      strength: 0.75,
+      origin: Alignment.center,
+      delay: const Duration(milliseconds: 900),
+      child: ring,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -277,18 +301,41 @@ class _HomeScreenState extends State<HomeScreen> {
     final greeting = _profile.name.isEmpty ? '오늘의 운세' : '${_profile.name}님의 운세';
 
     return Scaffold(
-      body: SafeArea(
+      body: Stack(
+        children: [
+          // 맨 위 밤하늘. 스크롤하면 절반 속도로 따라 올라간다.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: HomeSky(
+              dayElement: dayPillarOf(now).gan.ohaeng,
+              scroll: _scroll,
+            ),
+          ),
+          SafeArea(
         bottom: false,
         child: Column(
           children: [
             Expanded(
               child: ListView(
+                controller: _scroll,
                 padding: Sp.pageInsets,
                 children: [
                   // ── 헤더 ──────────────────────────────────
-                  Row(
+                  StaggerIn(index: 0, child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
+                      // 내 일간 오행 캐릭터가 인사한다. 열릴 때 한 번 폴짝 뛴다.
+                      JumpOnce(
+                        child: OhaengCharacter(
+                          element: SajuCard.of(_profile).gan.ohaeng,
+                          seed: 'home|me',
+                          size: 44,
+                          animate: InyeonMotion.enabledOf(context),
+                        ),
+                      ),
+                      const SizedBox(width: Sp.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,29 +385,29 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
                     ],
-                  ),
+                  )),
 
                   const SizedBox(height: Sp.xxl),
 
                   // ── 총운 ──────────────────────────────────
-                  Center(child: ScoreRing(score: _fortune.total, label: '총운')),
+                  StaggerIn(index: 1, child: _ring()),
                   const SizedBox(height: Sp.xxl),
-                  Text(
+                  StaggerIn(index: 2, child: Text(
                     _fortune.headline,
                     textAlign: TextAlign.center,
                     style: t.headlineSmall?.copyWith(color: AppTheme.goldSoft),
-                  ),
+                  )),
                   const SizedBox(height: Sp.md),
-                  Padding(
+                  StaggerIn(index: 3, child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
                     child: Text(
                       _fortune.summary,
                       textAlign: TextAlign.center,
                       style: t.bodyLarge,
                     ),
-                  ),
+                  )),
                   const SizedBox(height: Sp.lg),
-                  Center(
+                  StaggerIn(index: 4, child: Center(
                     child: OutlinedButton.icon(
                       onPressed: _shareToday,
                       icon: const Icon(Icons.ios_share_rounded,
@@ -368,7 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: const Text('오늘 운세 공유하기',
                           style: TextStyle(color: AppTheme.gold)),
                     ),
-                  ),
+                  )),
 
                   const SizedBox(height: Sp.section),
 
@@ -384,7 +431,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
 
                   // ── 상세 잠금 해제 (리워드 광고) ───────────
-                  _UnlockCard(
+                  StaggerIn(index: 5, child: _UnlockCard(
                     date: _fortune.date,
                     onOpen: () async {
                       await Navigator.push(
@@ -395,7 +442,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       );
                       if (mounted) setState(() {}); // 잠금 상태 갱신
                     },
-                  ),
+                  )),
 
                   const SizedBox(height: Sp.section),
 
@@ -498,6 +545,8 @@ class _HomeScreenState extends State<HomeScreen> {
             const BannerAdSlot(),
           ],
         ),
+      ),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 
 /// 기존 운세 앱들은 대부분 촌스러운 형광색과 조악한 클립아트를 쓴다.
@@ -123,6 +124,15 @@ class AppTheme {
     );
 
     return ThemeData(
+      // 화면이 바뀔 때 옆으로 밀리며 겹쳐 나타난다(공식 animations 패키지).
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: SharedAxisPageTransitionsBuilder(
+            transitionType: SharedAxisTransitionType.horizontal,
+            fillColor: ink,
+          ),
+        },
+      ),
       useMaterial3: true,
       colorScheme: scheme,
       // 기기 기본 한글 폰트는 안드로이드/iOS가 서로 달라 화면이 다르게 보인다.

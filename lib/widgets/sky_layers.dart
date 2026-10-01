@@ -88,7 +88,15 @@ Color ohaengTint(Ohaeng e) => switch (e) {
 
 /// 하늘 바탕. 색 → 성운 그림 → 오로라 그림 → 번지는 빛.
 class SkyBackdrop extends StatelessWidget {
-  const SkyBackdrop({super.key, required this.tone, this.clock});
+  const SkyBackdrop({
+    super.key,
+    required this.tone,
+    this.clock,
+    this.intensity = 1,
+  });
+
+  /// 성운·오로라 그림이 비치는 배수. 지도는 1, 글자가 적은 곳은 더 짙게 쓴다.
+  final double intensity;
 
   final SkyTone tone;
   final Animation<double>? clock;
@@ -114,7 +122,10 @@ class SkyBackdrop extends StatelessWidget {
             dx: 16,
             dy: 10,
             offset: 0,
-            child: const _SkyImage('assets/sky/nebula.webp', opacity: 0.165),
+            child: _SkyImage(
+              'assets/sky/nebula.webp',
+              opacity: (0.165 * intensity).clamp(0.0, 1.0),
+            ),
           ),
           if (tone.aurora > 0)
             _Drift(
@@ -125,7 +136,7 @@ class SkyBackdrop extends StatelessWidget {
               offset: 0.3,
               child: _SkyImage(
                 'assets/sky/aurora.webp',
-                opacity: tone.aurora * 0.44,
+                opacity: (tone.aurora * 0.44 * intensity).clamp(0.0, 1.0),
               ),
             ),
         ],
