@@ -73,3 +73,6 @@ node_modules/
 
 # Play Console 작업 중 남는 브라우저 스냅샷·다운로드
 .playwright-mcp/
+
+# 힉스필드 등으로 만든 이미지·영상 작업물 (저장소에 올리지 않는다)
+generated/
