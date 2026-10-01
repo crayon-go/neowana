@@ -8,12 +8,12 @@ import '../core/theme.dart';
 import '../data/profile.dart';
 import '../data/weekly_report.dart';
 import '../widgets/banner_ad_slot.dart';
-import '../widgets/inyeon_sky.dart' show InyeonMotion;
 import '../widgets/ohaeng_character.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
 import '../widgets/share_frame.dart';
 import '../widgets/celebration.dart';
+import '../widgets/character_hop.dart';
 
 String _days(List<int> days) =>
     '${days.map((i) => weekdayNames[i]).join('·')}요일';
@@ -252,13 +252,12 @@ class _Hero extends StatelessWidget {
             style: t.titleMedium,
           ),
           const SizedBox(height: Sp.xl),
-          JumpOnce(child: OhaengCharacter(
+          CharacterHop(
             element: p.person.card.gan.ohaeng,
             seed: p.person.pairKey,
             size: 88,
-            animate: InyeonMotion.enabledOf(context),
             ring: AppTheme.tierColor(p.average),
-          )),
+          ),
           const SizedBox(height: Sp.lg),
           Text(
             p.called,

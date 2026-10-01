@@ -12,6 +12,7 @@ import 'package:neowana/data/saju_card.dart';
 import 'package:neowana/screens/new_year_screen.dart';
 import 'package:neowana/screens/weekly_report_screen.dart';
 import 'package:neowana/widgets/celebration.dart';
+import 'package:neowana/widgets/character_hop.dart';
 import 'package:neowana/widgets/daily_share_card.dart';
 import 'package:neowana/widgets/inyeon_sky.dart' show InyeonMotion;
 import 'package:neowana/widgets/share_frame.dart';
@@ -215,21 +216,6 @@ void main() {
       }
     });
 
-    testWidgets('캐릭터가 한 번 폴짝 뛰고 제자리로 돌아온다', (tester) async {
-      InyeonMotion.debugStill = false;
-      const box = ValueKey('jump');
-      await _pump(
-        tester,
-        const JumpOnce(child: SizedBox(key: box, width: 40, height: 40)),
-      );
-      final base = tester.getTopLeft(find.byKey(box)).dy;
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 350 + 270));
-      expect(tester.getTopLeft(find.byKey(box)).dy, lessThan(base - 10));
-      await tester.pumpAndSettle();
-      expect(tester.getTopLeft(find.byKey(box)).dy, closeTo(base, 0.01));
-    });
-
     testWidgets('연속 방문 카드는 기념일에만 터진다', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.runAsync(Prefs.init);
@@ -280,7 +266,7 @@ void main() {
         ),
       );
       expect(find.byType(CelebrationBurst), findsOneWidget);
-      expect(find.byType(JumpOnce), findsOneWidget);
+      expect(find.byType(CharacterHop), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await open(NewYearScreen(profile: _me, date: DateTime(2026, 10, 7)));

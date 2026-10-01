@@ -12,6 +12,7 @@ import 'package:neowana/data/saju.dart';
 import 'package:neowana/screens/home_screen.dart';
 import 'package:neowana/screens/root_shell.dart';
 import 'package:neowana/widgets/celebration.dart';
+import 'package:neowana/widgets/character_hop.dart';
 import 'package:neowana/widgets/home_motion.dart';
 import 'package:neowana/widgets/inyeon_sky.dart';
 import 'package:neowana/widgets/ohaeng_character.dart';
@@ -286,7 +287,7 @@ void main() {
       await mountHome(tester, profileWith(high: false));
       expect(find.byType(HomeSky), findsOneWidget);
       expect(find.byType(OhaengCharacter), findsOneWidget);
-      expect(find.byType(JumpOnce), findsOneWidget);
+      expect(find.byType(CharacterHop), findsOneWidget);
       expect(find.byType(CelebrationBurst), findsNothing);
       expect(find.byType(StaggerIn), findsWidgets);
       expect(tester.takeException(), isNull);

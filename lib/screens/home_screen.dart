@@ -23,8 +23,6 @@ import '../widgets/celebration.dart';
 import '../widgets/daily_share_card.dart';
 import '../widgets/hit_chips.dart';
 import '../widgets/home_motion.dart';
-import '../widgets/inyeon_sky.dart' show InyeonMotion;
-import '../widgets/ohaeng_character.dart';
 import '../widgets/score_ring.dart';
 import '../widgets/share_card.dart';
 import '../widgets/streak_card.dart';
@@ -39,6 +37,7 @@ import 'saju_screen.dart';
 import 'settings_screen.dart';
 import 'tarot_screen.dart';
 import 'zodiac_screen.dart';
+import '../widgets/character_hop.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onProfileChanged});
@@ -327,13 +326,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       // 내 일간 오행 캐릭터가 인사한다. 열릴 때 한 번 폴짝 뛴다.
-                      JumpOnce(
-                        child: OhaengCharacter(
-                          element: SajuCard.of(_profile).gan.ohaeng,
-                          seed: 'home|me',
-                          size: 44,
-                          animate: InyeonMotion.enabledOf(context),
-                        ),
+                      CharacterHop(
+                        element: SajuCard.of(_profile).gan.ohaeng,
+                        seed: 'home|me',
+                        size: 44,
                       ),
                       const SizedBox(width: Sp.md),
                       Expanded(

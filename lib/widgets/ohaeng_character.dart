@@ -31,6 +31,7 @@ class OhaengCharacter extends StatelessWidget {
     this.ring,
     this.dashedRing = false,
     this.sparkle = false,
+    this.drawBody = true,
   });
 
   final Ohaeng element;
@@ -49,6 +50,9 @@ class OhaengCharacter extends StatelessWidget {
   /// 눈에 반짝임 — 대길인 날.
   final bool sparkle;
 
+  /// false면 링만 그린다. 스프라이트 영상이 몸을 대신 그리는 동안 쓴다.
+  final bool drawBody;
+
   @override
   Widget build(BuildContext context) {
     final look = CharacterLook.of(element, seed);
@@ -61,6 +65,7 @@ class OhaengCharacter extends StatelessWidget {
         ring: ring,
         dashedRing: dashedRing,
         sparkle: sparkle,
+        drawBody: drawBody,
       ),
     );
     if (!animate || reduce) return SizedBox.square(dimension: size, child: still);
@@ -80,6 +85,7 @@ class OhaengCharacter extends StatelessWidget {
                 ring: ring,
                 dashedRing: dashedRing,
                 sparkle: sparkle,
+                drawBody: drawBody,
               ),
             ),
           ),
@@ -152,6 +158,7 @@ class OhaengPainter extends CustomPainter {
     this.ring,
     this.dashedRing = false,
     this.sparkle = false,
+    this.drawBody = true,
   });
 
   final CharacterLook look;
@@ -161,6 +168,7 @@ class OhaengPainter extends CustomPainter {
   final Color? ring;
   final bool dashedRing;
   final bool sparkle;
+  final bool drawBody;
 
   static const _ink = Color(0xFF1E1A2E);
 
@@ -197,6 +205,8 @@ class OhaengPainter extends CustomPainter {
         canvas.drawCircle(c, s * 0.5 - stroke.strokeWidth / 2, stroke);
       }
     }
+
+    if (!drawBody) return;
 
     // ── 둥실거림: 위아래 ±3% ──
     final bob = math.sin(phase * 2 * math.pi) * s * 0.03;
@@ -467,5 +477,6 @@ class OhaengPainter extends CustomPainter {
       old.look != look ||
       old.ring != ring ||
       old.dashedRing != dashedRing ||
-      old.sparkle != sparkle;
+      old.sparkle != sparkle ||
+      old.drawBody != drawBody;
 }

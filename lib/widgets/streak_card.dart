@@ -8,12 +8,11 @@ import '../core/today.dart';
 import '../data/profile.dart';
 import '../data/saju_card.dart';
 import '../data/streak_milestone.dart';
-import 'inyeon_sky.dart' show InyeonMotion;
 import 'celebration.dart';
-import 'ohaeng_character.dart';
 import 'share_frame.dart';
 import 'share_card.dart';
 import 'ui.dart';
+import 'character_hop.dart';
 
 String streakShareText(String name, int streak) {
   final who = name.trim().isEmpty ? '' : '${name.trim()}님은 ';
@@ -75,14 +74,11 @@ class StreakShareCard extends StatelessWidget {
             style: t.labelMedium?.copyWith(color: AppTheme.gold),
           ),
           const SizedBox(height: Sp.xl),
-          JumpOnce(
-            child: OhaengCharacter(
-              element: SajuCard.of(profile).gan.ohaeng,
-              seed: 'streak',
-              size: 88,
-              animate: InyeonMotion.enabledOf(context),
-              ring: AppTheme.gold,
-            ),
+          CharacterHop(
+            element: SajuCard.of(profile).gan.ohaeng,
+            seed: 'streak',
+            size: 88,
+            ring: AppTheme.gold,
           ),
           const SizedBox(height: Sp.lg),
           Text(
