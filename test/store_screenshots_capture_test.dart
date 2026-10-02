@@ -35,6 +35,9 @@ import 'package:neowana/screens/root_shell.dart';
 import 'package:neowana/screens/saju_screen.dart';
 import 'package:neowana/screens/tarot_screen.dart';
 import 'package:neowana/widgets/reward_gate.dart';
+import 'package:neowana/widgets/share_frame.dart';
+import 'package:neowana/widgets/sky_layers.dart';
+import 'package:neowana/widgets/tarot_card_view.dart';
 import 'package:path/path.dart' as p;
 
 import 'inyeon_directory_test_support.dart';
@@ -75,6 +78,10 @@ void main() {
     identity.install();
     await DirectoryHarness.loadFonts();
     if (!_export) return;
+    // 스토어 사진에는 바탕·타로 그림이 들어가야 한다. 기본 테스트는 끈 채로 둔다.
+    SkyImages.enabled = true;
+    TarotArt.enabled = true;
+    ShareArt.enabled = true;
     if (!p.isAbsolute(_output) || p.basename(_output) != 'raw') {
       throw StateError(
         'STORE_SCREENSHOT_DIR must be an absolute raw directory',
@@ -210,6 +217,15 @@ void main() {
   Future<void> frames(WidgetTester tester) async {
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    if (_export) {
+      // 그림 디코딩은 실제 시계로만 끝난다.
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 250)),
+        );
+        await tester.pump();
+      }
+    }
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -350,7 +366,16 @@ void main() {
         );
       }
       h.verifyColors(tester, find.byKey(const ValueKey('inyeon-search')));
+      if (_export) {
+        // 지도가 아래 탭에 가리지 않게 올려 둔다.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -140));
+        await frames(tester);
+      }
       await capture('directory.png');
+      if (_export) {
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
+        await frames(tester);
+      }
 
       await DirectoryHarness.showList(tester);
       await frames(tester);
