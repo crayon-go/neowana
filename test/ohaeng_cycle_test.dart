@@ -139,6 +139,12 @@ void main() {
     );
     // 일간 캐릭터가 계속 움직이므로 pumpAndSettle은 끝나지 않는다.
     await tester.pump(const Duration(seconds: 2));
+    // 공감 장면 아래에 있어 첫 화면 밖이다.
+    await tester.scrollUntilVisible(
+      find.byType(OhaengCycle),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byType(OhaengCycle), findsOneWidget);
     await tester.scrollUntilVisible(
       find.textContaining('살려주는 순서예요'),

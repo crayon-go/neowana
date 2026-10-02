@@ -61,6 +61,16 @@ class SajuScreen extends StatelessWidget {
                   ],
                   const SizedBox(height: Sp.section),
 
+                  // 첫 화면(일간·네 기둥)은 스토어 사진과 같게 두고, 바로 아래에서
+                  // "그래서 나는 평소에 어떤가"를 보여준다.
+                  SectionHeader(
+                    '이런 사람이에요',
+                    subtitle: '${chart.self.label}${chart.self.ohaeng.label} 일간에게 자주 보이는 '
+                        '장면이에요. 몇 개나 해당되나요?',
+                  ),
+                  StaggerIn(index: 2, child: _SceneCard(self: chart.self)),
+                  const SizedBox(height: Sp.section),
+
                   const SectionHeader('오행 분포'),
                   AppCard(
                     child: Column(
@@ -92,6 +102,8 @@ class SajuScreen extends StatelessWidget {
                             if (e != balance.missing.last)
                               const SizedBox(height: Sp.md),
                           ],
+                        const SizedBox(height: Sp.lg),
+                        _MomentBox(balance: balance),
                       ],
                     ),
                   ),
@@ -176,6 +188,114 @@ class _SelfCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.lg),
           Text(text.body, style: t.bodyLarge),
+        ],
+      ),
+    );
+  }
+}
+
+/// 일간이 평소에 드러나는 장면. 해설을 읽고 "그래서 나는?"에 답하는 자리라
+/// 해설 바로 아래에 둔다. 체크 표시는 "나도 그래" 하고 세어 보게 하려는 것.
+class _SceneCard extends StatelessWidget {
+  const _SceneCard({required this.self});
+
+  final Gan self;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final s = dayGanScenes[self]!;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final scene in s.scenes) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.check_rounded, size: 18, color: AppTheme.gold),
+                ),
+                const SizedBox(width: Sp.sm),
+                Expanded(child: Text(scene, style: t.bodyMedium)),
+              ],
+            ),
+            if (scene != s.scenes.last) const SizedBox(height: Sp.md),
+          ],
+          const SizedBox(height: Sp.lg),
+          const Divider(),
+          const SizedBox(height: Sp.lg),
+          _SceneLine(label: '이럴 때 힘이 나요', text: s.energized),
+          const SizedBox(height: Sp.lg),
+          _SceneLine(label: '이럴 때 지쳐요', text: s.drained),
+          const SizedBox(height: Sp.lg),
+          const Eyebrow('주변에서 자주 듣는 말'),
+          const SizedBox(height: Sp.sm),
+          Text(
+            '“${s.heard}”',
+            style: t.titleSmall?.copyWith(color: AppTheme.goldSoft, fontSize: 17),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SceneLine extends StatelessWidget {
+  const _SceneLine({required this.label, required this.text});
+
+  final String label;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Eyebrow(label),
+        const SizedBox(height: Sp.xs),
+        Text(text, style: t.bodyMedium),
+      ],
+    );
+  }
+}
+
+/// 오행 해설 아래, 많은·없는 오행이 일상에서 티 나는 순간.
+class _MomentBox extends StatelessWidget {
+  const _MomentBox({required this.balance});
+
+  final OhaengBalance balance;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final lines = [
+      strongOhaengMoment[balance.strongest]!,
+      if (balance.missing.isEmpty)
+        balancedOhaengMoment
+      else
+        for (final e in balance.missing) missingOhaengMoment[e]!,
+    ];
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Sp.lg),
+      decoration: BoxDecoration(
+        color: AppTheme.inkSoft,
+        borderRadius: BorderRadius.circular(Rad.inner),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Eyebrow('이런 순간에 티가 나요'),
+          const SizedBox(height: Sp.sm),
+          for (final line in lines) ...[
+            Text(line, style: t.bodyMedium),
+            if (line != lines.last) const SizedBox(height: Sp.sm),
+          ],
         ],
       ),
     );
