@@ -173,6 +173,7 @@ class RecordStore {
       json.remove('h');
       json.remove('d');
       json.remove('t');
+      json.remove('m');
       json.addAll(updated.toJson());
       if (updated.isEmpty && updated.total == null && json.isEmpty) {
         cache.remove(key);
@@ -231,6 +232,7 @@ class RecordStore {
           hit: hit,
           diary: existing?.diary,
           total: existing == null ? total : existing.total,
+          missions: existing?.missions ?? const {},
         ),
       );
 
@@ -248,7 +250,26 @@ class RecordStore {
         hit: existing?.hit,
         diary: clamped.isEmpty ? null : clamped,
         total: existing == null ? total : existing.total,
+        missions: existing?.missions ?? const {},
       ),
     );
+  }
+
+  /// 상세 운세의 작은 미션 [index]를 해냈는지 표시한다.
+  Future<void> setMission(String key, int index, bool done, {int? total}) {
+    if (index < 0 || index >= DayRecord.missionCount) {
+      throw RangeError.range(index, 0, DayRecord.missionCount - 1, 'index');
+    }
+    return _update(key, (existing) {
+      final missions = {...?existing?.missions};
+      done ? missions.add(index) : missions.remove(index);
+      return DayRecord(
+        key: key,
+        hit: existing?.hit,
+        diary: existing?.diary,
+        total: existing == null ? total : existing.total,
+        missions: missions,
+      );
+    });
   }
 }

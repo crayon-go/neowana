@@ -34,6 +34,7 @@ class DayRecord {
     this.hit,
     this.diary,
     this.total,
+    this.missions = const {},
   });
 
   /// `dayKey()` 형식의 날짜
@@ -49,36 +50,57 @@ class DayRecord {
   /// 그래프를 그릴 때 365일치 운세를 다시 만들지 않아도 된다.
   final int? total;
 
+  /// 상세 운세에서 해낸 작은 미션의 번호(0부터). 미션 문장은 저장하지 않는다 —
+  /// 본문과 같은 이유로, 다시 만든 문장을 당시 미션인 것처럼 보이지 않게.
+  final Set<int> missions;
+
   DateTime? get date {
     if (!RegExp(r'^[0-9]{8}$').hasMatch(key)) return null;
     final parsed = parseDayKey(key);
     return parsed != null && dayKey(parsed) == key ? parsed : null;
   }
 
-  bool get isEmpty => hit == null && (diary == null || diary!.isEmpty);
+  bool get isEmpty =>
+      hit == null && (diary == null || diary!.isEmpty) && missions.isEmpty;
 
-  DayRecord copyWith({Hit? hit, String? diary, int? total}) => DayRecord(
+  DayRecord copyWith({
+    Hit? hit,
+    String? diary,
+    int? total,
+    Set<int>? missions,
+  }) => DayRecord(
         key: key,
         hit: hit ?? this.hit,
         diary: diary ?? this.diary,
         total: total ?? this.total,
+        missions: missions ?? this.missions,
       );
+
+  /// 한 날의 미션 수. 저장값 검증에도 쓴다.
+  static const missionCount = 3;
 
   /// 날짜는 저장 맵의 키이므로 값에 중복해 넣지 않는다.
   Map<String, dynamic> toJson() => {
         if (hit != null) 'h': hit!.name,
         if (diary != null && diary!.isNotEmpty) 'd': diary,
         if (total != null) 't': total,
+        if (missions.isNotEmpty) 'm': (missions.toList()..sort()),
       };
 
   factory DayRecord.fromJson(String key, Map<String, dynamic> json) {
     final hit = json['h'];
     final diary = json['d'];
     final total = json['t'];
+    final missions = json['m'];
     if (DayRecord(key: key).date == null ||
         (hit != null && (hit is! String || Hit.byName(hit) == null)) ||
         (diary != null && diary is! String) ||
-        (total != null && (total is! int || total < 0 || total > 100))) {
+        (total != null && (total is! int || total < 0 || total > 100)) ||
+        (missions != null &&
+            (missions is! List ||
+                missions.any(
+                  (m) => m is! int || m < 0 || m >= missionCount,
+                )))) {
       throw const FormatException('Invalid record');
     }
     return DayRecord(
@@ -86,6 +108,7 @@ class DayRecord {
       hit: Hit.byName(hit as String?),
       diary: diary as String?,
       total: total as int?,
+      missions: {...?(missions as List?)?.cast<int>()},
     );
   }
 }

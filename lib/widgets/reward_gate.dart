@@ -189,7 +189,10 @@ class _RewardOverlayState extends State<RewardOverlay>
     if (!_lockedOnce) return widget.child;
     final locked = !widget.unlocked;
     final opening = widget.unlocked && _open.isAnimating;
+    // passthrough: 잠근 적이 없을 때(child만 돌려줄 때)와 같은 제약을 준다.
+    // 기본값(loose)이면 폭을 채우는 줄이 없는 내용이 줄어 왼쪽에 붙는다.
     return Stack(
+      fit: StackFit.passthrough,
       children: [
         ExcludeFocus(
           excluding: locked,

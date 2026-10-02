@@ -1,4 +1,7 @@
+import 'content/detail_text.dart';
 import 'content/lucky_pool.dart';
+
+export 'content/detail_text.dart' show PersonHint, WordTip;
 
 /// 하루치 운세 결과. 저장하지 않고 매번 시드에서 재생성한다.
 class DailyFortune {
@@ -80,9 +83,16 @@ class DetailFortune {
     required this.timeline,
     required this.advice,
     required this.caution,
+    required this.moments,
+    required this.cases,
+    required this.helper,
+    required this.distant,
+    required this.say,
+    required this.hold,
+    required this.missions,
   });
 
-  /// 총운 심층 해설 (3~4문장)
+  /// 총운 심층 해설. 가장 높은·낮은 분야의 점수와 "이를테면" 장면.
   final String deepDive;
 
   /// 시간대별 흐름
@@ -93,11 +103,59 @@ class DetailFortune {
 
   /// 오늘 피해야 할 것
   final String caution;
+
+  /// 오늘 이런 순간이 오면 — 장면과 오늘의 대처.
+  final List<MomentGuide> moments;
+
+  /// 분야별 경우의 수. [DailyFortune.categories]와 같은 순서.
+  final List<CategoryCases> cases;
+
+  /// 오늘 도움이 되는 사람 / 거리를 둘 사람
+  final PersonHint helper;
+  final PersonHint distant;
+
+  /// 오늘 하면 좋은 말 / 아낄 말
+  final WordTip say;
+  final WordTip hold;
+
+  /// 오늘의 작은 미션 3개. 순서가 기록의 번호가 된다.
+  final List<String> missions;
 }
 
 class TimeSlotFortune {
-  const TimeSlotFortune({required this.slot, required this.text, required this.score});
+  const TimeSlotFortune({
+    required this.slot,
+    required this.text,
+    required this.score,
+    required this.action,
+  });
   final String slot;
   final String text;
   final int score;
+
+  /// 이 시간에 해 볼 일
+  final String action;
+}
+
+class MomentGuide {
+  const MomentGuide({
+    required this.emoji,
+    required this.moment,
+    required this.guide,
+  });
+  final String emoji;
+  final String moment;
+  final String guide;
+}
+
+/// 한 분야를 처지에 따라 두 갈래로 나눈 풀이.
+class CategoryCases {
+  const CategoryCases({
+    required this.kind,
+    required this.score,
+    required this.branches,
+  });
+  final CategoryKind kind;
+  final int score;
+  final List<({String label, String text})> branches;
 }

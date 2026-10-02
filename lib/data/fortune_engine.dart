@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../core/seed.dart';
 import 'content/copy_pool.dart';
+import 'content/detail_text.dart';
 import 'content/lucky_pool.dart';
 import 'fortune.dart';
 import 'profile.dart';
@@ -144,6 +145,9 @@ class FortuneEngine {
     // 입력한 값이 결과에 보이지 않으면 다음부터 아무도 입력하지 않는다.
     final saju = profile.sajuHour;
 
+    // 점수만 읽어 주면 뻔하다. 가장 높은·낮은 분야에 "이를테면" 장면을 붙여
+    // 오늘 실제로 어떤 순간이 올지 그려지게 한다.
+    final sceneRng = _rng(profile, date, 'scene');
     final deepDive = [
       '${profile.zodiacAnimal}띠 ${profile.starSign}'
           '${saju == null ? '' : ' ${saju.label} 생'}에게 '
@@ -152,7 +156,9 @@ class FortuneEngine {
         '${categories.map((c) => c.kind.label).join(' · ')}의 점수가 모두 ${best.score}점으로 같아요.'
       else ...[
         '네 분야 중 ${best.kind.label}이 ${best.score}점으로 가장 높아요.',
-        '${worst.kind.label}은 ${worst.score}점으로 상대적으로 낮아요. 이 분야를 조금 더 세심하게 챙겨보세요.',
+        '이를테면 ${sceneRng.pick(categoryScenes[best.kind]![DetailMood.bright]!)}',
+        '${worst.kind.label}은 ${worst.score}점으로 상대적으로 낮아요.',
+        '${sceneRng.pick(categoryScenes[worst.kind]![DetailMood.watch]!)} 이 분야를 조금 더 세심하게 챙겨보세요.',
       ],
       _closing(totalTier, rng),
     ].join(' ');
@@ -166,20 +172,78 @@ class FortuneEngine {
     final timeline = <TimeSlotFortune>[];
     for (var i = 0; i < timeSlots.length; i++) {
       final slotRng = _rng(profile, date, 'slot$i');
+      final score = slotRng.rollScore();
       timeline.add(TimeSlotFortune(
         slot: timeSlots[i],
-        score: slotRng.rollScore(),
+        score: score,
         text: timeSlotCopy[copyOrder[i]],
+        action: _rng(profile, date, 'slotaction$i')
+            .pick(timeSlotActions[i][_mood(score)]!),
       ));
     }
+
+    final mood = _moodOf(totalTier);
+    final momentOrder = List.generate(moments.length, (i) => i)
+      ..shuffle(_rng(profile, date, 'moments'));
+
+    final caseRng = _rng(profile, date, 'cases');
+    final cases = [
+      for (final c in categories)
+        () {
+          final (a, b) = categoryCases[c.kind]![_mood(c.score)]!;
+          final (la, lb) = caseBranchLabels[c.kind]!;
+          return CategoryCases(
+            kind: c.kind,
+            score: c.score,
+            branches: [
+              (label: la, text: caseRng.pick(a)),
+              (label: lb, text: caseRng.pick(b)),
+            ],
+          );
+        }(),
+    ];
+
+    final peopleRng = _rng(profile, date, 'people');
+    final wordRng = _rng(profile, date, 'words');
+
+    final missionRng = _rng(profile, date, 'missions');
+    final missionOrder = List.generate(smallMissions.length, (i) => i)
+      ..shuffle(missionRng);
 
     return DetailFortune(
       deepDive: deepDive,
       timeline: timeline,
       advice: rng.pick(dailyAdvice),
       caution: rng.pick(_cautions),
+      moments: [
+        for (final i in momentOrder.take(3))
+          MomentGuide(
+            emoji: moments[i].emoji,
+            moment: moments[i].moment,
+            guide: mood == DetailMood.bright
+                ? moments[i].bright
+                : moments[i].watch,
+          ),
+      ],
+      cases: cases,
+      helper: peopleRng.pick(helperPeople),
+      distant: peopleRng.pick(distantPeople),
+      say: wordRng.pick(sayWords),
+      hold: wordRng.pick(holdWords),
+      missions: [
+        missionRng.pick(luckyMissions(_lucky(profile, date))),
+        for (final i in missionOrder.take(2)) smallMissions[i],
+      ],
     );
   }
+
+  /// 대길·길이면 밝은 쪽, 평·주의면 조심하는 쪽.
+  static DetailMood _moodOf(FortuneTier tier) => switch (tier) {
+    FortuneTier.great || FortuneTier.good => DetailMood.bright,
+    FortuneTier.fair || FortuneTier.caution => DetailMood.watch,
+  };
+
+  static DetailMood _mood(int score) => _moodOf(FortuneTier.of(score));
 
   static const _cautions = [
     '급하게 답장한 메시지',

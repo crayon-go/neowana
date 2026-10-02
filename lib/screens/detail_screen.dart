@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../core/ad_service.dart';
+import '../core/daily_notice.dart';
+import '../core/day_key.dart';
+import '../core/notifications.dart';
 import '../core/prefs.dart';
+import '../core/record_store.dart';
 import '../core/theme.dart';
+import '../data/day_record.dart';
 import '../data/fortune.dart';
+import '../data/fortune_engine.dart';
+import '../data/profile.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/ui.dart';
@@ -13,9 +20,30 @@ import '../widgets/ui.dart';
 /// 잠긴 동안 내용은 흐리게 비쳐 보인다([RewardOverlay]) — 무엇을 얻는지는
 /// 보이되 읽히지는 않게. 광고 게이트 문구 원칙은 [RewardGate]에 있다.
 class DetailScreen extends StatefulWidget {
-  const DetailScreen({super.key, required this.fortune});
+  const DetailScreen({
+    super.key,
+    required this.fortune,
+    required this.profile,
+    this.people,
+  });
 
   final DailyFortune fortune;
+
+  /// 내일 미리보기를 만들 때 쓴다.
+  final Profile profile;
+
+  /// "오늘 잘 맞는 인연"을 고를 인연 목록. 없으면 알림이 받아 둔 목록을 쓴다.
+  final List<NoticePerson>? people;
+
+  /// 잠금 안내에 보이는 혜택. 홈의 잠금 카드도 여기서 앞의 셋을 쓴다.
+  static const benefits = [
+    '상황별 가이드',
+    '분야별 경우의 수',
+    '오늘의 사람·말',
+    '시간대별 흐름',
+    '작은 미션',
+    '내일 미리보기',
+  ];
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -52,10 +80,37 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
+  Future<void> _toggleMission(RecordStore store, int index, bool done) async {
+    try {
+      await store.setMission(
+        dayKey(widget.fortune.date),
+        index,
+        done,
+        total: widget.fortune.total,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('미션을 저장하지 못했어요. 다시 시도해 주세요.')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.fortune.detail;
     final t = Theme.of(context).textTheme;
+    final date = widget.fortune.date;
+    final inyeon = bestInyeonOf(
+      me: widget.profile,
+      people: widget.people ?? Notifications.instance.people,
+      date: date,
+    );
+    final tomorrow = const FortuneEngine().generate(
+      widget.profile,
+      DateTime(date.year, date.month, date.day + 1),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('상세 운세')),
@@ -67,7 +122,7 @@ class _DetailScreenState extends State<DetailScreen> {
               child: RewardOverlay(
                 unlocked: _unlocked,
                 title: '상세 운세가 준비됐어요',
-                benefits: const ['심층 해설', '시간대별 흐름', '오늘의 조언'],
+                benefits: DetailScreen.benefits,
                 loading: _showingAd,
                 onUnlock: _unlock,
                 onLater: () => Navigator.pop(context),
@@ -83,15 +138,81 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
+                      title: '오늘 이런 순간이 오면',
+                      child: _Spaced([
+                        for (final m in d.moments)
+                          _Lead(
+                            lead: m.emoji,
+                            title: m.moment,
+                            body: m.guide,
+                          ),
+                      ]),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    _Section(
+                      title: '분야별 경우의 수',
+                      child: _Spaced([
+                        for (final c in d.cases) _CaseBlock(cases: c),
+                      ]),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    _Section(
+                      title: '오늘의 사람',
+                      child: _Spaced([
+                        _Lead(
+                          lead: '🤝',
+                          label: '곁에 두면 좋은 사람',
+                          title: d.helper.who,
+                          body: d.helper.why,
+                        ),
+                        _Lead(
+                          lead: '🚪',
+                          label: '한 걸음 거리를 둘 사람',
+                          title: d.distant.who,
+                          body: d.distant.why,
+                        ),
+                        if (inyeon != null)
+                          _Lead(
+                            lead: '💫',
+                            label: '오늘 잘 맞는 인연',
+                            title: '${_nameOf(inyeon.person.name)} · '
+                                '${inyeon.relation.roleLabel}',
+                            body: inyeon.relation.line,
+                          ),
+                      ]),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    _Section(
+                      title: '오늘의 말',
+                      child: _Spaced([
+                        _Lead(
+                          lead: '🗣',
+                          label: '하면 좋은 말',
+                          title: '"${d.say.phrase}"',
+                          body: d.say.why,
+                        ),
+                        _Lead(
+                          lead: '🤐',
+                          label: '아껴 둘 말',
+                          title: '"${d.hold.phrase}"',
+                          body: d.hold.why,
+                        ),
+                      ]),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    _Section(
                       title: '시간대별 흐름',
-                      child: Column(
-                        children: [
-                          for (final slot in d.timeline) ...[
-                            _TimelineRow(slot: slot),
-                            if (slot != d.timeline.last)
-                              const SizedBox(height: Sp.lg),
-                          ],
-                        ],
+                      child: _Spaced([
+                        for (final slot in d.timeline) _TimelineRow(slot: slot),
+                      ]),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    _Section(
+                      title: '오늘의 작은 미션',
+                      child: _Missions(
+                        missions: d.missions,
+                        date: date,
+                        onToggle: _toggleMission,
                       ),
                     ),
                     const SizedBox(height: Sp.md),
@@ -122,6 +243,15 @@ class _DetailScreenState extends State<DetailScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: Sp.md),
+                    _Section(
+                      title: '내일 미리보기',
+                      child: _Lead(
+                        lead: '🌙',
+                        title: '내일은 \'${tomorrow.headline}\'',
+                        body: tomorrowTrend(widget.fortune.total, tomorrow.total),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -132,6 +262,17 @@ class _DetailScreenState extends State<DetailScreen> {
       ),
     );
   }
+
+  static String _nameOf(String name) =>
+      name.trim().isEmpty ? '이름 미설정' : '${name.trim()}님';
+}
+
+/// 내일 미리보기 문장. 점수는 내일 열어 볼 몫으로 남기고 오늘과의 차이만 말한다.
+String tomorrowTrend(int today, int tomorrow) {
+  final delta = tomorrow - today;
+  if (delta > 5) return '오늘보다 흐름이 올라가요. 오늘 미룬 일은 내일 꺼내도 좋아요.';
+  if (delta < -5) return '오늘보다 조금 차분해져요. 중요한 일은 오늘 끝내 두세요.';
+  return '오늘과 비슷한 흐름이 이어져요. 오늘 잘된 방식을 내일도 그대로 써 보세요.';
 }
 
 class _Section extends StatelessWidget {
@@ -191,10 +332,211 @@ class _TimelineRow extends StatelessWidget {
               ),
               const SizedBox(height: Sp.xs),
               Text(slot.text, style: t.bodyMedium),
+              const SizedBox(height: Sp.xs),
+              Text(
+                '→ ${slot.action}',
+                style: t.bodyMedium?.copyWith(color: AppTheme.goldSoft),
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 항목 사이에 같은 간격을 둔다.
+class _Spaced extends StatelessWidget {
+  const _Spaced(this.children);
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, c) in children.indexed) ...[
+          if (i > 0) const SizedBox(height: Sp.lg),
+          c,
+        ],
+      ],
+    );
+  }
+}
+
+/// 이모지 하나를 앞에 두고 (작은 이름표) · 굵은 한 줄 · 풀이를 쌓는다.
+class _Lead extends StatelessWidget {
+  const _Lead({
+    required this.lead,
+    required this.title,
+    required this.body,
+    this.label,
+  });
+  final String lead;
+  final String? label;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: Text(lead, style: const TextStyle(fontSize: 18)),
+        ),
+        const SizedBox(width: Sp.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (label != null) ...[
+                Text(
+                  label!,
+                  style: t.labelMedium?.copyWith(color: AppTheme.gold),
+                ),
+                const SizedBox(height: 2),
+              ],
+              Text(title, style: t.titleSmall),
+              const SizedBox(height: Sp.xs),
+              Text(body, style: t.bodyMedium),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CaseBlock extends StatelessWidget {
+  const _CaseBlock({required this.cases});
+  final CategoryCases cases;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final color = AppTheme.tierColor(cases.score);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: Sp.sm,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              '${cases.kind.emoji} ${cases.kind.label}',
+              style: t.titleSmall,
+            ),
+            Text(
+              '${cases.score}점',
+              style: t.labelMedium?.copyWith(color: color),
+            ),
+          ],
+        ),
+        for (final b in cases.branches) ...[
+          const SizedBox(height: Sp.sm),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(Sp.md),
+            decoration: BoxDecoration(
+              color: AppTheme.inkLift,
+              borderRadius: BorderRadius.circular(Rad.inner),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  b.label,
+                  style: t.labelMedium?.copyWith(color: AppTheme.gold),
+                ),
+                const SizedBox(height: Sp.xs),
+                Text(b.text, style: t.bodyMedium),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 오늘의 작은 미션. 체크한 번호는 기록 탭의 그날 기록에 남는다.
+/// 기록 저장소가 아직 열리지 않았으면 체크할 수 없다.
+class _Missions extends StatelessWidget {
+  const _Missions({
+    required this.missions,
+    required this.date,
+    required this.onToggle,
+  });
+  final List<String> missions;
+  final DateTime date;
+  final Future<void> Function(RecordStore store, int index, bool done) onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final store = RecordStore.current;
+    Widget list(Set<int> done) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (i, m) in missions.indexed)
+          Semantics(
+            checked: done.contains(i),
+            enabled: store != null,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Rad.inner),
+              onTap: store == null
+                  ? null
+                  : () => onToggle(store, i, !done.contains(i)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      done.contains(i)
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 22,
+                      color: done.contains(i)
+                          ? AppTheme.gold
+                          : AppTheme.textDim,
+                    ),
+                    const SizedBox(width: Sp.md),
+                    Expanded(
+                      child: Text(
+                        m,
+                        style: t.bodyLarge?.copyWith(
+                          color: done.contains(i)
+                              ? AppTheme.textDim
+                              : null,
+                          decoration: done.contains(i)
+                              ? TextDecoration.lineThrough
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: Sp.sm),
+        Footnote(
+          store == null
+              ? '기록을 불러오는 중이라 아직 체크할 수 없어요.'
+              : '체크한 미션은 기록 탭의 오늘 기록에 '
+                    '${done.length}/${DayRecord.missionCount}로 남아요.',
+        ),
+      ],
+    );
+
+    if (store == null) return list(const {});
+    return ValueListenableBuilder<int>(
+      valueListenable: store.changes,
+      builder: (context, _, _) =>
+          list(store.get(dayKey(date))?.missions ?? const {}),
     );
   }
 }

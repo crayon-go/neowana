@@ -147,7 +147,7 @@ void main() {
         expect(f.lucky.number, inInclusiveRange(1, 45));
         expect(f.lucky.direction, isNotEmpty);
         expect(f.detail.deepDive, isNotEmpty);
-        expect(f.detail.timeline, hasLength(3));
+        expect(f.detail.timeline, hasLength(5));
         expect(f.detail.advice, isNotEmpty);
         expect(f.detail.caution, isNotEmpty);
 

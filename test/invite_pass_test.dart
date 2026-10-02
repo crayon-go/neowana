@@ -184,11 +184,16 @@ void main() {
 
     for (final scale in [1.0, 1.3]) {
       testWidgets('큰 글씨($scale)에서도 잠금 화면과 초대 안내가 넘치지 않는다', (tester) async {
+        final who = _p('지수', DateTime(1995, 5, 17));
         final fortune = const FortuneEngine().generate(
-          _p('지수', DateTime(1995, 5, 17)),
+          who,
           Today.instance.date,
         );
-        await pump(tester, DetailScreen(fortune: fortune), scale: scale);
+        await pump(
+          tester,
+          DetailScreen(fortune: fortune, profile: who),
+          scale: scale,
+        );
         expect(find.textContaining('친구를 초대해 연결하면'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -207,11 +212,9 @@ void main() {
         await Prefs.instance.activateAccount('me');
         await Prefs.instance.addPassGrants('me', {'a': DateTime.now()});
       });
-      final fortune = const FortuneEngine().generate(
-        _p('지수', DateTime(1995, 5, 17)),
-        Today.instance.date,
-      );
-      await pump(tester, DetailScreen(fortune: fortune));
+      final who = _p('지수', DateTime(1995, 5, 17));
+      final fortune = const FortuneEngine().generate(who, Today.instance.date);
+      await pump(tester, DetailScreen(fortune: fortune, profile: who));
       expect(find.byType(RewardGate), findsNothing);
       await pump(tester, const Scaffold(body: Center(child: InvitePassNote())));
       expect(find.textContaining('까지 광고 없이 열려요'), findsOneWidget);
@@ -229,6 +232,7 @@ void main() {
         MaterialPageRoute<void>(
           builder: (_) => DetailScreen(
             fortune: const FortuneEngine().generate(me, Today.instance.date),
+            profile: me,
           ),
         ),
       );

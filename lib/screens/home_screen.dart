@@ -433,7 +433,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       await Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => DetailScreen(fortune: _fortune),
+                          builder: (_) =>
+                              DetailScreen(fortune: _fortune, profile: _profile),
                         ),
                       );
                       if (mounted) setState(() {}); // 잠금 상태 갱신
@@ -630,11 +631,11 @@ class _UnlockCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   passDay != null
-                      ? '심층 해설 · 시간대별 흐름 · 오늘의 조언\n'
+                      ? '상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기\n'
                           '${passUntilLabel(passDay)}까지 광고 없이 열려요'
                       : unlocked
-                      ? '심층 해설 · 시간대별 흐름 · 오늘의 조언'
-                      : '심층 해설 · 시간대별 흐름 · 오늘의 조언\n'
+                      ? '상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기'
+                      : '상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기\n'
                           '광고 후 이 해설을 오늘 자정까지 볼 수 있어요',
                   style: t.bodySmall,
                 ),

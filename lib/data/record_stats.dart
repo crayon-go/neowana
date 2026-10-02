@@ -15,7 +15,7 @@ class RecordStats {
   /// 한 번 답하고 "적중률 100%"가 뜨면 앱이 우스워진다.
   static const minRatedDays = 3;
 
-  /// 무언가라도 기록한 날 수 (적중 답 또는 일기)
+  /// 무언가라도 기록한 날 수 (적중 답, 일기, 작은 미션)
   final int recordedDays;
 
   /// 적중 여부를 답한 날 수

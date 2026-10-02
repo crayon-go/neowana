@@ -275,7 +275,7 @@ class _StatsHeader extends StatelessWidget {
                 builder: (dialog) => AlertDialog(
                       scrollable: true,
                       title: const Text('통계 계산 방식'),
-                      content: const Text('기록한 날: 일기 또는 평가를 남긴 날짜 수예요.\n\n'
+                      content: const Text('기록한 날: 일기·평가·작은 미션 중 하나라도 남긴 날짜 수예요.\n\n'
                           '내 평가 일치도: 맞았어요 1점, 비슷했어요 0.5점, 아니에요 0점의 평균을 백분율로 표시해요. 3일 이상 평가하면 보여요.\n\n'
                           '평균 점수: 남긴 기록 중 저장된 총운 점수가 있는 날만 평균을 내요. 없는 과거 점수는 다시 만들지 않아요.\n\n'
                           '검색과 관계없이 전체 기록을 기준으로 하며, 운세의 예측 정확도를 검증한 통계는 아니에요.'),
@@ -353,6 +353,10 @@ class _DayRow extends StatelessWidget {
                   if (record.key == Today.instance.key) const Pill('오늘'),
                   Text(total == null ? '저장된 점수 없음' : '저장된 총운 $total점',
                       style: t.labelMedium),
+                  if (record.missions.isNotEmpty)
+                    Pill(
+                        '미션 ${record.missions.length}/${DayRecord.missionCount}',
+                        color: AppTheme.goldSoft),
                 ]),
             const SizedBox(height: Sp.md),
             Semantics(

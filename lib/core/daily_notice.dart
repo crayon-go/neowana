@@ -78,6 +78,40 @@ NoticeCopy dailyNotice({
   );
 }
 
+/// 오늘 가장 잘 맞는 인연. 주간 리포트가 하루의 인연을 고르는 규칙과 같다 —
+/// 오늘 기운을 받는 사람(boosts), 없으면 같은 기운(matches), 그것도 없으면 점수 순.
+/// 같은 조건이면 pairKey 순이라 같은 날엔 늘 같은 사람이 나온다.
+({NoticePerson person, DailyRelation relation})? bestInyeonOf({
+  required Profile me,
+  required List<NoticePerson> people,
+  required DateTime date,
+}) {
+  if (!me.isValid || people.isEmpty) return null;
+  final mine = SajuCard.of(me);
+  final all = [
+    for (final p in [...people]..sort((a, b) => a.pairKey.compareTo(b.pairKey)))
+      (
+        person: p,
+        relation: dailyRelationOf(
+          me: mine,
+          other: p.card,
+          pairKey: p.pairKey,
+          date: date,
+        ),
+      ),
+  ];
+  ({NoticePerson person, DailyRelation relation})? best(DayAspect? aspect) {
+    ({NoticePerson person, DailyRelation relation})? pick;
+    for (final c in all) {
+      if (aspect != null && c.relation.aspect != aspect) continue;
+      if (pick == null || c.relation.score > pick.relation.score) pick = c;
+    }
+    return pick;
+  }
+
+  return best(DayAspect.boosts) ?? best(DayAspect.matches) ?? best(null);
+}
+
 /// 주간 인연 리포트를 알리는 날. 알림을 누르면 리포트가 열린다.
 bool isWeeklyNoticeDay({
   required Profile? me,

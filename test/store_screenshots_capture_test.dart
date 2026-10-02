@@ -430,7 +430,7 @@ void main() {
       await capture('invite.png');
 
       final fortune = const FortuneEngine().generate(_me, directoryDate);
-      await mount(tester, DetailScreen(fortune: fortune));
+      await mount(tester, DetailScreen(fortune: fortune, profile: _me));
       expect(find.text(fortune.detail.deepDive), findsOneWidget);
       expect(
         tester.widget<RewardOverlay>(find.byType(RewardOverlay)).unlocked,

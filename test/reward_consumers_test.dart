@@ -48,7 +48,10 @@ void main() {
     final card = SajuCard.of(partner);
     final screen = switch (feature) {
       Prefs.featureDetail =>
-        DetailScreen(fortune: const FortuneEngine().generate(profile, date)),
+        DetailScreen(
+          fortune: const FortuneEngine().generate(profile, date),
+          profile: profile,
+        ),
       Prefs.featureCompat => CompatScreen(profile: profile, date: date),
       Prefs.featureTarot => TarotScreen(profile: profile),
       _ => RelationDetailScreen(

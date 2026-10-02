@@ -93,6 +93,37 @@ void main() {
           throwsFormatException);
     });
 
+    test('작은 미션은 번호만 정렬해서 저장하고 되읽는다', () {
+      const r = DayRecord(key: '20260822', missions: {2, 0});
+      expect(r.toJson(), {'m': [0, 2]});
+      expect(DayRecord.fromJson(r.key, r.toJson()).missions, {0, 2});
+      expect(const DayRecord(key: '20260822').toJson(), isEmpty);
+      expect(r.isEmpty, isFalse);
+    });
+
+    test('범위를 벗어난 미션 번호는 파싱을 거부한다', () {
+      for (final bad in [
+        [3],
+        [-1],
+        ['0'],
+        0,
+      ]) {
+        expect(
+          () => DayRecord.fromJson('20260822', {'m': bad}),
+          throwsFormatException,
+          reason: '$bad',
+        );
+      }
+    });
+
+    test('미션만 한 날도 기록한 날로 센다', () {
+      final s = RecordStats.of([
+        const DayRecord(key: '20260801', missions: {1}),
+      ]);
+      expect(s.recordedDays, 1);
+      expect(s.ratedDays, 0);
+    });
+
     test('date는 키를 되돌린다', () {
       expect(_rec('20260822').date, DateTime(2026, 8, 22));
     });
@@ -121,6 +152,31 @@ void main() {
       await RecordStore.instance.setHit('20260821', Hit.no);
       await RecordStore.instance.setDiary('20260821', '별일 없었다');
       expect(RecordStore.instance.get('20260821')!.hit, Hit.no);
+    });
+
+    test('작은 미션 체크가 저장되고 적중 답·일기와 서로 지우지 않는다', () async {
+      final store = RecordStore.instance;
+      await store.setMission('20260821', 2, true, total: 74);
+      await store.setHit('20260821', Hit.yes);
+      await store.setMission('20260821', 0, true);
+      await store.setDiary('20260821', '미션 두 개');
+      await store.setMission('20260821', 2, false);
+
+      fake.install();
+      await RecordStore.init();
+      final r = RecordStore.instance.get('20260821')!;
+      expect(r.missions, {0});
+      expect(r.hit, Hit.yes);
+      expect(r.diary, '미션 두 개');
+      expect(r.total, 74);
+    });
+
+    test('없는 미션 번호는 저장하지 않는다', () async {
+      expect(
+        () => RecordStore.instance.setMission('20260821', 3, true),
+        throwsRangeError,
+      );
+      expect(RecordStore.instance.get('20260821'), isNull);
     });
 
     test('일기는 200자로 자른다', () async {

@@ -169,6 +169,10 @@ class Notifications {
   List<NoticePerson> _people = const [];
 
   /// 다음 [scheduleDaily]부터 문구에 반영할 인연. 계정이 바뀌면 빈 목록으로 비운다.
+  /// 마지막으로 받은 인연 목록. 상세 운세의 "오늘 잘 맞는 인연"이 따로 불러오지
+  /// 않고 쓴다.
+  List<NoticePerson> get people => _people;
+
   void setPeople(List<NoticePerson> people) =>
       _people = List.unmodifiable(people);
 
