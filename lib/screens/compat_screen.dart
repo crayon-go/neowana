@@ -591,6 +591,27 @@ class _DeepSection extends StatelessWidget {
             const SizedBox(height: Sp.lg),
             Text(line, style: t.bodyMedium),
           ],
+          // 해설이 "왜"라면 장면은 "그래서 우리한테 생기는 일"이다.
+          const SizedBox(height: Sp.xxl),
+          const Eyebrow('이럴 때 부딪혀요', color: AppTheme.goldSoft),
+          for (final s in result.clashScenes) ...[
+            const SizedBox(height: Sp.md),
+            CompatSceneTile(scene: s),
+          ],
+          const SizedBox(height: Sp.xxl),
+          const Eyebrow('이럴 때 잘 맞아요', color: AppTheme.goldSoft),
+          for (final s in result.goodScenes) ...[
+            const SizedBox(height: Sp.md),
+            CompatSceneTile(scene: s),
+          ],
+          const SizedBox(height: Sp.xxl),
+          const Eyebrow('관계별로 보면', color: AppTheme.goldSoft),
+          for (final line in result.roleLines) ...[
+            const SizedBox(height: Sp.md),
+            Text(line.role, style: t.titleSmall),
+            const SizedBox(height: Sp.xs),
+            Text(line.text, style: t.bodyMedium),
+          ],
           const SizedBox(height: Sp.xl),
           Container(
             width: double.infinity,
@@ -618,10 +639,49 @@ class _DeepSection extends StatelessWidget {
       radius: Rad.card,
       dense: true,
       title: '두 사람 이야기가 준비됐어요',
-      benefits: const ['오행 관계 해설', '띠 관계 해설', '두 사람에게 조언'],
+      benefits: const ['부딪히는 장면·화해법', '연인·친구·가족별 풀이', '오행·띠 해설'],
       loading: loading,
       onUnlock: onUnlock,
       child: body,
+    );
+  }
+}
+
+/// 공감 장면 한 칸. 장면 아래에 "이렇게 해보세요"를 붙인다.
+class CompatSceneTile extends StatelessWidget {
+  const CompatSceneTile({super.key, required this.scene});
+  final CompatScene scene;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Sp.lg),
+      decoration: BoxDecoration(
+        color: AppTheme.inkLift,
+        borderRadius: BorderRadius.circular(Rad.inner),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(scene.emoji, style: const TextStyle(fontSize: 18)),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(scene.scene, style: t.bodyMedium),
+                const SizedBox(height: Sp.sm),
+                Text(
+                  '→ ${scene.tip}',
+                  style: t.bodyMedium?.copyWith(color: AppTheme.goldSoft),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

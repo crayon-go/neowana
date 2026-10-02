@@ -73,6 +73,47 @@ enum OhaengBond {
       };
 }
 
+/// 일간 오행 관계를 방향까지 살린 분류. 점수는 [OhaengBond]로 대칭이지만
+/// 해설·장면은 누가 누구를 살리고 누르는지에 따라 갈린다.
+enum OhaengFlow {
+  same,
+
+  /// 상대가 나를 생한다 — 받는 쪽이 나.
+  theyFeedMe,
+
+  /// 내가 상대를 생한다 — 주는 쪽이 나.
+  iFeedThem,
+
+  /// 내가 상대를 극한다.
+  iPressThem,
+
+  /// 상대가 나를 극한다.
+  theyPressMe;
+
+  static OhaengFlow of(Ohaeng me, Ohaeng them) {
+    if (me == them) return OhaengFlow.same;
+    if (generates(them, me)) return OhaengFlow.theyFeedMe;
+    if (generates(me, them)) return OhaengFlow.iFeedThem;
+    return controls(me, them) ? OhaengFlow.iPressThem : OhaengFlow.theyPressMe;
+  }
+}
+
+/// 공감 장면 하나. "이럴 때 이렇다"는 장면과 "이렇게 해보세요" 한 줄.
+class CompatScene {
+  const CompatScene({
+    required this.emoji,
+    required this.scene,
+    required this.tip,
+  });
+
+  final String emoji;
+  final String scene;
+  final String tip;
+}
+
+/// 관계별로 갈라 읽는 한 줄. 연인·친구·가족 누구에게나 자기 경우가 있게 한다.
+typedef CompatRoleLine = ({String role, String text});
+
 /// 지지(띠) 사이의 관계. 전부 순서 없는 쌍으로 정의된다.
 enum ZhiBond {
   /// 삼합(三合) — 셋이 모여 하나의 국을 이루는 조합. 가장 강한 결속.
@@ -181,6 +222,9 @@ class CompatResult {
     required this.freeLine,
     required this.deepLines,
     required this.advice,
+    required this.clashScenes,
+    required this.goodScenes,
+    required this.roleLines,
   });
 
   final int score;
@@ -205,6 +249,14 @@ class CompatResult {
   final List<String> deepLines;
 
   final String advice;
+
+  /// 리워드 이후 열리는 공감 장면. 부딪히는 장면(오행 둘 + 띠 하나)과
+  /// 잘 맞는 장면(오행 하나 + 띠 하나). 관계에 1:1로 대응하는 고정 문장이다.
+  final List<CompatScene> clashScenes;
+  final List<CompatScene> goodScenes;
+
+  /// 연인·친구·가족/동료로 갈라 읽는 한 줄씩.
+  final List<CompatRoleLine> roleLines;
 
   FortuneTier get tier => FortuneTier.of(score);
 }
@@ -305,6 +357,7 @@ CompatResult compatibilityOf({
     date: date,
   );
   final score = core.score;
+  final flow = OhaengFlow.of(mine.self.ohaeng, theirs.self.ohaeng);
 
   // 상대의 생년월일을 시드에 넣어야 상대마다 다른 문장이 나온다.
   // 두 생일을 정렬해서 넣는 이유: 정렬하지 않으면 A가 본 화면과 B가 본 화면의
@@ -337,6 +390,9 @@ CompatResult compatibilityOf({
         noComplementText,
     ],
     advice: rng.pick(compatAdvicePool),
+    clashScenes: [...ohaengClashScenes[flow]!, zhiClashScene[core.zhiBond]!],
+    goodScenes: [ohaengGoodScene[flow]!, zhiGoodScene[core.zhiBond]!],
+    roleLines: ohaengRoleLines[flow]!,
   );
 }
 
@@ -404,17 +460,18 @@ List<CompatFactor> _factorsOf({
 }
 
 /// 방향이 있는 서술. 점수는 대칭이지만 설명은 누가 누구를 돕는지 밝혀야 한다.
+/// 방향은 [OhaengFlow]로 다시 가르므로 [bond]는 [OhaengBond.of]와 같아야 한다.
 String ohaengNarrativeOf(Gan me, Gan them, OhaengBond bond) {
   final a = me.ohaeng;
   final b = them.ohaeng;
+  assert(bond == OhaengBond.of(a, b));
 
-  return switch (bond) {
-    OhaengBond.same => sameOhaengText(a),
-    OhaengBond.generating => generates(b, a)
-        ? theyFeedMeText(b, a)
-        : iFeedThemText(a, b),
-    OhaengBond.controlling =>
-      controls(a, b) ? iPressThemText(a, b) : theyPressMeText(b, a),
+  return switch (OhaengFlow.of(a, b)) {
+    OhaengFlow.same => sameOhaengText(a),
+    OhaengFlow.theyFeedMe => theyFeedMeText(b, a),
+    OhaengFlow.iFeedThem => iFeedThemText(a, b),
+    OhaengFlow.iPressThem => iPressThemText(a, b),
+    OhaengFlow.theyPressMe => theyPressMeText(b, a),
   };
 }
 
