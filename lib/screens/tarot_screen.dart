@@ -8,6 +8,7 @@ import '../core/seed.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
 import '../data/content/tarot_deck.dart';
+import '../data/content/tarot_reading.dart';
 import '../data/profile.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/reward_gate.dart';
@@ -36,14 +37,20 @@ class TarotScreen extends StatefulWidget {
 
 class _TarotScreenState extends State<TarotScreen> {
   /// 뒤집힌 카드 인덱스 (0,1,2 중 공개된 것)
-  late final _revealed =
-      Prefs.instance.canDrawTarot(_today) ? <int>{} : <int>{0, 1, 2};
+  late final _revealed = Prefs.instance.canDrawTarot(_today)
+      ? <int>{}
+      : <int>{0, 1, 2};
 
   late final DateTime _today = Today.instance.date;
   late final List<_DrawnCard> _cards = _draw();
-  late bool _interpretUnlocked =
-      Prefs.instance.isUnlocked(Prefs.featureTarot, _today);
+  late bool _interpretUnlocked = Prefs.instance.isUnlocked(
+    Prefs.featureTarot,
+    _today,
+  );
   bool _loadingAd = false;
+
+  /// 해석을 어떤 질문으로 읽을지. 세 장에 함께 적용된다.
+  TarotTopic _topic = TarotTopic.love;
 
   /// 오늘의 카드는 시드로 정해진다 — 다시 들어와도 같은 카드가 나온다.
   List<_DrawnCard> _draw() {
@@ -77,10 +84,13 @@ class _TarotScreenState extends State<TarotScreen> {
         await Prefs.instance.markTarotDrawn(_today);
       } catch (_) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content:
-                Text('카드는 확인했지만 뽑기 기록을 저장하지 못했어요. 같은 생년 정보로 다시 열면 같은 카드가 나와요.'),
-          ));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                '카드는 확인했지만 뽑기 기록을 저장하지 못했어요. 같은 생년 정보로 다시 열면 같은 카드가 나와요.',
+              ),
+            ),
+          );
         }
       }
     }
@@ -120,7 +130,8 @@ class _TarotScreenState extends State<TarotScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('해석 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')));
+          const SnackBar(content: Text('해석 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _loadingAd = false);
@@ -129,12 +140,12 @@ class _TarotScreenState extends State<TarotScreen> {
 
   // 해석은 광고로 여는 부분이라 싣지 않고, 카드와 키워드만 보낸다.
   Future<void> _share() => showSharePreview(
-        context,
-        card: _TarotShareCard(date: _today, cards: _cards),
-        fileName: 'neowana_tarot_${dayKey(_today)}',
-        text: tarotShareText([for (final c in _cards) c.card.name]),
-        type: 'tarot',
-      );
+    context,
+    card: _TarotShareCard(date: _today, cards: _cards),
+    fileName: 'neowana_tarot_${dayKey(_today)}',
+    text: tarotShareText([for (final c in _cards) c.card.name]),
+    type: 'tarot',
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -168,7 +179,8 @@ class _TarotScreenState extends State<TarotScreen> {
                   const SizedBox(height: Sp.section),
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final vertical = constraints.maxWidth < 300 ||
+                      final vertical =
+                          constraints.maxWidth < 300 ||
                           MediaQuery.textScalerOf(context).scale(16) > 16 * 1.2;
                       final tiles = [
                         for (var i = 0; i < 3; i++)
@@ -208,26 +220,36 @@ class _TarotScreenState extends State<TarotScreen> {
                     Center(
                       child: OutlinedButton.icon(
                         onPressed: _share,
-                        icon: const Icon(Icons.ios_share_rounded,
-                            size: 20, color: AppTheme.gold),
-                        label: const Text('오늘의 카드 공유하기',
-                            style: TextStyle(color: AppTheme.gold)),
+                        icon: const Icon(
+                          Icons.ios_share_rounded,
+                          size: 20,
+                          color: AppTheme.gold,
+                        ),
+                        label: const Text(
+                          '오늘의 카드 공유하기',
+                          style: TextStyle(color: AppTheme.gold),
+                        ),
                       ),
                     ),
                     const SizedBox(height: Sp.section),
-                    if (_interpretUnlocked)
+                    if (_interpretUnlocked) ...[
+                      _TopicPicker(
+                        selected: _topic,
+                        onSelect: (topic) => setState(() => _topic = topic),
+                      ),
+                      const SizedBox(height: Sp.lg),
                       for (var i = 0; i < 3; i++) ...[
-                        _Interpretation(drawn: _cards[i]),
+                        _Interpretation(drawn: _cards[i], topic: _topic),
                         if (i < 2) const SizedBox(height: Sp.md),
-                      ]
-                    else
+                      ],
+                    ] else
                       AppCard(
                         gradient: true,
                         accent: true,
                         padding: const EdgeInsets.all(Sp.xxl),
                         child: RewardGate(
                           title: '세 장의 해석이 준비됐어요',
-                          benefits: const ['카드의 의미', '정·역방향 해석'],
+                          benefits: const ['카드의 의미', '연애·일·돈 풀이', '떠올릴 순간'],
                           loading: _loadingAd,
                           onUnlock: _unlockInterpretation,
                           dense: true,
@@ -236,9 +258,10 @@ class _TarotScreenState extends State<TarotScreen> {
                   ],
                   const SizedBox(height: Sp.section),
                   const Footnote(
-                      '과거·현재·미래는 카드를 읽는 관점이에요. '
-                      '문구는 카드의 정·역방향에 따른 공통 해석이며, 실제 미래를 예측하지 않아요.',
-                      center: true),
+                    '과거·현재·미래는 카드를 읽는 관점이에요. '
+                    '문구는 카드의 정·역방향에 따른 공통 해석이며, 실제 미래를 예측하지 않아요.',
+                    center: true,
+                  ),
                 ],
               ),
             ),
@@ -262,6 +285,7 @@ class _DrawnCard {
   final String position;
 
   String get meaning => isReversed ? card.reversed : card.upright;
+  TarotSide get side => tarotSideOf(card, reversed: isReversed);
   String get orientation => isReversed ? '역방향' : '정방향';
 }
 
@@ -322,7 +346,9 @@ class _CardTile extends StatelessWidget {
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 220),
                         child: AspectRatio(
-                            aspectRatio: TarotArt.aspect, child: face),
+                          aspectRatio: TarotArt.aspect,
+                          child: face,
+                        ),
                       ),
                     )
                   : AspectRatio(aspectRatio: TarotArt.aspect, child: face),
@@ -355,8 +381,10 @@ class _TarotShareCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xxl, Sp.lg, Sp.xl),
       child: Column(
         children: [
-          Text('${date.year}년 ${date.month}월 ${date.day}일',
-              style: t.labelMedium),
+          Text(
+            '${date.year}년 ${date.month}월 ${date.day}일',
+            style: t.labelMedium,
+          ),
           const SizedBox(height: Sp.sm),
           Text('오늘의 타로 세 장', style: t.titleMedium),
           const SizedBox(height: Sp.xl),
@@ -419,9 +447,42 @@ class _TarotShareCard extends StatelessWidget {
   }
 }
 
+/// 해석을 읽을 질문(연애·일·돈)을 고른다.
+class _TopicPicker extends StatelessWidget {
+  const _TopicPicker({required this.selected, required this.onSelect});
+
+  final TarotTopic selected;
+  final ValueChanged<TarotTopic> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('무엇이 궁금하세요?', style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: Sp.sm),
+        Row(
+          children: [
+            for (final topic in TarotTopic.values) ...[
+              SegmentChip(
+                label: topic.label,
+                selected: topic == selected,
+                onTap: () => onSelect(topic),
+                idleColor: AppTheme.inkSoft,
+              ),
+              if (topic != TarotTopic.values.last) const SizedBox(width: Sp.sm),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _Interpretation extends StatelessWidget {
-  const _Interpretation({required this.drawn});
+  const _Interpretation({required this.drawn, required this.topic});
   final _DrawnCard drawn;
+  final TarotTopic topic;
 
   @override
   Widget build(BuildContext context) {
@@ -475,6 +536,78 @@ class _Interpretation extends StatelessWidget {
           ),
           const SizedBox(height: Sp.md),
           Text(drawn.meaning, style: t.bodyLarge),
+          const SizedBox(height: Sp.lg),
+          _TopicReading(side: drawn.side, topic: topic),
+          const SizedBox(height: Sp.lg),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 카드 뒷면 무늬(✦)와 헷갈리지 않게 아이콘을 쓴다.
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 16,
+                  color: AppTheme.gold,
+                ),
+              ),
+              const SizedBox(width: Sp.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('오늘 이런 순간에 떠올리세요', style: t.labelMedium),
+                    const SizedBox(height: 2),
+                    Text(drawn.side.moment, style: t.bodyMedium),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 고른 질문으로 읽은 카드. 연애는 혼자인 사람과 만나는 사람이 있는 사람 둘 다
+/// 자기 줄을 찾게 두 갈래로 보인다.
+class _TopicReading extends StatelessWidget {
+  const _TopicReading({required this.side, required this.topic});
+
+  final TarotSide side;
+  final TarotTopic topic;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final lines = switch (topic) {
+      TarotTopic.love => [('혼자라면', side.single), ('만나는 사람이 있다면', side.couple)],
+      TarotTopic.work => [(null, side.work)],
+      TarotTopic.money => [(null, side.money)],
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Sp.lg),
+      decoration: BoxDecoration(
+        color: AppTheme.inkLift,
+        borderRadius: BorderRadius.circular(Rad.inner),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${topic.emoji} ${topic.label}',
+            style: t.labelLarge?.copyWith(color: AppTheme.goldSoft),
+          ),
+          for (final (label, text) in lines) ...[
+            const SizedBox(height: Sp.sm),
+            if (label != null) ...[
+              Text(label, style: t.labelMedium),
+              const SizedBox(height: 2),
+            ],
+            Text(text, style: t.bodyMedium),
+          ],
         ],
       ),
     );
