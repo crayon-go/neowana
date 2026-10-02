@@ -105,6 +105,20 @@ void main() {
       expect(tester.getSize(find.byType(ShareCardFrame)).width, 390 - 48);
     });
 
+    testWidgets('폭을 채우는 줄이 없어도 가운데 정렬한 내용은 가운데에 선다', (tester) async {
+      for (final art in [false, true]) {
+        ShareArt.enabled = art;
+        await _pump(
+          tester,
+          const ShareCardFrame(
+            theme: ShareTheme.newYear,
+            child: Column(children: [Text('가운데')]),
+          ),
+        );
+        expect(tester.getCenter(find.text('가운데')).dx, 390 / 2);
+      }
+    });
+
     testWidgets('공유 카드마다 자기 테마를 쓴다', (tester) async {
       SharedPreferences.setMockInitialValues({});
       await tester.runAsync(Prefs.init);
@@ -181,6 +195,20 @@ void main() {
       expect(overlay, findsNothing, reason: '끝나면 그리기를 멈춘다');
       expect(tester.hasRunningAnimations, isFalse);
       expect(find.text('카드'), findsOneWidget);
+    });
+
+    testWidgets('터지는 동안에도 카드는 화면 폭을 채운다', (tester) async {
+      InyeonMotion.debugStill = false;
+      await _pump(
+        tester,
+        const CelebrationBurst(
+          child: ShareCardFrame(theme: ShareTheme.newYear, child: Text('안녕')),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(tester.getSize(find.byType(ShareCardFrame)).width, 390 - 48);
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('가루 위로도 카드를 누를 수 있다', (tester) async {

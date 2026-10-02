@@ -65,7 +65,9 @@ class _CelebrationBurstState extends State<CelebrationBurst>
   @override
   Widget build(BuildContext context) {
     if (!_started) return widget.child;
+    // passthrough: 카드가 움직임이 꺼졌을 때와 같은 제약을 받게 한다.
     return Stack(
+      fit: StackFit.passthrough,
       clipBehavior: Clip.none,
       children: [
         widget.child,

@@ -53,7 +53,10 @@ class ShareCardFrame extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: radius,
+          // passthrough: 안쪽 내용이 카드 폭을 그대로 받는다. 기본값(loose)이면 폭을
+          // 채우는 줄이 없는 카드는 내용만큼 줄어 왼쪽에 붙는다.
           child: Stack(
+            fit: StackFit.passthrough,
             children: [
               const Positioned.fill(
                 child: DecoratedBox(
