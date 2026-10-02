@@ -149,6 +149,7 @@ class MonthFortune {
     required this.pillar,
     required this.tenGod,
     required this.score,
+    required this.scene,
   });
 
   final int month;
@@ -156,6 +157,10 @@ class MonthFortune {
   final TenGod tenGod;
   final int score;
 
+  /// 그달에 있을 법한 장면 한 줄.
+  final String scene;
+
+  /// 예: '사람·경쟁'
   String get theme => monthThemes[tenGod.group]!;
 }
 
@@ -172,6 +177,7 @@ class NewYearFortune {
     required this.summary,
     required this.factors,
     required this.categories,
+    required this.scenes,
     required this.months,
     required this.luckyOhaeng,
   });
@@ -189,6 +195,9 @@ class NewYearFortune {
   final String summary;
   final List<CompatFactor> factors;
   final List<CategoryFortune> categories;
+
+  /// 분야마다 올해 자주 올 장면. [categories]와 같은 분야를 갖는다.
+  final Map<CategoryKind, YearScene> scenes;
   final List<MonthFortune> months;
 
   /// 내 사주에서 가장 적은 오행. 행운 요소를 여기서 고른다.
@@ -212,6 +221,12 @@ class NewYearFortune {
   /// 점수가 가장 낮은 달. 동점이면 이른 달.
   MonthFortune get cautionMonth =>
       months.reduce((a, b) => b.score < a.score ? b : a);
+
+  /// 올해의 흐름을 장면으로 풀어 쓴 예시.
+  List<String> get examples => tenGodScenes[tenGod]!;
+
+  /// 조심할 달에 짚는 장면.
+  List<String> get cautionScenes => cautionMonthScenes[cautionMonth.tenGod]!;
 }
 
 const newYearBaseScore = 64;
@@ -293,8 +308,18 @@ NewYearFortune newYearFortuneOf(Profile profile, int year) {
       _category(kind, total + god.bias[i], rng(kind.name)),
   ];
 
+  // 장면은 따로 시드를 둬서 점수·문장 고르기에 영향을 주지 않는다.
+  final scenes = <CategoryKind, YearScene>{
+    for (final c in categories)
+      c.kind: rng(
+        'scene|${c.kind.name}',
+      ).pick(yearCategoryScenes[c.kind]![FortuneTier.of(c.score)]!),
+  };
+
+  final seen = <TenGod, int>{};
   final months = [
-    for (var m = 1; m <= 12; m++) _month(year, m, chart, total, rng('m$m')),
+    for (var m = 1; m <= 12; m++)
+      _month(year, m, chart, total, rng('m$m'), seen),
   ];
 
   final closing = rng('closing').pick(yearClosings[tier]!);
@@ -311,6 +336,7 @@ NewYearFortune newYearFortuneOf(Profile profile, int year) {
     summary: '${tenGodText[god]!.body} $closing',
     factors: factors,
     categories: categories,
+    scenes: scenes,
     months: months,
     luckyOhaeng: Ohaeng.values.reduce(
       (a, b) => elements[b] < elements[a] ? b : a,
@@ -330,9 +356,12 @@ MonthFortune _month(
   SajuChart chart,
   int total,
   math.Random rng,
+  Map<TenGod, int> seen,
 ) {
   final pillar = monthPillarOf(year, month);
   final god = TenGod.of(chart.self, pillar.gan);
+  final nth = seen[god] = (seen[god] ?? -1) + 1;
+  final lines = monthScenes[god]!;
   final bond = chart.day.zhi == pillar.zhi
       ? 0
       : _bondDelta(ZhiBond.of(chart.day.zhi, pillar.zhi));
@@ -344,7 +373,13 @@ MonthFortune _month(
               rng.nextInt(11) -
               4)
           .clamp(40, 97);
-  return MonthFortune(month: month, pillar: pillar, tenGod: god, score: score);
+  return MonthFortune(
+    month: month,
+    pillar: pillar,
+    tenGod: god,
+    score: score,
+    scene: lines[nth % lines.length],
+  );
 }
 
 String _bondLabel(ZhiBond b) => switch (b) {

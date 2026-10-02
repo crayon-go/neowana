@@ -5,6 +5,8 @@ import 'package:neowana/core/prefs.dart';
 import 'package:neowana/core/seed.dart';
 import 'package:neowana/core/theme.dart';
 import 'package:neowana/data/compatibility.dart';
+import 'package:neowana/data/content/new_year_text.dart';
+import 'package:neowana/data/fortune.dart';
 import 'package:neowana/data/new_year.dart';
 import 'package:neowana/data/profile.dart';
 import 'package:neowana/data/saju.dart';
@@ -215,6 +217,67 @@ void main() {
     });
   });
 
+  group('장면 사례', () {
+    test('모든 십신·분야·등급에 장면이 있고, 문장이 겹치지 않는다', () {
+      final all = <String>[];
+      for (final god in TenGod.values) {
+        expect(tenGodScenes[god], hasLength(3), reason: god.label);
+        expect(monthScenes[god], hasLength(2), reason: god.label);
+        expect(cautionMonthScenes[god], hasLength(2), reason: god.label);
+        all
+          ..addAll(tenGodScenes[god]!)
+          ..addAll(monthScenes[god]!)
+          ..addAll(cautionMonthScenes[god]!);
+      }
+      for (final group in TenGodGroup.values) {
+        expect(monthThemes[group], isNotEmpty);
+      }
+      for (final kind in CategoryKind.values) {
+        final (a, b) = yearSceneCases[kind]!;
+        expect(a, isNot(b));
+        for (final tier in FortuneTier.values) {
+          final pool = yearCategoryScenes[kind]![tier]!;
+          expect(
+            pool,
+            hasLength(greaterThanOrEqualTo(2)),
+            reason: '$kind $tier',
+          );
+          for (final x in pool) {
+            all.addAll([x.scene, x.a, x.b]);
+          }
+        }
+      }
+      expect(all.every((line) => line.trim().isNotEmpty), isTrue);
+      expect(all.toSet(), hasLength(all.length), reason: '같은 문장이 두 곳에 있다');
+    });
+
+    test('장면은 계산 결과에 맞춰 고르고, 같은 사람·같은 해엔 같다', () {
+      for (var y = 1960; y < 2010; y += 3) {
+        for (var d = 0; d < 360; d += 60) {
+          final p = _p('', DateTime(y).add(Duration(days: d)));
+          final f = newYearFortuneOf(p, 2027);
+          final again = newYearFortuneOf(p, 2027);
+          expect(f.examples, tenGodScenes[f.tenGod]);
+          expect(f.cautionScenes, cautionMonthScenes[f.cautionMonth.tenGod]);
+          expect(f.scenes.keys, [for (final c in f.categories) c.kind]);
+          for (final c in f.categories) {
+            expect(
+              yearCategoryScenes[c.kind]![FortuneTier.of(c.score)],
+              contains(f.scenes[c.kind]),
+            );
+            expect(again.scenes[c.kind], f.scenes[c.kind]);
+          }
+          final lines = [for (final m in f.months) m.scene];
+          expect(lines, [for (final m in again.months) m.scene]);
+          expect(lines.toSet(), hasLength(12), reason: '한 해에 같은 달 장면이 두 번');
+          for (final m in f.months) {
+            expect(monthScenes[m.tenGod], contains(m.scene));
+          }
+        }
+      }
+    });
+  });
+
   group('화면', () {
     final platform = _SharePlatform();
     final original = SharePlatform.instance;
@@ -268,12 +331,16 @@ void main() {
           scale: scale,
         );
         expect(find.text('2027 신년운세'), findsOneWidget);
-        await tester.drag(
-          find.byType(Scrollable).first,
-          const Offset(0, -6000),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
+        // 목록이 게으르게 그려지므로 끝까지 나눠 내리며 모든 칸을 한 번씩 그린다.
+        for (var i = 0; i < 20; i++) {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -600),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+        expect(find.textContaining('입춘'), findsOneWidget, reason: '끝까지 내려감');
 
         await pump(
           tester,
@@ -328,6 +395,42 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text('올해 천간 · 정인'), findsOneWidget);
+    });
+
+    testWidgets('올해의 흐름·분야·월별·조심할 달에 장면이 보인다', (tester) async {
+      final f = newYearFortuneOf(jisu, 2027);
+      await pump(
+        tester,
+        NewYearScreen(profile: jisu, date: DateTime(2026, 10, 1)),
+      );
+      final list = find.byType(Scrollable).first;
+      Future<void> see(Finder finder) async {
+        await tester.scrollUntilVisible(finder, 300, scrollable: list);
+        expect(finder, findsOneWidget);
+      }
+
+      await see(find.text('예를 들면 이런 일이 있어요'));
+      for (final line in f.examples) {
+        expect(find.text(line), findsOneWidget);
+      }
+      for (final c in f.categories) {
+        await see(find.text(f.scenes[c.kind]!.scene));
+        final (a, b) = yearSceneCases[c.kind]!;
+        for (final (who, tip) in [
+          (a, f.scenes[c.kind]!.a),
+          (b, f.scenes[c.kind]!.b),
+        ]) {
+          expect(find.text('$who  $tip', findRichText: true), findsOneWidget);
+        }
+      }
+      for (final m in f.months) {
+        await see(find.text(m.scene));
+      }
+      await see(find.text('⚠️ ${f.cautionMonth.month}월엔 이런 일을 조심하세요'));
+      for (final line in f.cautionScenes) {
+        expect(find.text(line), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
     });
   });
 }

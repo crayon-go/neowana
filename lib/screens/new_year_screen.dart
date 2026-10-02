@@ -4,6 +4,7 @@ import '../core/analytics.dart';
 import '../core/install_invite.dart';
 import '../core/theme.dart';
 import '../data/fortune.dart';
+import '../data/content/new_year_text.dart';
 import '../data/new_year.dart';
 import '../data/profile.dart';
 import '../widgets/banner_ad_slot.dart';
@@ -75,71 +76,71 @@ class _NewYearScreenState extends State<NewYearScreen> {
                 padding: Sp.pageInsets,
                 children: [
                   CelebrationBurst(
-        bursts: 3,
-        strength: 1.1,
-        origin: const Alignment(0, -0.1),
-        child: ShareCardFrame(
-                    theme: ShareTheme.newYear,
-                    padding: const EdgeInsets.fromLTRB(
-                      Sp.xl,
-                      Sp.xxl,
-                      Sp.xl,
-                      Sp.xl,
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          '${f.yearName} · ${f.yearNick}',
-                          style: t.labelLarge?.copyWith(color: AppTheme.gold),
-                        ),
-                        const SizedBox(height: Sp.sm),
-                        Text(
-                          _name.isEmpty ? '나의 신년운세' : '$_name님의 신년운세',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.titleMedium,
-                        ),
-                        const SizedBox(height: Sp.xl),
-                        ScoreRing(score: f.total, label: '올해 총운', size: 180),
-                        const SizedBox(height: Sp.md),
-                        Text(
-                          f.tier.label,
-                          style: t.labelMedium?.copyWith(
-                            color: color,
-                            letterSpacing: 1.4,
+                    bursts: 3,
+                    strength: 1.1,
+                    origin: const Alignment(0, -0.1),
+                    child: ShareCardFrame(
+                      theme: ShareTheme.newYear,
+                      padding: const EdgeInsets.fromLTRB(
+                        Sp.xl,
+                        Sp.xxl,
+                        Sp.xl,
+                        Sp.xl,
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            '${f.yearName} · ${f.yearNick}',
+                            style: t.labelLarge?.copyWith(color: AppTheme.gold),
                           ),
-                        ),
-                        const SizedBox(height: Sp.md),
-                        Text(
-                          f.headline,
-                          textAlign: TextAlign.center,
-                          style: t.titleSmall?.copyWith(
-                            fontSize: 17,
-                            height: 1.5,
+                          const SizedBox(height: Sp.sm),
+                          Text(
+                            _name.isEmpty ? '나의 신년운세' : '$_name님의 신년운세',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.titleMedium,
                           ),
-                        ),
-                        const SizedBox(height: Sp.lg),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: Sp.sm,
-                          runSpacing: Sp.sm,
-                          children: [
-                            Pill(
-                              '${f.tenGod.label}의 해',
-                              color: AppTheme.goldSoft,
+                          const SizedBox(height: Sp.xl),
+                          ScoreRing(score: f.total, label: '올해 총운', size: 180),
+                          const SizedBox(height: Sp.md),
+                          Text(
+                            f.tier.label,
+                            style: t.labelMedium?.copyWith(
+                              color: color,
+                              letterSpacing: 1.4,
                             ),
-                            Pill(
-                              '좋은 달 ${_months(f.bestMonths)}',
-                              color: AppTheme.goldSoft,
+                          ),
+                          const SizedBox(height: Sp.md),
+                          Text(
+                            f.headline,
+                            textAlign: TextAlign.center,
+                            style: t.titleSmall?.copyWith(
+                              fontSize: 17,
+                              height: 1.5,
                             ),
-                            if (f.samjae != null)
-                              Pill(f.samjae!.label, color: AppTheme.textDim),
-                          ],
-                        ),
-                      ],
+                          ),
+                          const SizedBox(height: Sp.lg),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: Sp.sm,
+                            runSpacing: Sp.sm,
+                            children: [
+                              Pill(
+                                '${f.tenGod.label}의 해',
+                                color: AppTheme.goldSoft,
+                              ),
+                              Pill(
+                                '좋은 달 ${_months(f.bestMonths)}',
+                                color: AppTheme.goldSoft,
+                              ),
+                              if (f.samjae != null)
+                                Pill(f.samjae!.label, color: AppTheme.textDim),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-      ),
                   const SizedBox(height: Sp.md),
                   OutlinedButton.icon(
                     onPressed: _share,
@@ -155,11 +156,20 @@ class _NewYearScreenState extends State<NewYearScreen> {
                   ),
                   const SizedBox(height: Sp.section),
                   const SectionHeader('올해의 흐름'),
-                  AppCard(child: Text(f.summary, style: t.bodyMedium)),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(f.summary, style: t.bodyMedium),
+                        const SizedBox(height: Sp.lg),
+                        _SceneBox(title: '예를 들면 이런 일이 있어요', lines: f.examples),
+                      ],
+                    ),
+                  ),
                   const SizedBox(height: Sp.section),
                   const SectionHeader('분야별 운세'),
                   for (final c in f.categories) ...[
-                    _CategoryCard(category: c),
+                    _CategoryCard(category: c, scene: f.scenes[c.kind]!),
                     if (c != f.categories.last) const SizedBox(height: Sp.md),
                   ],
                   const SizedBox(height: Sp.section),
@@ -195,6 +205,13 @@ class _NewYearScreenState extends State<NewYearScreen> {
                           if (m != f.months.last) const Divider(),
                         ],
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: Sp.md),
+                  AppCard(
+                    child: _SceneBox(
+                      title: '⚠️ ${f.cautionMonth.month}월엔 이런 일을 조심하세요',
+                      lines: f.cautionScenes,
                     ),
                   ),
                   const SizedBox(height: Sp.section),
@@ -261,8 +278,9 @@ class _NewYearScreenState extends State<NewYearScreen> {
 }
 
 class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.category});
+  const _CategoryCard({required this.category, required this.scene});
   final CategoryFortune category;
+  final YearScene scene;
 
   @override
   Widget build(BuildContext context) {
@@ -288,10 +306,103 @@ class _CategoryCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.md),
           Text(c.text, style: t.bodyMedium),
+          const SizedBox(height: Sp.lg),
+          _YearSceneBox(kind: c.kind, scene: scene),
         ],
       ),
     );
   }
+}
+
+/// 분야 카드 아래의 "올해 이런 장면" 상자. 두 갈래 중 내 경우를 골라 읽는다.
+class _YearSceneBox extends StatelessWidget {
+  const _YearSceneBox({required this.kind, required this.scene});
+  final CategoryKind kind;
+  final YearScene scene;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final (a, b) = yearSceneCases[kind]!;
+    final who = t.bodyMedium?.copyWith(
+      color: AppTheme.goldSoft,
+      fontWeight: FontWeight.w600,
+    );
+    return _Inset(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '올해 이런 장면이 와요',
+            style: t.labelMedium?.copyWith(color: AppTheme.goldSoft),
+          ),
+          const SizedBox(height: Sp.xs),
+          Text(scene.scene, style: t.bodyMedium),
+          for (final (label, tip) in [(a, scene.a), (b, scene.b)]) ...[
+            const SizedBox(height: Sp.sm),
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: '$label  ', style: who),
+                  TextSpan(text: tip),
+                ],
+              ),
+              style: t.bodyMedium,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 제목 아래 장면 몇 줄을 점으로 늘어놓는 상자.
+class _SceneBox extends StatelessWidget {
+  const _SceneBox({required this.title, required this.lines});
+  final String title;
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return _Inset(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: t.labelMedium?.copyWith(color: AppTheme.goldSoft)),
+          for (final line in lines) ...[
+            const SizedBox(height: Sp.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '·  ',
+                  style: t.bodyMedium?.copyWith(color: AppTheme.gold),
+                ),
+                Expanded(child: Text(line, style: t.bodyMedium)),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Inset extends StatelessWidget {
+  const _Inset({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(Sp.md),
+    decoration: BoxDecoration(
+      color: AppTheme.inkLift.withValues(alpha: 0.6),
+      borderRadius: BorderRadius.circular(Rad.inner),
+    ),
+    child: child,
+  );
 }
 
 /// 열두 달 점수 막대. 좋은 달은 금색 이름으로 짚는다.
@@ -389,10 +500,10 @@ class _MonthRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(m.theme, style: t.bodyMedium),
+                Text(m.scene, style: t.bodyMedium),
                 const SizedBox(height: 2),
                 Text(
-                  '${m.pillar.label}월 · ${m.tenGod.label}$mark',
+                  '${m.pillar.label}월 · ${m.tenGod.label} · ${m.theme}$mark',
                   style: t.bodySmall,
                 ),
               ],
