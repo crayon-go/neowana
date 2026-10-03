@@ -6,14 +6,20 @@ import '../core/day_key.dart';
 import '../core/notifications.dart';
 import '../core/prefs.dart';
 import '../core/record_store.dart';
+import '../core/seed.dart';
 import '../core/theme.dart';
+import '../data/content/mascot_lines.dart';
 import '../data/day_record.dart';
 import '../data/fortune.dart';
 import '../data/fortune_engine.dart';
 import '../data/profile.dart';
+import '../data/score_reason.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/mascot.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/ui.dart';
+import 'compat_screen.dart';
+import 'saju_screen.dart';
 
 /// 상세 운세. 리워드 광고로 잠금을 해제한다.
 ///
@@ -137,6 +143,8 @@ class _DetailScreenState extends State<DetailScreen> {
                       child: Text(d.deepDive, style: t.bodyLarge),
                     ),
                     const SizedBox(height: Sp.md),
+                    _ReasonSection(fortune: widget.fortune),
+                    const SizedBox(height: Sp.md),
                     _Section(
                       title: '오늘 이런 순간이 오면',
                       child: _Spaced([
@@ -147,6 +155,12 @@ class _DetailScreenState extends State<DetailScreen> {
                             body: m.guide,
                           ),
                       ]),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    const MascotSays(
+                      pose: MascotPose.daonThinking,
+                      text: detailMomentsTip,
+                      height: 96,
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
@@ -207,6 +221,12 @@ class _DetailScreenState extends State<DetailScreen> {
                       ]),
                     ),
                     const SizedBox(height: Sp.md),
+                    MascotSays(
+                      pose: MascotPose.daonGood,
+                      text: detailTimelineTip(d.timeline),
+                      height: 96,
+                    ),
+                    const SizedBox(height: Sp.md),
                     _Section(
                       title: '오늘의 작은 미션',
                       child: _Missions(
@@ -214,6 +234,12 @@ class _DetailScreenState extends State<DetailScreen> {
                         date: date,
                         onToggle: _toggleMission,
                       ),
+                    ),
+                    const SizedBox(height: Sp.md),
+                    const MascotSays(
+                      pose: MascotPose.daonCheer,
+                      text: detailMissionTip,
+                      height: 96,
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
@@ -252,6 +278,35 @@ class _DetailScreenState extends State<DetailScreen> {
                         body: tomorrowTrend(widget.fortune.total, tomorrow.total),
                       ),
                     ),
+                    const SizedBox(height: Sp.section),
+                    const SectionHeader('다음엔 어디로'),
+                    EntryTile(
+                      leading:
+                          const MascotImage(MascotPose.daonScroll, height: 44),
+                      title: '내 사주 보기',
+                      subtitle: '날마다 바뀌지 않는 타고난 기운이에요',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SajuScreen(profile: widget.profile),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: Sp.sm),
+                    EntryTile(
+                      leading:
+                          const MascotImage(MascotPose.yeoniHeart, height: 44),
+                      title: '궁합 보기',
+                      subtitle: '오늘 그 사람과 나는 어떨까요?',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CompatScreen(profile: widget.profile, date: date),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: Sp.lg),
                   ],
                 ),
               ),
@@ -273,6 +328,122 @@ String tomorrowTrend(int today, int tomorrow) {
   if (delta > 5) return '오늘보다 흐름이 올라가요. 오늘 미룬 일은 내일 꺼내도 좋아요.';
   if (delta < -5) return '오늘보다 조금 차분해져요. 중요한 일은 오늘 끝내 두세요.';
   return '오늘과 비슷한 흐름이 이어져요. 오늘 잘된 방식을 내일도 그대로 써 보세요.';
+}
+
+/// 이 점수인 이유. 오늘 점수는 사주 계산이 아니라 시드로 정해지므로
+/// 구간과 분야별 높낮이만 말하고, 정하는 방식은 펼쳐서 있는 그대로 보여준다.
+class _ReasonSection extends StatelessWidget {
+  const _ReasonSection({required this.fortune});
+  final DailyFortune fortune;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final reason = fortuneReasonLine(fortune);
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, Sp.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Eyebrow('이 점수인 이유', color: AppTheme.goldSoft),
+          const SizedBox(height: Sp.lg),
+          Text(keepWords(reason), semanticsLabel: reason, style: t.bodyLarge),
+          const SizedBox(height: Sp.sm),
+          Disclosure(
+            label: '점수는 어떻게 정해지나요?',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final line in fortuneScoreMethod) ...[
+                  Text(keepWords('• $line'),
+                      semanticsLabel: line, style: t.bodyMedium),
+                  const SizedBox(height: Sp.sm),
+                ],
+                const SizedBox(height: Sp.xs),
+                _TierScale(current: FortuneTier.of(fortune.total)),
+                const SizedBox(height: Sp.md),
+                Footnote(keepWords('타고난 사주 풀이는 \'내 사주\'에서 따로 볼 수 있어요. '
+                    '운세는 재미로 보는 창작 콘텐츠예요.')),
+                const SizedBox(height: Sp.md),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 네 구간을 한 줄에 나란히 놓고 오늘 구간만 칠한다.
+class _TierScale extends StatelessWidget {
+  const _TierScale({required this.current});
+  final FortuneTier current;
+
+  /// 칸이 좁아 범위는 짧게 쓴다. 문장에는 [tierRange]를 쓴다.
+  static const _short = {
+    FortuneTier.great: '80점~',
+    FortuneTier.good: '65~79점',
+    FortuneTier.fair: '52~64점',
+    FortuneTier.caution: '~51점',
+  };
+
+  /// 구간 색을 고르려고 구간 안의 점수 하나를 댄다.
+  static const _floor = {
+    FortuneTier.great: 80,
+    FortuneTier.good: 65,
+    FortuneTier.fair: 52,
+    FortuneTier.caution: 40,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Row(
+      children: [
+        for (final (i, tier) in FortuneTier.values.indexed) ...[
+          if (i > 0) const SizedBox(width: Sp.xs),
+          Expanded(
+            child: Semantics(
+              selected: tier == current,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: Sp.sm),
+                decoration: BoxDecoration(
+                  color: tier == current
+                      ? AppTheme.tierColor(_floor[tier]!)
+                      : AppTheme.inkLift,
+                  borderRadius: BorderRadius.circular(Rad.inner),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      tier.label,
+                      style: t.labelMedium?.copyWith(
+                        color: tier == current
+                            ? AppTheme.ink
+                            : AppTheme.tierColor(_floor[tier]!),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _short[tier]!,
+                        maxLines: 1,
+                        style: t.labelSmall?.copyWith(
+                          color: tier == current ? AppTheme.ink : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _Section extends StatelessWidget {
@@ -400,7 +571,7 @@ class _Lead extends StatelessWidget {
               ],
               Text(title, style: t.titleSmall),
               const SizedBox(height: Sp.xs),
-              Text(body, style: t.bodyMedium),
+              Text(keepWords(body), semanticsLabel: body, style: t.bodyMedium),
             ],
           ),
         ),

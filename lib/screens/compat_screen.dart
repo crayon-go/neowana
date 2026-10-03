@@ -11,13 +11,17 @@ import '../core/seed.dart';
 import '../core/theme.dart';
 import '../data/compatibility.dart';
 import '../data/content/compat_text.dart';
+import '../data/content/mascot_lines.dart';
 import '../data/profile.dart';
+import '../data/score_reason.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/birth_input.dart';
+import '../widgets/mascot.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
 import 'challenge_screen.dart';
+import 'group_compat_screen.dart';
 
 /// 받은 사람이 이미지만 보고 끝나지 않도록 설치 링크를 붙인다.
 String compatShareText(String me, String partner, int score) =>
@@ -28,7 +32,8 @@ String compatShareText(String me, String partner, int score) =>
 ///
 /// 경쟁 앱의 궁합은 두 생년월일을 해싱한 난수이고, 근거를 보여주지 않는다.
 /// 이 화면의 차별화는 점수가 아니라 **점수 옆에 붙은 근거 네 줄**이다.
-/// 그래서 항목별 가감을 숨기지 않고 그대로 보여준다.
+/// 그래서 가장 크게 움직인 항목을 한 줄로 먼저 말하고, 펼치면 항목별 가감을
+/// 전부 보여준다(광고 없이).
 ///
 /// 리워드는 깊은 해설에만 걸고 점수·제목·근거는 무료로 준다. 점수를 가리면
 /// 공유가 일어나지 않고, 공유가 이 기능의 유입 경로다.
@@ -324,24 +329,13 @@ class _CompatScreenState extends State<CompatScreen> {
         ),
         const SizedBox(height: Sp.section),
 
-        const SectionHeader('이 점수의 근거'),
-        AppCard(
-          padding:
-              const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.xs),
-          child: Column(
-            children: [
-              for (final f in r.factors) ...[
-                CompatFactorRow(factor: f),
-                if (f != r.factors.last) const Divider(),
-              ],
-            ],
-          ),
-        ),
+        const SectionHeader('이 점수인 이유'),
+        CompatReasonCard(result: r),
         const SizedBox(height: Sp.md),
-        const Footnote(
-          '기본 $compatBaseScore점에 위 항목을 더하고 빼며, '
-          '표시 점수는 $compatMinScore~$compatMaxScore점 범위로 제한해요. '
-          '점수는 실제 관계의 성공 확률이나 가치를 뜻하지 않아요.',
+        MascotSays(
+          pose: _yeoniPose[r.tier]!,
+          text: compatYeoniLines[r.tier]!,
+          height: 96,
         ),
         const SizedBox(height: Sp.section),
 
@@ -351,6 +345,35 @@ class _CompatScreenState extends State<CompatScreen> {
           unlocked: _unlocked,
           loading: _showingAd,
           onUnlock: _unlock,
+        ),
+        const SizedBox(height: Sp.section),
+
+        const SectionHeader('다음엔 어디로'),
+        EntryTile(
+          leading: const MascotImage(MascotPose.yeoniSendoff, height: 44),
+          title: '도전장 보내기',
+          subtitle: '생일을 몰라도 궁합을 볼 수 있어요',
+          onTap: () => sendChallenge(context, widget.profile),
+        ),
+        const SizedBox(height: Sp.sm),
+        EntryTile(
+          leading: const MascotImage(MascotPose.yeoniCelebrate, height: 44),
+          title: '모임 궁합',
+          subtitle: '여럿이 모이면 누구랑 누가 잘 맞을까요?',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  GroupCompatScreen(profile: widget.profile, date: widget.date),
+            ),
+          ),
+        ),
+        const SizedBox(height: Sp.sm),
+        EntryTile(
+          leading: const MascotImage(MascotPose.yeoniHeart, height: 44),
+          title: '다른 사람과 보기',
+          subtitle: '최근 본 상대나 새 상대를 골라요',
+          onTap: () => setState(() => _result = null),
         ),
         const SizedBox(height: Sp.section),
 
@@ -517,6 +540,57 @@ class _Name extends StatelessWidget {
         const SizedBox(height: Sp.xs),
         Text('$sub띠', style: t.labelMedium),
       ],
+    );
+  }
+}
+
+/// 점수 구간별 연이의 포즈.
+const _yeoniPose = <FortuneTier, MascotPose>{
+  FortuneTier.great: MascotPose.yeoniCelebrate,
+  FortuneTier.good: MascotPose.yeoniHeart,
+  FortuneTier.fair: MascotPose.yeoniLetter,
+  FortuneTier.caution: MascotPose.yeoniChallenge,
+};
+
+/// 이 점수인 이유: 가장 크게 움직인 항목 한 줄, 펼치면 네 항목의 가감 전부.
+class CompatReasonCard extends StatelessWidget {
+  const CompatReasonCard({super.key, required this.result});
+  final CompatResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final reason = compatReasonLine(result);
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(Sp.xl, Sp.xl, Sp.xl, Sp.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(keepWords(reason), semanticsLabel: reason, style: t.bodyLarge),
+          const SizedBox(height: Sp.sm),
+          Disclosure(
+            label: '항목별로 보기',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final f in result.factors) ...[
+                  const Divider(),
+                  CompatFactorRow(factor: f),
+                ],
+                const Divider(),
+                const SizedBox(height: Sp.sm),
+                Footnote(keepWords(
+                  '기본 $compatBaseScore점에 위 항목을 더하고 빼며, '
+                  '표시 점수는 $compatMinScore~$compatMaxScore점 범위로 제한해요. '
+                  '오늘의 일진은 보는 날마다 바뀌고, 나머지 셋은 두 사람의 사주로 정해져요. '
+                  '점수는 실제 관계의 성공 확률이나 가치를 뜻하지 않아요.',
+                )),
+                const SizedBox(height: Sp.md),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

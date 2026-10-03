@@ -308,6 +308,70 @@ class Pill extends StatelessWidget {
   }
 }
 
+/// 눌러서 펼쳐 보는 줄("항목별로 보기"). 처음엔 접혀 있다.
+/// 카드를 그리지 않으므로 [AppCard] 안에 넣어 쓴다.
+class Disclosure extends StatefulWidget {
+  const Disclosure({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  static const duration = Duration(milliseconds: 220);
+
+  @override
+  State<Disclosure> createState() => _DisclosureState();
+}
+
+class _DisclosureState extends State<Disclosure> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          button: true,
+          expanded: _open,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Rad.inner),
+            onTap: () => setState(() => _open = !_open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(widget.label,
+                        style: t.titleSmall?.copyWith(color: AppTheme.gold)),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: Disclosure.duration,
+                    child: const Icon(Icons.expand_more_rounded,
+                        color: AppTheme.gold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: Disclosure.duration,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _open
+              ? Padding(
+                  padding: const EdgeInsets.only(top: Sp.sm),
+                  child: widget.child,
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
 /// 입력 폼의 항목 이름. 필수면 금색 별, 선택이면 '선택'.
 class FieldLabel extends StatelessWidget {
   const FieldLabel(this.text, {super.key, this.required = false});

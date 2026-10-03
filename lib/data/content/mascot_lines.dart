@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../../core/seed.dart';
 import '../fortune.dart';
+import '../saju.dart' show josa;
 
 /// 홈에서 다온이 건네는 한마디.
 ///
@@ -104,4 +105,29 @@ const _cautionTips = <CategoryKind, List<String>>{
     '따뜻한 차 한 잔으로 쉬어 가요.',
     '계단에서는 천천히, 발밑을 봐요.',
   ],
+};
+
+/// 상세 운세에서 다온이 장 끝에 건네는 한마디.
+///
+/// 새 난수를 쓰지 않는다 — 이미 계산된 운세에서 고르거나 고정 문장이라,
+/// 이 줄을 더해도 기존 운세 결과는 하나도 바뀌지 않는다.
+const detailMomentsTip = '자기 전에, 이 중 어떤 순간이 실제로 왔는지 떠올려 보세요.';
+const detailMissionTip = '다 못 해도 괜찮아요. 하나만 체크해도 오늘 기록에 남아요.';
+
+/// 시간대 중 점수가 가장 높은 때(같으면 이른 쪽)를 짚는다.
+String detailTimelineTip(List<TimeSlotFortune> timeline) {
+  final best = timeline.reduce((a, b) => b.score > a.score ? b : a);
+  // '오전 (9시~12시)' → '오전'
+  final when = best.slot.split(' ').first;
+  return FortuneTier.of(best.score).index <= FortuneTier.good.index
+      ? '미뤄 둔 일이 있다면 $when에 꺼내 보세요. 오늘 흐름이 가장 좋은 때예요.'
+      : '중요한 일이 있다면 $when${josa(when, '으로', '로')} 옮겨 보세요. 오늘 중엔 그때가 가장 나아요.';
+}
+
+/// 궁합 결과에서 연이가 건네는 한마디. 점수로 관계를 단정하지 않는다.
+const compatYeoniLines = <FortuneTier, String>{
+  FortuneTier.great: '잘 맞는 사이일수록 고맙다는 말이 묻혀요. 오늘 한 번은 꺼내 보세요.',
+  FortuneTier.good: '이야기가 잘 통할 땐 다음 약속까지 정해 두세요. 좋은 흐름이 이어져요.',
+  FortuneTier.fair: '말이 엇갈릴 땐 결론보다 "그랬구나"를 먼저 건네 보세요.',
+  FortuneTier.caution: '부딪힐 땐 답장을 한 박자 늦춰도 괜찮아요. 점수가 관계를 정하진 않아요.',
 };
