@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 
 import '../core/seed.dart';
 import '../core/theme.dart';
+import '../core/today.dart';
 import '../data/content/saju_text.dart';
+import '../data/new_year.dart';
 import '../data/profile.dart';
 import '../data/saju.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/home_motion.dart';
 import '../widgets/inyeon_sky.dart' show InyeonMotion;
+import '../widgets/mascot.dart';
 import '../widgets/ohaeng_cycle.dart';
 import '../widgets/ohaeng_character.dart';
 import '../widgets/ui.dart';
+import 'compat_screen.dart';
+import 'new_year_screen.dart';
 
 /// 내 사주 원국.
 ///
@@ -39,6 +44,7 @@ class SajuScreen extends StatelessWidget {
     final chart = SajuChart.of(profile);
     final balance = chart.elements;
     final advice = Seed.identityRng(chart.solarBirth, 'saju').pick(sajuAdvicePool);
+    final chapters = dayGanChapters[chart.self]!;
 
     return Scaffold(
       appBar: AppBar(title: const Text('내 사주 원국')),
@@ -61,17 +67,48 @@ class SajuScreen extends StatelessWidget {
                   ],
                   const SizedBox(height: Sp.section),
 
-                  // 첫 화면(일간·네 기둥)은 스토어 사진과 같게 두고, 바로 아래에서
-                  // "그래서 나는 평소에 어떤가"를 보여준다.
-                  SectionHeader(
-                    '이런 사람이에요',
+                  // 첫 화면(일간·네 기둥)은 스토어 사진과 같게 두고, 바로 아래부터
+                  // 번호 붙은 장으로 "그래서 나는 어떤 사람인가"를 차례로 읽게 한다.
+                  // 01~03은 장마다 다온이 할 일 하나로 끝낸다.
+                  _ChapterHeader(
+                    no: 1,
+                    title: '나를 닮은 풍경',
+                    subtitle: '${chart.self.label}${chart.self.ohaeng.label} 일간을 '
+                        '그림 한 장으로 보면 이래요.',
+                  ),
+                  _Chapter(
+                    text: chapters.scenery,
+                    pose: MascotPose.daonScroll,
+                    tip: chapters.sceneryTip,
+                  ),
+                  const SizedBox(height: Sp.section),
+
+                  const _ChapterHeader(no: 2, title: '이럴 때 빛나요'),
+                  _Chapter(
+                    text: chapters.strength,
+                    pose: MascotPose.daonGood,
+                    tip: chapters.strengthTip,
+                  ),
+                  const SizedBox(height: Sp.section),
+
+                  const _ChapterHeader(no: 3, title: '이럴 때 걸려요'),
+                  _Chapter(
+                    text: chapters.shadow,
+                    pose: MascotPose.daonCheer,
+                    tip: chapters.shadowTip,
+                  ),
+                  const SizedBox(height: Sp.section),
+
+                  _ChapterHeader(
+                    no: 4,
+                    title: '이런 사람이에요',
                     subtitle: '${chart.self.label}${chart.self.ohaeng.label} 일간에게 자주 보이는 '
                         '장면이에요. 몇 개나 해당되나요?',
                   ),
                   StaggerIn(index: 2, child: _SceneCard(self: chart.self)),
                   const SizedBox(height: Sp.section),
 
-                  const SectionHeader('오행 분포'),
+                  const _ChapterHeader(no: 5, title: '오행 분포'),
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,6 +159,11 @@ class SajuScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: Sp.section),
 
+                  // 다 읽은 자리에서 멈추지 않게, 내 사주를 그대로 쓰는 다음 화면 둘.
+                  const SectionHeader('다음엔 어디로'),
+                  _NextSteps(profile: profile),
+                  const SizedBox(height: Sp.section),
+
                   _NoticeCard(chart: chart),
                 ],
               ),
@@ -146,6 +188,7 @@ class _SelfCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final self = chart.self;
     final text = dayGanText[self]!;
+    final chapters = dayGanChapters[self]!;
     final b = chart.solarBirth;
 
     return AppCard(
@@ -172,8 +215,6 @@ class _SelfCard extends StatelessWidget {
                       ' (${self.hanja}${self.ohaeng.hanja})',
                       style: t.displaySmall?.copyWith(color: AppTheme.goldSoft, fontSize: 30),
                     ),
-                    const SizedBox(height: Sp.xs),
-                    Text('${text.nature} · ${chart.animal}띠', style: t.bodyMedium),
                   ],
                 ),
               ),
@@ -186,10 +227,123 @@ class _SelfCard extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: Sp.md),
+          // 원형 이름 · 비유 · 띠. 한눈에 "나는 이런 사람"을 잡게 하는 칩.
+          // 캐릭터 옆이 아니라 카드 폭 전체를 써야 이름이 길어도 한 줄에 든다.
+          Wrap(
+            spacing: Sp.sm,
+            runSpacing: Sp.sm,
+            children: [
+              Pill(chapters.archetype, filled: true),
+              Pill(text.nature),
+              Pill('${chart.animal}띠'),
+            ],
+          ),
           const SizedBox(height: Sp.lg),
-          Text(text.body, style: t.bodyLarge),
+          Text(keepWords(chapters.tagline),
+              semanticsLabel: chapters.tagline, style: t.bodyLarge),
         ],
       ),
+    );
+  }
+}
+
+/// 장 머리. 번호를 금색으로 앞에 세워 "몇 장째 읽는 중"인지 보이게 한다.
+class _ChapterHeader extends StatelessWidget {
+  const _ChapterHeader({required this.no, required this.title, this.subtitle});
+
+  final int no;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Sp.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(no.toString().padLeft(2, '0'),
+                  style: t.titleMedium?.copyWith(color: AppTheme.gold)),
+              const SizedBox(width: Sp.sm),
+              Text(title, style: t.titleMedium),
+            ],
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: Sp.xs),
+            Text(subtitle!, style: t.bodySmall),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 장 본문 한 장 + 다온의 한마디.
+class _Chapter extends StatelessWidget {
+  const _Chapter({required this.text, required this.pose, required this.tip});
+
+  final String text;
+  final MascotPose pose;
+  final String tip;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppCard(
+          child: Text(keepWords(text), semanticsLabel: text, style: t.bodyLarge),
+        ),
+        const SizedBox(height: Sp.md),
+        MascotSays(pose: pose, text: tip, height: 96),
+      ],
+    );
+  }
+}
+
+/// 다음엔 어디로 — 궁합과 신년운세. 둘 다 내 사주를 그대로 이어서 쓴다.
+class _NextSteps extends StatelessWidget {
+  const _NextSteps({required this.profile});
+
+  final Profile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = Today.instance.date;
+    final year = newYearOf(today);
+    return Column(
+      children: [
+        EntryTile(
+          leading: const MascotImage(MascotPose.yeoniHeart, height: 44),
+          title: '궁합 보기',
+          subtitle: '그 사람과 내 사주는 어떻게 만날까요?',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CompatScreen(profile: profile, date: today),
+            ),
+          ),
+        ),
+        const SizedBox(height: Sp.md),
+        EntryTile(
+          leading: const MascotImage(MascotPose.daonScroll, height: 44),
+          title: '$year 신년운세',
+          subtitle: '${yearPillarOf(year).label}년, 이 사주에는 어떤 해일까요?',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => NewYearScreen(profile: profile, date: today),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

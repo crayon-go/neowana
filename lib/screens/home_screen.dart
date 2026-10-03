@@ -132,6 +132,7 @@ class _HomeScreenState extends State<HomeScreen> {
       MaterialPageRoute(builder: (_) => SajuScreen(profile: _profile)),
     );
     if (!mounted) return;
+    setState(() {}); // 사주 끝의 '다음엔 어디로'에서 궁합을 봤으면 최근 상대가 바뀐다
     await AdService.instance.maybeShowInterstitial();
   }
 
