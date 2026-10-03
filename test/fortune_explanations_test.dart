@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neowana/widgets/mascot.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/core/theme.dart';
 import 'package:neowana/core/today.dart';
@@ -125,8 +126,8 @@ void main() {
               loading: false,
               onUnlock: () {}),
         ))));
-    expect(find.textContaining('이 기기에서 로그인 상태·계정을 유지하면'), findsOneWidget);
-    expect(find.textContaining('광고 길이는 제공되는 광고마다 달라요'), findsOneWidget);
+    expect(find.textContaining(keepWords('이 기기에서 로그인 상태·계정을 유지하면')), findsOneWidget);
+    expect(find.textContaining(keepWords('광고 길이는 제공되는 광고마다 달라요')), findsOneWidget);
     expect(find.textContaining('30초'), findsNothing);
   });
 }

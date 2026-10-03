@@ -713,7 +713,15 @@ class _DeepSection extends StatelessWidget {
       radius: Rad.card,
       dense: true,
       title: '두 사람 이야기가 준비됐어요',
-      benefits: const ['부딪히는 장면·화해법', '연인·친구·가족별 풀이', '오행·띠 해설'],
+      previews: [
+        if (result.clashScenes.isNotEmpty)
+          GatePreview('이럴 때 부딪혀요', result.clashScenes.first.scene),
+        if (result.goodScenes.isNotEmpty)
+          GatePreview('이럴 때 잘 맞아요', result.goodScenes.first.scene),
+        if (result.roleLines.isNotEmpty)
+          GatePreview('관계별로 보면', result.roleLines.first.text),
+      ],
+      benefits: const ['화해법', '오행·띠 해설'],
       loading: loading,
       onUnlock: onUnlock,
       child: body,

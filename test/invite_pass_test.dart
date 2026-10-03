@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart' show Timestamp;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neowana/widgets/mascot.dart';
 import 'package:neowana/core/analytics.dart';
 import 'package:neowana/core/firebase_boot.dart';
 import 'package:neowana/core/invite_pass.dart';
@@ -194,7 +195,7 @@ void main() {
           DetailScreen(fortune: fortune, profile: who),
           scale: scale,
         );
-        expect(find.textContaining('친구를 초대해 연결하면'), findsOneWidget);
+        expect(find.textContaining(keepWords('친구를 초대해 연결하면')), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         await pump(
@@ -237,7 +238,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.textContaining('친구를 초대해 연결하면'));
+      // 작은 화면에서는 안내가 길어 아래로 밀어야 보인다(막 안은 스크롤된다).
+      await tester.ensureVisible(find.textContaining(keepWords('친구를 초대해 연결하면')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining(keepWords('친구를 초대해 연결하면')));
       await tester.pumpAndSettle();
       expect(find.byType(DetailScreen), findsNothing);
       final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));

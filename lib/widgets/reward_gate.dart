@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -8,6 +7,7 @@ import '../core/prefs.dart';
 import '../core/theme.dart';
 import 'celebration.dart';
 import 'inyeon_sky.dart' show InyeonMotion;
+import 'mascot.dart';
 import 'ui.dart';
 
 /// 리워드 광고로 여는 잠금 — 상세 운세·타로 해석·궁합 해설·인연 해설이 전부 이것 하나를 쓴다.
@@ -28,6 +28,7 @@ class RewardGate extends StatelessWidget {
     required this.benefits,
     required this.loading,
     required this.onUnlock,
+    this.previews = const [],
     this.onLater,
     this.dense = false,
   });
@@ -35,8 +36,11 @@ class RewardGate extends StatelessWidget {
   /// 얻는 것을 앞에 둔 제목. "상세 운세가 준비됐어요".
   final String title;
 
-  /// 열리는 내용 2~3개. 칩으로 나열된다.
+  /// 열리는 내용 2~3개. 칩으로 나열된다. [previews]가 있으면 그 밖의 것만 쓴다.
   final List<String> benefits;
+
+  /// 안에 실제로 있는 섹션. 제목은 그대로, 첫 줄은 흐리게 보인다.
+  final List<GatePreview> previews;
   final bool loading;
   final VoidCallback onUnlock;
 
@@ -48,35 +52,52 @@ class RewardGate extends StatelessWidget {
 
   static const loadFailMessage = '지금은 광고를 불러올 수 없어 그대로 열어드렸어요';
 
+  /// 광고 안내. 줄은 띄어쓰기에서만 바뀐다("자정까/지"처럼 끊기지 않게).
+  static const adNote = '광고 한 편을 시청하면 이 기능의 해설이 열려요.\n'
+      '이 기기에서 로그인 상태·계정을 유지하면 오늘 자정까지 다시 볼 수 있어요.\n'
+      '광고 길이는 제공되는 광고마다 달라요.';
+
+  static String get inviteLabel => '💌 친구를 초대해 연결하면 '
+      '${Prefs.passDaysPerLink}일 동안 광고 없이 열려요';
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!dense) ...[
-          const LockBadge(),
-          const SizedBox(height: Sp.xl),
-        ],
+        // 잠금 안내는 초롱이 맡는다. 쉿 — 안에 무엇이 있는지 귀띔만 한다.
+        // 광고를 불러오는 동안에는 기다리는 포즈로 바뀐다.
+        MascotImage(
+          loading ? MascotPose.chorongWait : MascotPose.chorongShh,
+          height: dense ? 88 : 112,
+          idle: true,
+        ),
+        const SizedBox(height: Sp.md),
         Text(
           title,
           textAlign: TextAlign.center,
           style: dense ? t.titleSmall : t.titleLarge,
         ),
-        const SizedBox(height: Sp.md),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: Sp.sm,
-          runSpacing: Sp.sm,
-          children: [
-            for (final b in benefits) Pill(b, color: AppTheme.goldSoft)
-          ],
-        ),
+        if (previews.isNotEmpty) ...[
+          const SizedBox(height: Sp.lg),
+          _PreviewList(previews: previews),
+        ],
+        if (benefits.isNotEmpty) ...[
+          const SizedBox(height: Sp.md),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: Sp.sm,
+            runSpacing: Sp.sm,
+            children: [
+              for (final b in benefits) Pill(b, color: AppTheme.goldSoft)
+            ],
+          ),
+        ],
         const SizedBox(height: Sp.lg),
         Text(
-          '광고 한 편을 시청하면 이 기능의 해설이 열려요.\n'
-          '이 기기에서 로그인 상태·계정을 유지하면 오늘 자정까지 다시 볼 수 있어요.\n'
-          '광고 길이는 제공되는 광고마다 달라요.',
+          keepWords(adNote),
+          semanticsLabel: adNote,
           textAlign: TextAlign.center,
           style: t.bodyMedium,
         ),
@@ -99,8 +120,8 @@ class RewardGate extends StatelessWidget {
         TextButton(
           onPressed: loading ? null : InvitePass.instance.requestInvite,
           child: Text(
-            '💌 친구를 초대해 연결하면 '
-            '${Prefs.passDaysPerLink}일 동안 광고 없이 열려요',
+            keepWords(inviteLabel),
+            semanticsLabel: inviteLabel,
             textAlign: TextAlign.center,
             style: t.labelLarge?.copyWith(color: AppTheme.goldSoft),
           ),
@@ -110,6 +131,70 @@ class RewardGate extends StatelessWidget {
           TextButton(onPressed: onLater, child: const Text('다음에 볼게요')),
         ],
       ],
+    );
+  }
+}
+
+/// 잠금 안의 섹션 하나. "오늘 이런 순간이 오면" + 그 섹션의 첫 줄.
+class GatePreview {
+  const GatePreview(this.title, this.line);
+
+  final String title;
+  final String line;
+}
+
+/// 섹션 제목은 읽히고 첫 줄은 흐려서 읽히지 않는 목록.
+/// "무엇이 있는지는 알되 내용은 모르게" — 막 뒤의 흐린 화면보다 한 걸음 더 구체적이다.
+class _PreviewList extends StatelessWidget {
+  const _PreviewList({required this.previews});
+
+  final List<GatePreview> previews;
+
+  /// 글자 모양은 남고 낱말은 안 읽히는 정도.
+  static const blur = 3.2;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: Sp.md),
+      decoration: BoxDecoration(
+        color: AppTheme.inkSoft,
+        borderRadius: BorderRadius.circular(Rad.inner),
+        border: Border.all(color: AppTheme.accentBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('쉿, 제목만 살짝 보여 드릴게요',
+              style: t.labelMedium?.copyWith(color: AppTheme.gold)),
+          for (final p in previews) ...[
+            const SizedBox(height: Sp.md),
+            Row(
+              children: [
+                const Icon(Icons.lock_outline_rounded,
+                    size: 14, color: AppTheme.goldSoft),
+                const SizedBox(width: Sp.xs),
+                Expanded(child: Text(p.title, style: t.titleSmall)),
+              ],
+            ),
+            const SizedBox(height: Sp.xs),
+            ExcludeSemantics(
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                child: Text(
+                  p.line,
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  softWrap: false,
+                  style: t.bodySmall?.copyWith(color: AppTheme.textDim),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -128,6 +213,7 @@ class RewardOverlay extends StatefulWidget {
     required this.benefits,
     required this.loading,
     required this.onUnlock,
+    this.previews = const [],
     this.onLater,
     this.radius = 0,
     this.dense = false,
@@ -137,6 +223,7 @@ class RewardOverlay extends StatefulWidget {
   final bool unlocked;
   final String title;
   final List<String> benefits;
+  final List<GatePreview> previews;
   final bool loading;
   final VoidCallback onUnlock;
   final VoidCallback? onLater;
@@ -151,7 +238,7 @@ class RewardOverlay extends StatefulWidget {
 
 class _RewardOverlayState extends State<RewardOverlay>
     with SingleTickerProviderStateMixin {
-  /// 광고를 보고 나면 자물쇠가 열리고 막이 걷힌다.
+  /// 광고를 보고 나면 초롱이 열쇠를 들어 보이고 막이 걷힌다.
   late final AnimationController _open = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1250),
@@ -225,6 +312,7 @@ class _RewardOverlayState extends State<RewardOverlay>
             child: RewardGate(
               title: widget.title,
               benefits: widget.benefits,
+              previews: widget.previews,
               loading: widget.loading,
               onUnlock: widget.onUnlock,
               onLater: widget.onLater,
@@ -237,7 +325,7 @@ class _RewardOverlayState extends State<RewardOverlay>
   );
 }
 
-/// 광고를 보고 열린 순간의 막. 자물쇠가 열리며 금빛 가루가 터지고 막이 걷힌다.
+/// 광고를 보고 열린 순간의 막. 초롱이 열쇠를 들어 보이며 금빛 가루가 터지고 막이 걷힌다.
 class _OpeningVeil extends StatelessWidget {
   const _OpeningVeil({required this.progress, required this.radius});
 
@@ -262,7 +350,13 @@ class _OpeningVeil extends StatelessWidget {
                 filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                 child: Container(
                   color: AppTheme.ink.withValues(alpha: 0.64),
-                  child: const Center(child: LockBadge(open: true, size: 72)),
+                  // 덮인 곳이 작아도(카드 한 장) 넘치지 않게 줄여서 넣는다.
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _OpenedChorong(progress: progress),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -273,130 +367,36 @@ class _OpeningVeil extends StatelessWidget {
   }
 }
 
-/// 잠금 자물쇠. 잠겨 있을 때는 가끔 흔들리고 후광이 숨을 쉬고,
-/// [open]이 되면 통통 튀며 열리고 금빛 가루가 터진다. 움직임이 꺼져 있으면 가만히 있다.
-class LockBadge extends StatefulWidget {
-  const LockBadge({super.key, this.open = false, this.size = 64});
+/// 열린 순간의 초롱. 톡 튀어나오며 열쇠를 들어 보이고, 주위로 금빛 가루가 터진다.
+class _OpenedChorong extends StatelessWidget {
+  const _OpenedChorong({required this.progress});
 
-  final bool open;
-  final double size;
-
-  @override
-  State<LockBadge> createState() => _LockBadgeState();
-}
-
-class _LockBadgeState extends State<LockBadge>
-    with TickerProviderStateMixin {
-  late final AnimationController _idle = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 4),
-  );
-  late final AnimationController _pop = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 650),
-  );
-  bool _motion = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final on = InyeonMotion.enabledOf(context);
-    if (on == _motion && (_idle.isAnimating || !on)) return;
-    _motion = on;
-    if (on && !widget.open) {
-      _idle.repeat();
-    } else {
-      _idle.stop();
-    }
-    if (on && widget.open && _pop.value == 0) _pop.forward();
-  }
-
-  @override
-  void didUpdateWidget(LockBadge old) {
-    super.didUpdateWidget(old);
-    if (widget.open && !old.open) {
-      _idle.stop();
-      if (_motion) _pop.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _idle.dispose();
-    _pop.dispose();
-    super.dispose();
-  }
+  final Animation<double> progress;
 
   @override
   Widget build(BuildContext context) {
-    final size = widget.size;
-    final badge = ExcludeSemantics(
-      child: AnimatedBuilder(
-        animation: Listenable.merge([_idle, _pop]),
-        builder: (context, _) {
-          final t = _idle.value;
-          // 4초 중 앞 20%에서 종을 치듯 두 번 흔들린다.
-          final shake = t < 0.2
-              ? math.sin(t / 0.2 * 4 * math.pi) * (1 - t / 0.2) * 0.16
-              : 0.0;
-          final breath = 0.5 + 0.5 * math.sin(2 * math.pi * t);
-          final pop = widget.open && _motion
-              ? 1 + 0.28 * math.sin(math.pi * Curves.easeOut.transform(_pop.value))
-              : 1.0;
-          final glow = widget.open ? 0.3 : 0.08 + 0.1 * breath;
-          return SizedBox.square(
-            dimension: size,
-            child: Stack(
-              alignment: Alignment.center,
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: size * 1.9,
-                  height: size * 1.9,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppTheme.gold.withValues(alpha: glow),
-                        AppTheme.gold.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
-                Transform.scale(
-                  scale: pop,
-                  child: Transform.rotate(
-                    angle: shake,
-                    alignment: Alignment.topCenter,
-                    child: Container(
-                      width: size,
-                      height: size,
-                      decoration: BoxDecoration(
-                        color: AppTheme.gold.withValues(alpha: 0.14),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        widget.open
-                            ? Icons.lock_open_rounded
-                            : Icons.lock_outline_rounded,
-                        color: AppTheme.gold,
-                        size: size * 0.44,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-    if (!widget.open) return badge;
+    // 앞 30% 동안 작게 시작해 살짝 넘치게 커졌다가 제자리로.
+    final pop = Curves.easeOutBack
+        .transform((progress.value / 0.3).clamp(0.0, 1.0));
     return CelebrationBurst(
       strength: 0.6,
       origin: Alignment.center,
       delay: const Duration(milliseconds: 120),
-      child: badge,
+      child: Transform.scale(
+        scale: 0.72 + 0.28 * pop,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const MascotImage(MascotPose.chorongKey, height: 128),
+            const SizedBox(height: Sp.md),
+            Text('열렸어요',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(color: AppTheme.gold)),
+          ],
+        ),
+      ),
     );
   }
 }

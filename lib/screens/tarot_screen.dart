@@ -249,7 +249,12 @@ class _TarotScreenState extends State<TarotScreen> {
                         padding: const EdgeInsets.all(Sp.xxl),
                         child: RewardGate(
                           title: '세 장의 해석이 준비됐어요',
-                          benefits: const ['카드의 의미', '연애·일·돈 풀이', '떠올릴 순간'],
+                          previews: [
+                            for (final c in _cards)
+                              GatePreview(
+                                  '${c.position} · ${c.card.name}', c.meaning),
+                          ],
+                          benefits: const ['연애·일·돈 풀이', '떠올릴 순간'],
                           loading: _loadingAd,
                           onUnlock: _unlockInterpretation,
                           dense: true,

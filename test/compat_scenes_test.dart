@@ -212,8 +212,13 @@ void main() {
       await open(tester, unlocked: false);
       await tester.scrollUntilVisible(find.byType(RewardGate), 300,
           scrollable: find.byType(Scrollable).first);
-      expect(find.text('부딪히는 장면·화해법'), findsOneWidget);
-      expect(find.text('연인·친구·가족별 풀이'), findsOneWidget);
+      // 안에 있는 섹션 제목이 그대로 보이고, 나머지는 칩으로.
+      final gate = find.byType(RewardGate);
+      for (final title in ['이럴 때 부딪혀요', '이럴 때 잘 맞아요', '관계별로 보면']) {
+        expect(find.descendant(of: gate, matching: find.text(title)),
+            findsOneWidget);
+      }
+      expect(find.text('오행·띠 해설'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

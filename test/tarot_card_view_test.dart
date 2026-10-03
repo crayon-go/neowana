@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:neowana/widgets/reward_gate.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/core/theme.dart';
 import 'package:neowana/core/today.dart';
@@ -313,12 +314,19 @@ void main() {
         final face = tester.widgetList<TarotFace>(find.byType(TarotFace)).first;
         final card = tarotDeck.firstWhere((c) => c.number == face.number);
         final meaning = face.isReversed ? card.reversed : card.upright;
-        int meaningCount() => find
-            .byWidgetPredicate((w) => w is Text && w.data == meaning)
-            .evaluate()
-            .length;
+        final meaningText =
+            find.byWidgetPredicate((w) => w is Text && w.data == meaning);
+        // 잠금 안내의 미리보기는 첫 줄을 흐리게만 보여 준다(읽히지도, 읽어 주지도 않는다).
+        final blurred = find.descendant(
+            of: find.descendant(
+                of: find.byType(RewardGate),
+                matching: find.byType(ImageFiltered)),
+            matching: meaningText);
+        int meaningCount() =>
+            meaningText.evaluate().length - blurred.evaluate().length;
         // 해석 카드는 광고로 연 뒤에만 있다.
         expect(meaningCount(), unlocked ? 1 : 0);
+        expect(blurred.evaluate().length, unlocked ? 0 : 1);
         expect(find.text('닫기'), findsNothing);
         final facesBefore = find.byType(TarotFace).evaluate().length;
 

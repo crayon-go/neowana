@@ -42,6 +42,7 @@ class DetailScreen extends StatefulWidget {
   final List<NoticePerson>? people;
 
   /// 잠금 안내에 보이는 혜택. 홈의 잠금 카드도 여기서 앞의 셋을 쓴다.
+  /// 상세 화면의 잠금 안내는 [lockPreviews]로 보이는 셋을 뺀 나머지를 칩으로 쓴다.
   static const benefits = [
     '상황별 가이드',
     '분야별 경우의 수',
@@ -54,6 +55,16 @@ class DetailScreen extends StatefulWidget {
   @override
   State<DetailScreen> createState() => _DetailScreenState();
 }
+
+/// 잠금 안내의 미리보기. 아래 화면의 섹션 제목 그대로, 첫 줄은 흐리게 보인다.
+List<GatePreview> lockPreviews(DetailFortune d) => [
+      if (d.moments.isNotEmpty)
+        GatePreview('오늘 이런 순간이 오면', d.moments.first.moment),
+      if (d.timeline.isNotEmpty)
+        GatePreview('시간대별 흐름',
+            '${d.timeline.first.slot} · ${d.timeline.first.text}'),
+      if (d.missions.isNotEmpty) GatePreview('오늘의 작은 미션', d.missions.first),
+    ];
 
 class _DetailScreenState extends State<DetailScreen> {
   late bool _unlocked =
@@ -128,7 +139,8 @@ class _DetailScreenState extends State<DetailScreen> {
               child: RewardOverlay(
                 unlocked: _unlocked,
                 title: '상세 운세가 준비됐어요',
-                benefits: DetailScreen.benefits,
+                previews: lockPreviews(d),
+                benefits: const ['분야별 경우의 수', '오늘의 사람·말', '내일 미리보기'],
                 loading: _showingAd,
                 onUnlock: _unlock,
                 onLater: () => Navigator.pop(context),
