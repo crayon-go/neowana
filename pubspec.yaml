@@ -70,12 +70,14 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
-  # 힉스필드로 만든 그림: 하늘 바탕(성운·오로라)과 타로 메이저 아르카나 22장·카드 뒷면, 공유 카드 배경 7장, 오행 캐릭터 폴짝 스프라이트 5장.
+  # 힉스필드로 만든 그림: 하늘 바탕(성운·오로라)과 타로 메이저 아르카나 22장·카드 뒷면, 공유 카드 배경 7장, 오행 캐릭터 폴짝 스프라이트 5장,
+  # 화면 안내 마스코트(다온·초롱·연이·까치) 포즈 24장.
   assets:
     - assets/sky/
     - assets/tarot/
     - assets/share/
     - assets/sprites/
+    - assets/mascot/
 
   # Pretendard (SIL Open Font License 1.1 — 상업적 사용 가능, 라이선스 파일 동봉)
   # 앱에서 쓰는 굵기만 넣는다. 굵기 하나가 1.5MB이므로 전부 넣으면 앱이 커진다.
