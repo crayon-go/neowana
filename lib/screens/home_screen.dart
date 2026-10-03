@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../core/ad_service.dart';
 import '../core/day_key.dart';
+import '../core/seed.dart';
 import '../core/invite_pass.dart';
 import '../core/notifications.dart';
 import '../core/prefs.dart';
 import '../core/record_store.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
+import '../data/content/mascot_lines.dart';
 import '../data/day_record.dart';
 import '../data/fortune.dart';
 import '../data/fortune_engine.dart';
@@ -23,6 +25,7 @@ import '../widgets/celebration.dart';
 import '../widgets/daily_share_card.dart';
 import '../widgets/hit_chips.dart';
 import '../widgets/home_motion.dart';
+import '../widgets/mascot.dart';
 import '../widgets/score_ring.dart';
 import '../widgets/share_card.dart';
 import '../widgets/streak_card.dart';
@@ -400,6 +403,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       _fortune.summary,
                       textAlign: TextAlign.center,
                       style: t.bodyLarge,
+                    ),
+                  )),
+                  const SizedBox(height: Sp.xl),
+                  // 다온이 오늘 할 일 하나를 짚어 준다(헤드라인을 되풀이하지 않는다).
+                  StaggerIn(index: 4, child: MascotSays(
+                    key: const ValueKey('home-mascot'),
+                    pose: _daonPoseOf(FortuneTier.of(_fortune.total)),
+                    text: homeMascotLine(
+                      _fortune,
+                      Seed.rng(
+                        birth: _profile.solarBirth,
+                        date: _fortune.date,
+                        category: 'mascot_home',
+                      ),
                     ),
                   )),
                   const SizedBox(height: Sp.lg),
@@ -887,3 +904,11 @@ class _Answered extends StatelessWidget {
     );
   }
 }
+
+/// 다온의 포즈는 총운 등급을 따른다. 주의인 날에도 걱정하는 얼굴 대신 응원한다.
+MascotPose _daonPoseOf(FortuneTier tier) => switch (tier) {
+      FortuneTier.great => MascotPose.daonCelebrate,
+      FortuneTier.good => MascotPose.daonGood,
+      FortuneTier.fair => MascotPose.daonScroll,
+      FortuneTier.caution => MascotPose.daonCheer,
+    };

@@ -10,6 +10,7 @@ import '../data/profile.dart';
 import '../data/record_stats.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/diary_sheet.dart';
+import '../widgets/mascot.dart';
 import '../widgets/record_export.dart';
 import '../widgets/ui.dart';
 
@@ -217,10 +218,14 @@ class _RecordScreenState extends State<RecordScreen> {
                                       style: t.bodySmall)),
                             const SizedBox(height: Sp.lg),
                             if (records.isEmpty) ...[
-                              Text('아직 남긴 기록이 없어요', style: t.titleMedium),
-                              const SizedBox(height: Sp.sm),
-                              Text('오늘의 한 줄을 적거나, 기록할 날짜를 선택해 보세요.',
-                                  style: t.bodyMedium),
+                              const MascotState(
+                                pose: MascotPose.chorongSleepy,
+                                title: '아직 남긴 기록이 없어요',
+                                body: '오늘의 한 줄을 적거나, 기록할 날짜를 선택해 보세요.\n'
+                                    '쌓일수록 운세가 얼마나 맞았는지 보여 드릴게요.',
+                                center: false,
+                                height: 112,
+                              ),
                             ] else ...[
                               TextField(
                                   controller: _search,

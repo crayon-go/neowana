@@ -12,6 +12,7 @@ import '../../data/relation_role.dart';
 import '../../data/remote/connection_repo.dart';
 import '../../data/remote/people_snapshot.dart';
 import '../../widgets/inyeon_map_view.dart';
+import '../../widgets/mascot.dart';
 import '../../widgets/relation_map.dart';
 import '../profile_gate.dart';
 
@@ -106,6 +107,11 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        const Align(
+                            alignment: Alignment.centerLeft,
+                            child: MascotImage(MascotPose.chorongSorry,
+                                height: 112)),
+                        const SizedBox(height: 16),
                         Text('인연을 불러오지 못했어요.',
                             style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 8),
@@ -126,7 +132,7 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                   );
                 }
                 if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const MascotLoading(text: '인연을 불러오는 중이에요.');
                 }
                 final friend = widget.friend;
                 final nodes = [

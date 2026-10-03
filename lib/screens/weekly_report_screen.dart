@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../data/profile.dart';
 import '../data/weekly_report.dart';
 import '../widgets/banner_ad_slot.dart';
+import '../widgets/mascot.dart';
 import '../widgets/ohaeng_character.dart';
 import '../widgets/share_card.dart';
 import '../widgets/ui.dart';
@@ -199,21 +200,16 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    return Center(
+    return const Center(
       child: Padding(
-        padding: const EdgeInsets.all(Sp.page),
+        padding: EdgeInsets.all(Sp.page),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const EmojiBadge('📮'),
-            const SizedBox(height: Sp.lg),
-            Text('아직 인연이 없어요', style: t.titleMedium),
-            const SizedBox(height: Sp.sm),
-            Text(
-              '친구를 연결하거나 지인을 등록하면\n매주 월요일 인연 리포트가 와요.',
-              textAlign: TextAlign.center,
-              style: t.bodyMedium,
+            MascotState(
+              pose: MascotPose.yeoniLetter,
+              title: '아직 인연이 없어요',
+              body: '친구를 연결하거나 지인을 등록하면\n매주 월요일 제가 인연 리포트를 들고 올게요.',
             ),
           ],
         ),

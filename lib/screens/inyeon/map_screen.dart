@@ -26,6 +26,7 @@ import '../../widgets/contact_pending_panel.dart';
 import '../../widgets/contact_ui.dart';
 import '../../widgets/person_read_issue_tile.dart';
 import '../../widgets/inyeon_map_view.dart';
+import '../../widgets/mascot.dart';
 import '../../widgets/relation_map.dart';
 import '../../widgets/ui.dart';
 import '../login_screen.dart';
@@ -309,6 +310,7 @@ class _DirectoryState extends State<_Directory> {
     if (session?.uid != null &&
         (!session!.initialized || !session.canUseSocial)) {
       return _MessagePage(
+              pose: MascotPose.chorongPoint,
           title: '프로필을 확인해 주세요',
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             ProfileNotice(
@@ -323,6 +325,7 @@ class _DirectoryState extends State<_Directory> {
     }
     if (!FirebaseBoot.ready) {
       return const _MessagePage(
+              pose: MascotPose.chorongSorry,
           title: '지금은 인연에 연결할 수 없어요',
           child: Text(
               '서버 연결을 준비하지 못했어요. 앱을 다시 열어 주세요.\n오늘의 운세와 기록은 계속 이용할 수 있어요.'));
@@ -334,12 +337,14 @@ class _DirectoryState extends State<_Directory> {
       builder: (context, auth) {
         if (auth.hasError) {
           return const _MessagePage(
+              pose: MascotPose.chorongSorry,
               title: '로그인 상태를 확인하지 못했어요',
               child: Text('앱을 다시 열어 로그인 상태를 확인해 주세요.'));
         }
         final user = auth.data;
         if (user == null) {
           return _MessagePage(
+              pose: MascotPose.yeoniHeart,
               title: '함께 살펴볼 인연을 등록해 보세요',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -377,6 +382,7 @@ class _DirectoryState extends State<_Directory> {
             !session.canUseSocial ||
             Prefs.instance.activeUid != user.uid) {
           return _MessagePage(
+              pose: MascotPose.chorongPoint,
               title: '프로필을 확인해 주세요',
               child: ProfileNotice(
                   message: session?.error ??
@@ -418,6 +424,7 @@ class _DirectoryState extends State<_Directory> {
                   builder: (context, contacts) {
                     if (links.hasError || contacts.hasError) {
                       return _MessagePage(
+              pose: MascotPose.chorongSorry,
                           title: '인연을 불러오지 못했어요',
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +444,7 @@ class _DirectoryState extends State<_Directory> {
                       return SingleChildScrollView(
                           child: Column(children: [
                         ContactPendingPanel(uid: user.uid),
-                        const Center(child: CircularProgressIndicator()),
+                        const MascotLoading(text: '인연을 불러오는 중이에요.'),
                       ]));
                     }
                     final mine = SajuCard.of(profile);
@@ -792,6 +799,8 @@ class _PeopleListState extends State<_PeopleList> {
                       onRetry: widget.onRetry),
                 if (total == 0) ...[
                   const SizedBox(height: 32),
+                  const MascotImage(MascotPose.yeoniHeart, height: 112),
+                  const SizedBox(height: Sp.lg),
                   Text('첫 인연을 추가해 보세요', style: t.headlineSmall),
                   const SizedBox(height: 12),
                   Text('지인을 직접 등록하거나 초대코드로 친구와 연결할 수 있어요.', style: t.bodyLarge),
@@ -884,7 +893,11 @@ List<NoticePerson> noticePeopleOf(String uid, List<MapNode> nodes) => [
     ];
 
 class _MessagePage extends StatelessWidget {
-  const _MessagePage({required this.title, required this.child});
+  const _MessagePage(
+      {required this.pose, required this.title, required this.child});
+
+  /// 안내는 초롱, 인연으로 이끄는 말은 연이.
+  final MascotPose pose;
   final String title;
   final Widget child;
   @override
@@ -898,6 +911,10 @@ class _MessagePage extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: MascotImage(pose, height: 112)),
+                const SizedBox(height: Sp.lg),
                 Text(title, style: Theme.of(context).textTheme.headlineSmall),
                 const SizedBox(height: 16),
                 child

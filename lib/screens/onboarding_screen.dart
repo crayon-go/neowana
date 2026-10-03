@@ -4,6 +4,7 @@ import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
 import '../widgets/birth_input.dart';
+import '../widgets/mascot.dart';
 import '../widgets/onboarding_sky.dart';
 import '../widgets/ui.dart';
 
@@ -103,7 +104,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   '로그인하면 서버 정보를 먼저 확인하고, 새 계정의 정보는 직접 입력해 등록해요.',
                   style: t.bodyMedium,
                 ),
-                const SizedBox(height: 40),
+                const SizedBox(height: Sp.xxl),
+                const MascotSays(
+                  pose: MascotPose.chorongPoint,
+                  text: '태어난 시간은 몰라도 괜찮아요. 아는 만큼만 알려 주시면 바로 펼쳐 드릴게요!',
+                ),
+                const SizedBox(height: Sp.xxl),
               ],
               BirthInputFields(controller: _birthInput),
               const SizedBox(height: Sp.section),

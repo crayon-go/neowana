@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:neowana/core/analytics.dart';
 import 'package:neowana/widgets/inyeon_sky.dart';
+import 'package:neowana/widgets/mascot.dart';
 import 'package:neowana/widgets/share_frame.dart';
 import 'package:neowana/widgets/sky_layers.dart';
 import 'package:neowana/widgets/tarot_card_view.dart';
@@ -15,6 +16,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   SkyImages.enabled = false;
   TarotArt.enabled = false;
   ShareArt.enabled = false;
+  MascotArt.enabled = false;
   Analytics.sink = (_, _) {};
   await testMain();
 }
