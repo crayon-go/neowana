@@ -10,6 +10,7 @@ import 'package:neowana/data/remote/invite_repo.dart';
 import 'package:neowana/data/saju_card.dart';
 import 'package:neowana/screens/inyeon/invite_screen.dart';
 import 'package:neowana/screens/profile_gate.dart';
+import 'package:neowana/widgets/mascot.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'invite_connection_test_support.dart';
@@ -368,7 +369,7 @@ void main() {
     db.docs.remove('users/actor');
     final before = Map.of(db.docs);
     await mountInvite(tester);
-    expect(find.text('프로필을 먼저 입력하고 저장해 주세요.'), findsOneWidget);
+    expect(find.text(keepWords('프로필을 먼저 입력하고 저장해 주세요.')), findsOneWidget);
     expect(db.transactionCount, 0);
     expect(db.batches, isEmpty);
     expect(db.updates, isEmpty);

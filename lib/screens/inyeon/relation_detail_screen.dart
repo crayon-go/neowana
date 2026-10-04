@@ -17,6 +17,7 @@ import '../../widgets/contact_pending_panel.dart';
 import '../../widgets/contact_ui.dart';
 import '../../widgets/relation_map.dart';
 import '../../widgets/reward_gate.dart';
+import '../../widgets/ui.dart';
 import '../profile_gate.dart';
 import 'friend_map_screen.dart';
 import 'person_input_sheet.dart';
@@ -72,17 +73,28 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
 
   MapNode get node => widget.node;
 
-  List<String> get _deepLines {
+  /// 상세 해석을 섹션으로 나눈다. 잠금 안내의 미리보기도 이 제목을 그대로 쓴다.
+  /// 줄 순서는 두 엔진 모두 오행 → 띠 → 오행 보완(+ 직접 등록은 마지막 조언).
+  List<GatePreview> get _deepSections {
+    final List<String> lines;
     if (node.isContact) {
       final r = compatibilityOf(
         me: widget.me,
         partner: node.contact!.profile,
         date: widget.date,
       );
-      return [...r.deepLines, r.advice];
+      lines = [...r.deepLines, r.advice];
+    } else {
+      lines = relationDeepLinesOf(SajuCard.of(widget.me), node.card);
     }
-    return relationDeepLinesOf(SajuCard.of(widget.me), node.card);
+    return [
+      for (var i = 0; i < lines.length; i++)
+        GatePreview(
+            i < _deepTitles.length ? _deepTitles[i] : '두 사람에게', lines[i]),
+    ];
   }
+
+  static const _deepTitles = ['일간 오행으로 보면', '띠로 보면', '서로 채워 주는 기운'];
 
   Future<void> _unlock() async {
     if (_showingAd || _managing || _unlocked || !_viewerIsCurrent) return;
@@ -368,14 +380,33 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                         style: t.bodyMedium),
                     const SizedBox(height: 16),
                     if (_unlocked && _viewerIsCurrent)
-                      for (final line in _deepLines)
+                      for (final section in _deepSections)
                         Padding(
                             padding: const EdgeInsets.only(bottom: 20),
-                            child: Text(line, style: t.bodyLarge))
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Eyebrow(section.title),
+                                const SizedBox(height: Sp.sm),
+                                Text(section.line, style: t.bodyLarge),
+                              ],
+                            ))
                     else
-                      FilledButton(
-                        onPressed: busy ? null : _unlock,
-                        child: Text(_showingAd ? '광고 확인 중' : '광고 후 상세 해석 보기'),
+                      // 잠금은 초롱이 맡는다. 해석은 그리지 않고 섹션 제목과 흐린 첫 줄만
+                      // 보여 준다 — 짧은 해석 위에 막을 덮으면 안내가 넘친다.
+                      AppCard(
+                        gradient: true,
+                        accent: true,
+                        padding: const EdgeInsets.all(Sp.xxl),
+                        child: RewardGate(
+                          title: '상세 해석이 준비됐어요',
+                          previews: _deepSections.take(3).toList(),
+                          benefits: const [],
+                          loading: _showingAd,
+                          // 인연 관리 중에 눌러도 _unlock이 스스로 막는다.
+                          onUnlock: _unlock,
+                          dense: true,
+                        ),
                       ),
                     const SizedBox(height: 24),
                     if (!_viewerIsCurrent || session?.canUseSocial != true)

@@ -12,6 +12,7 @@ import 'package:neowana/data/saju_card.dart';
 import 'package:neowana/screens/inyeon/invite_screen.dart';
 import 'package:neowana/screens/inyeon/map_screen.dart';
 import 'package:neowana/screens/inyeon/relation_detail_screen.dart';
+import 'package:neowana/widgets/mascot.dart';
 import 'package:neowana/widgets/relation_map.dart';
 import 'package:neowana/widgets/person_read_issue_tile.dart';
 
@@ -143,7 +144,9 @@ void main() {
     expect(db.docs.containsKey(other), isFalse);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         code);
-    expect(find.textContaining('연결 버튼을 다시 눌러'), findsOneWidget);
+    expect(find.textContaining(keepWords('연결 버튼을 다시 눌러')), findsOneWidget);
+    expect(tester.widget<MascotSays>(find.byType(MascotSays)).pose,
+        MascotPose.chorongOk);
     final count = db.transactionCount;
     await tester.pump(const Duration(seconds: 30));
     expect(db.transactionCount, count, reason: 'No automatic reconnect');
@@ -239,7 +242,9 @@ void main() {
     await tester.enterText(find.byType(TextField), code);
     await tap(tester, '초대코드로 연결');
     expect(returned, isNull);
-    expect(find.textContaining('요청 결과 확인 중'), findsOneWidget);
+    expect(find.textContaining(keepWords('요청 결과 확인 중')), findsOneWidget);
+    expect(tester.widget<MascotSays>(find.byType(MascotSays)).pose,
+        MascotPose.chorongWait);
     expect(find.textContaining('private-diagnostic'), findsNothing);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         code);

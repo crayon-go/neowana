@@ -16,6 +16,8 @@ import '../../data/profile.dart';
 import '../../data/remote/connection_repo.dart';
 import '../../data/remote/invite_repo.dart';
 import '../../widgets/contact_ui.dart';
+import '../../widgets/inyeon_sky.dart' show InyeonMotion;
+import '../../widgets/mascot.dart';
 import '../../widgets/ui.dart';
 import '../profile_gate.dart';
 
@@ -59,6 +61,11 @@ class _InviteScreenState extends State<_InviteContent> {
   bool _sending = false;
   InviteException? _incomplete;
   String? _connectionNotice;
+
+  /// 연결 결과를 알려 주는 초롱의 표정. 실패는 미안해하고, 확인 중이면 기다리고,
+  /// 정리가 끝났으면 됐다고 한다.
+  MascotPose _noticePose = MascotPose.chorongSorry;
+  final _noticeKey = GlobalKey();
   bool _fromInstall = false;
 
   @override
@@ -174,6 +181,27 @@ class _InviteScreenState extends State<_InviteContent> {
     }
   }
 
+  /// 연결 버튼 아래에 초롱의 말을 띄운다. 버튼이 화면 끝에 있으면 말이 화면 밖에
+  /// 생기므로, 보이는 데까지만 살짝 굴린다(이미 보이면 그대로 둔다).
+  void _notify(String message, MascotPose pose) {
+    setState(() {
+      _connectionNotice = message;
+      _noticePose = pose;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _noticeKey.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: InyeonMotion.enabledOf(context)
+            ? const Duration(milliseconds: 240)
+            : Duration.zero,
+        curve: Curves.easeOutCubic,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ).ignore();
+    });
+  }
+
   Future<void> _redeem() async {
     if (_redeeming || !_canUseInvite) return;
     setState(() => _redeeming = true);
@@ -190,16 +218,19 @@ class _InviteScreenState extends State<_InviteContent> {
       }
     } on InviteException catch (e) {
       if (_canUseInvite) {
-        setState(() {
-          _incomplete =
-              e.reason == InviteFailure.incompleteConnection ? e : null;
-          _connectionNotice = contactUserError(e);
-        });
+        _incomplete =
+            e.reason == InviteFailure.incompleteConnection ? e : null;
+        // 결과를 아직 모르는 건 실패가 아니라 기다리는 중이다.
+        _notify(
+            contactUserError(e),
+            e.reason == InviteFailure.responseUnknown
+                ? MascotPose.chorongWait
+                : MascotPose.chorongSorry);
       }
     } catch (_) {
       if (_canUseInvite) {
-        setState(() =>
-            _connectionNotice = '연결 결과를 아직 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.');
+        _notify('연결 결과를 아직 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.',
+            MascotPose.chorongSorry);
       }
     } finally {
       if (mounted) setState(() => _redeeming = false);
@@ -243,13 +274,12 @@ class _InviteScreenState extends State<_InviteContent> {
       await ConnectionRepo.instance.disconnect(issue.incompletePeerUid!,
           baseline: baseline, expectedUid: uid);
       if (!_canUseInvite) return;
-      setState(() {
-        _incomplete = null;
-        _connectionNotice = '연결 정보를 정리했어요. 코드를 확인하고 연결 버튼을 다시 눌러 주세요.';
-      });
+      _incomplete = null;
+      _notify('연결 정보를 정리했어요. 코드를 확인하고 연결 버튼을 다시 눌러 주세요.',
+          MascotPose.chorongOk);
     } catch (error) {
       if (_canUseInvite) {
-        setState(() => _connectionNotice = contactUserError(error));
+        _notify(contactUserError(error), MascotPose.chorongSorry);
       }
     } finally {
       if (mounted) setState(() => _redeeming = false);
@@ -263,6 +293,8 @@ class _InviteScreenState extends State<_InviteContent> {
     final session = ProfileSessionScope.of(context);
     final canUse = _canUseInvite;
     final code = canUse ? _myCode : null;
+    // 오류 알림의 초롱. 말풍선이 두세 줄이면 그림과 높이가 비슷해진다.
+    const noticeHeight = 80.0;
 
     return Scaffold(
       appBar: AppBar(title: const Text('인연 초대')),
@@ -299,7 +331,10 @@ class _InviteScreenState extends State<_InviteContent> {
                                     Text('내 초대코드', style: t.titleMedium),
                                     const SizedBox(height: 16),
                                     if (_codeError != null) ...[
-                                      Text(_codeError!, style: t.bodyMedium),
+                                      MascotSays(
+                                          pose: MascotPose.chorongSorry,
+                                          text: _codeError!,
+                                          height: noticeHeight),
                                       const SizedBox(height: 12),
                                       OutlinedButton(
                                           onPressed: _loadCode,
@@ -389,12 +424,29 @@ class _InviteScreenState extends State<_InviteContent> {
                             onPressed: _redeeming ? null : _redeem,
                             child: Text(_redeeming ? '연결 중' : '초대코드로 연결'),
                           ),
-                          if (_connectionNotice != null)
-                            Text(_connectionNotice!),
-                          if (_incomplete?.incompletePeerUid != null)
-                            OutlinedButton(
-                                onPressed: _redeeming ? null : _cleanConnection,
-                                child: const Text('연결 정보 정리')),
+                          // 연결 버튼 바로 아래에서 초롱이 결과를 말한다. 그림을 작게 둬서
+                          // 알림이 생겨도 아래 안내가 크게 밀리지 않고, 정리 버튼까지
+                          // 한 덩어리로 둬야 함께 보이게 굴릴 수 있다.
+                          Column(
+                            key: _noticeKey,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_connectionNotice != null) ...[
+                                const SizedBox(height: Sp.md),
+                                MascotSays(
+                                    pose: _noticePose,
+                                    text: _connectionNotice!,
+                                    height: noticeHeight),
+                              ],
+                              if (_incomplete?.incompletePeerUid != null) ...[
+                                const SizedBox(height: Sp.sm),
+                                OutlinedButton(
+                                    onPressed:
+                                        _redeeming ? null : _cleanConnection,
+                                    child: const Text('연결 정보 정리')),
+                              ],
+                            ],
+                          ),
                         ],
                         const SizedBox(height: 24),
                         Text(

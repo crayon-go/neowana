@@ -25,6 +25,7 @@ import 'package:neowana/screens/inyeon/relation_detail_screen.dart';
 import 'package:neowana/screens/profile_gate.dart';
 import 'package:neowana/widgets/birth_input.dart';
 import 'package:neowana/widgets/relation_map.dart';
+import 'package:neowana/widgets/mascot.dart';
 import 'package:neowana/widgets/reward_gate.dart';
 
 import 'ads_test_support.dart';
@@ -215,9 +216,9 @@ void main() {
   }
 
   Future<void> mount(WidgetTester tester, Widget screen,
-      {double width = 390, double scale = 1}) async {
+      {double width = 390, double height = 844, double scale = 1}) async {
     tester.view
-      ..physicalSize = Size(width, 844)
+      ..physicalSize = Size(width, height)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProfileSessionScope(
@@ -272,8 +273,16 @@ void main() {
         await tester.tap(find.text('점수 계산 기준'));
         await tester.pumpAndSettle();
         expect(find.text(relation.compat.factors.first.text), findsOneWidget);
-        await reveal(tester, find.text('광고 후 상세 해석 보기'));
-        expect(find.byType(RewardGate), findsNothing);
+        // 잠금은 초롱의 RewardGate: 실제 섹션 제목과 흐린 첫 줄을 보여 준다.
+        await reveal(tester, find.text('광고 보고 열기'));
+        final gate = tester.widget<RewardGate>(find.byType(RewardGate));
+        final lines = relationDeepLinesOf(SajuCard.of(me), card);
+        expect(gate.previews.map((p) => p.title),
+            ['일간 오행으로 보면', '띠로 보면', '서로 채워 주는 기운']);
+        expect(gate.previews.map((p) => p.line), lines);
+        for (final p in gate.previews) {
+          expect(find.text(p.title), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
 
@@ -306,6 +315,43 @@ void main() {
     }
   }
 
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('narrow 320x640 relation lock is Chorong gate $scale',
+        (tester) async {
+      await mount(tester, detail(manual: true),
+          width: 320, height: 640, scale: scale);
+      await reveal(tester, find.text('광고 보고 열기'));
+      final gate = tester.widget<RewardGate>(find.byType(RewardGate));
+      // 직접 등록은 마지막 조언까지 네 섹션, 미리보기는 앞의 셋만.
+      expect(gate.previews.map((p) => p.title),
+          ['일간 오행으로 보면', '띠로 보면', '서로 채워 주는 기운']);
+      expect(gate.previews.first.line,
+          compatibilityOf(me: me, partner: partner, date: date).deepLines.first);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('narrow 320x640 invite error is Chorong bubble $scale',
+        (tester) async {
+      await mount(tester, const InviteScreen(profile: me),
+          width: 320, height: 640, scale: scale);
+      await reveal(tester, find.text('초대코드로 연결'));
+      await tester.enterText(find.byType(TextField), 'AB01CD');
+      await tester.tap(find.text('초대코드로 연결'));
+      await tester.pumpAndSettle();
+      final bubble = find.byType(MascotSays);
+      expect(tester.widget<MascotSays>(bubble).pose, MascotPose.chorongSorry);
+      expect(find.text(keepWords('초대코드는 6자입니다.')), findsOneWidget);
+      // 알림이 버튼 아래 화면 밖에 생기지 않게 보이는 데까지 굴러온다.
+      expect(bubble.hitTestable(), findsOneWidget);
+      // 그림은 80으로 작게 — 두 줄 말풍선이어도 화면이 크게 밀리지 않는다.
+      expect(tester.widget<MascotSays>(bubble).height, 80);
+      if (scale == 1) {
+        expect(tester.getSize(bubble).height, lessThanOrEqualTo(120));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   for (final manual in [false, true]) {
     testWidgets('unlocked uses original ${manual ? 'manual' : 'linked'} engine',
         (tester) async {
@@ -317,7 +363,13 @@ void main() {
           : relationDeepLinesOf(SajuCard.of(me), card);
       await reveal(tester, find.text(lines.first));
       expect(find.text(lines.first), findsOneWidget);
-      expect(find.text('광고 후 상세 해석 보기'), findsNothing);
+      expect(find.text('일간 오행으로 보면'), findsOneWidget);
+      if (manual) {
+        await reveal(tester, find.text('두 사람에게'));
+        expect(find.text('두 사람에게'), findsOneWidget);
+      }
+      expect(find.byType(RewardGate), findsNothing);
+      expect(find.text('광고 보고 열기'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -344,10 +396,10 @@ void main() {
         await ads.event(id, 'onAdLoaded', {'responseInfo': null});
       }
       await mount(tester, detail());
-      await reveal(tester, find.text('광고 후 상세 해석 보기'));
+      await reveal(tester, find.text('광고 보고 열기'));
       final callback = tester
           .widget<FilledButton>(
-              find.widgetWithText(FilledButton, '광고 후 상세 해석 보기'))
+              find.widgetWithText(FilledButton, '광고 보고 열기'))
           .onPressed!;
       callback();
       callback();
@@ -380,13 +432,21 @@ void main() {
         } else if (outcome != 'revoked') {
           await ads.event(id, 'onAdDismissedFullScreenContent');
         }
-        await tester.pumpAndSettle();
+        // 저장이 가짜 시계 밖에서 끝나기 전까지는 초롱 게이트의 스피너가 돈다.
+        await tester.pump();
       }
       // SharedPreferences' store was installed outside the widget fake clock.
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
       final unlocked = ['earned', 'unavailable'].contains(outcome);
       expect(Prefs.instance.isUnlocked(Prefs.featureRelation, date), unlocked);
+      if (outcome == 'earned' || outcome == 'unavailable') {
+        // 열리면 초롱 게이트가 걷히고 섹션 제목과 해석이 보인다.
+        expect(find.byType(RewardGate), findsNothing);
+        await reveal(tester, find.text('일간 오행으로 보면'));
+        expect(find.text(relationDeepLinesOf(SajuCard.of(me), card).first),
+            findsOneWidget);
+      }
       if (outcome == 'prefsChanged') {
         await Prefs.instance.activateAccount('actor');
         expect(Prefs.instance.isUnlocked(Prefs.featureRelation, date), isFalse);
@@ -425,8 +485,8 @@ void main() {
     final pending = Completer<bool>();
     store.beforeWrite = (_, __) => pending.future;
     await mount(tester, detail());
-    await reveal(tester, find.text('광고 후 상세 해석 보기'));
-    await tester.tap(find.text('광고 후 상세 해석 보기'));
+    await reveal(tester, find.text('광고 보고 열기'));
+    await tester.tap(find.text('광고 보고 열기'));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     expect(store.writes, isNotEmpty);
@@ -476,10 +536,10 @@ void main() {
         db.beforeTransactionCommit = (_) => pending.future;
       }
       await openDetail(tester, manual: manual);
-      await reveal(tester, find.text('광고 후 상세 해석 보기'));
+      await reveal(tester, find.text('광고 보고 열기'));
       final unlock = tester
           .widget<FilledButton>(
-              find.widgetWithText(FilledButton, '광고 후 상세 해석 보기'))
+              find.widgetWithText(FilledButton, '광고 보고 열기'))
           .onPressed!;
       await reveal(tester, find.widgetWithText(OutlinedButton, action));
       final button = find.widgetWithText(OutlinedButton, action);
@@ -617,10 +677,10 @@ void main() {
   testWidgets('edit double tap opens one sheet and excludes delete and ad',
       (tester) async {
     await openDetail(tester, manual: true);
-    await reveal(tester, find.text('광고 후 상세 해석 보기'));
+    await reveal(tester, find.text('광고 보고 열기'));
     final unlock = tester
         .widget<FilledButton>(
-            find.widgetWithText(FilledButton, '광고 후 상세 해석 보기'))
+            find.widgetWithText(FilledButton, '광고 보고 열기'))
         .onPressed!;
     final button = find.widgetWithText(OutlinedButton, '정보 수정');
     await reveal(tester, find.text('지도에서 삭제'));
@@ -699,8 +759,8 @@ void main() {
     final removeButton = find.widgetWithText(OutlinedButton, '지도에서 삭제');
     final edit = tester.widget<OutlinedButton>(editButton).onPressed!;
     final remove = tester.widget<OutlinedButton>(removeButton).onPressed!;
-    await reveal(tester, find.text('광고 후 상세 해석 보기'));
-    await tester.tap(find.text('광고 후 상세 해석 보기'));
+    await reveal(tester, find.text('광고 보고 열기'));
+    await tester.tap(find.text('광고 보고 열기'));
     await tester.pump();
     edit();
     remove();
@@ -739,7 +799,7 @@ void main() {
       expect(find.text(relation.sector.readingTitle), findsNothing);
       expect(find.text('오늘 궁합'), findsNothing);
       expect(find.textContaining('/ 100', findRichText: true), findsNothing);
-      expect(find.text('광고 후 상세 해석 보기'), findsNothing);
+      expect(find.text('광고 보고 열기'), findsNothing);
       expect(find.byType(OutlinedButton), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -750,8 +810,11 @@ void main() {
       (tester) async {
     db.beforeRead = (_, __) => throw PlatformException(code: 'unavailable');
     await mount(tester, const InviteScreen(profile: me));
-    expect(find.text('요청 결과 확인 중이에요. 취소된 것은 아니니 연결 상태를 다시 확인해 주세요.'),
+    expect(
+        find.text(keepWords(
+            '요청 결과 확인 중이에요. 취소된 것은 아니니 연결 상태를 다시 확인해 주세요.')),
         findsOneWidget);
+    expect(find.byType(MascotSays), findsOneWidget);
     expect(db.transactions, isEmpty);
     db.beforeRead = null;
     await tester.tap(find.text('다시 시도'));
@@ -761,7 +824,10 @@ void main() {
     await tester.enterText(find.byType(TextField), 'AB01CD');
     await tester.tap(find.text('초대코드로 연결'));
     await tester.pumpAndSettle();
-    expect(find.text('초대코드는 6자입니다.'), findsOneWidget);
+    expect(find.text(keepWords('초대코드는 6자입니다.')), findsOneWidget);
+    expect(
+        tester.widget<MascotSays>(find.byType(MascotSays)).pose,
+        MascotPose.chorongSorry);
     expect(db.batches, isEmpty);
     expect(
         db.transactions.map((writes) => writes.map((write) => write.path)),
@@ -812,7 +878,7 @@ void main() {
       (tester) async {
     db.docs.remove('users/actor');
     await mount(tester, const InviteScreen(profile: me));
-    expect(find.text('프로필을 먼저 입력하고 저장해 주세요.'), findsOneWidget);
+    expect(find.text(keepWords('프로필을 먼저 입력하고 저장해 주세요.')), findsOneWidget);
     expect(db.transactions, isEmpty);
     expect(db.batches, isEmpty);
     expect(db.docs.containsKey('users/actor'), isFalse);

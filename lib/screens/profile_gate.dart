@@ -5,8 +5,10 @@ import '../core/auth_service.dart';
 import '../core/firebase_boot.dart';
 import '../core/prefs.dart';
 import '../core/profile_session.dart';
+import '../core/theme.dart';
 import '../data/profile.dart';
 import '../data/remote/profile_remote.dart';
+import '../widgets/mascot.dart';
 import 'onboarding_screen.dart';
 import 'root_shell.dart';
 
@@ -151,13 +153,23 @@ class _ProfileGateState extends State<ProfileGate> {
         session: session,
       );
     }
+    // 프로필을 못 연 화면 전체를 초롱이 맡는다. 다시 확인하는 동안에는 기다린다.
+    final checking = session?.loading == true;
     return Scaffold(
-        body: Center(
-            child: ProfileNotice(
-      message: session?.error ?? '프로필을 확인하지 못했어요. 다시 시도해 주세요.',
-      session: session,
-      signOut: session?.uid != null,
-    )));
+        body: SafeArea(
+            child: Center(
+                child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(Sp.page),
+                    child: ProfileNotice(
+                      message:
+                          session?.error ?? '프로필을 확인하지 못했어요. 다시 시도해 주세요.',
+                      session: session,
+                      signOut: session?.uid != null,
+                      mascot: checking
+                          ? MascotPose.chorongWait
+                          : MascotPose.chorongSorry,
+                      title: checking ? '프로필을 확인하고 있어요' : '프로필을 열지 못했어요',
+                    )))));
   }
 
   Widget _recovery(ProfileSession session, bool unsupported) {
@@ -166,49 +178,34 @@ class _ProfileGateState extends State<ProfileGate> {
     String summary(Map<String, dynamic>? raw) => raw == null
         ? '정보 없음'
         : '${raw['name'] ?? ''}\n생일: ${raw['birth'] ?? '확인 필요'}';
+    // 충돌·복구도 초롱이 안내한다. 고를 거리(두 요약과 버튼)는 그 아래 행동 자리에 둔다.
     return Scaffold(
         body: SafeArea(
             child: ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(unsupported ? '프로필 복구 지원이 필요해요' : '사용할 프로필을 선택해 주세요',
-            style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 24),
-        Text('이 기기\n${summary(local)}'),
-        const SizedBox(height: 24),
-        Text('서버\n${summary(remote?.raw)}'),
-        const SizedBox(height: 24),
-        if (unsupported)
-          const Text('서버 정보의 버전을 확인할 수 없어 안전하게 저장할 수 없어요. '
-              '다시 시도해도 같다면 고객 지원에 문의해 주세요. 기존 데이터는 삭제하지 않습니다.')
-        else ...[
-          if (remote?.exists == false && session.uid != null)
-            FilledButton(
-              onPressed: session.loading || session.cachedProfile == null
-                  ? null
-                  : () => setState(() {
-                        _initial = session.cachedProfile;
-                        _saveCallback = profileSaveFor(context);
-                        _editing = true;
-                        _editingMissing = true;
-                      }),
-              child: const Text('프로필 확인하고 등록'),
-            ),
-          FilledButton(
-            onPressed: session.loading || remote?.exists != true
-                ? null
-                : () => _choose(session.useServerProfile),
-            child: const Text('서버 정보 사용'),
+        MascotState(
+          pose: unsupported
+              ? MascotPose.chorongSorry
+              : MascotPose.chorongSurprised,
+          title: unsupported ? '프로필 복구 지원이 필요해요' : '사용할 프로필을 선택해 주세요',
+          body: unsupported ? _unsupportedText : null,
+          center: false,
+          height: 112,
+          action: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('이 기기\n${summary(local)}'),
+              const SizedBox(height: Sp.xxl),
+              Text('서버\n${summary(remote?.raw)}'),
+              if (!unsupported) ...[
+                const SizedBox(height: Sp.xxl),
+                ..._recoveryChoices(session),
+              ],
+            ],
           ),
-          OutlinedButton(
-            onPressed: session.loading ||
-                    session.cachedProfile?.isValid != true ||
-                    remote?.exists != true
-                ? null
-                : () => _choose(session.keepLocalProfile),
-            child: const Text('이 기기 수정본 저장'),
-          ),
-        ],
+        ),
+        const SizedBox(height: Sp.lg),
         ProfileNotice(
           message: session.error ?? '기존 데이터를 지우지 않고 선택한 정보를 적용합니다.',
           session: session,
@@ -216,6 +213,45 @@ class _ProfileGateState extends State<ProfileGate> {
         ),
       ],
     )));
+  }
+
+  static const _unsupportedText = '서버 정보의 버전을 확인할 수 없어 안전하게 저장할 수 없어요. '
+      '다시 시도해도 같다면 고객 지원에 문의해 주세요. 기존 데이터는 삭제하지 않습니다.';
+
+  /// 충돌 때 고르는 버튼들. 순서·조건은 예전 그대로, 사이만 띄운다.
+  List<Widget> _recoveryChoices(ProfileSession session) {
+    final remote = session.remoteProfile;
+    return [
+      if (remote?.exists == false && session.uid != null) ...[
+        FilledButton(
+          onPressed: session.loading || session.cachedProfile == null
+              ? null
+              : () => setState(() {
+                    _initial = session.cachedProfile;
+                    _saveCallback = profileSaveFor(context);
+                    _editing = true;
+                    _editingMissing = true;
+                  }),
+          child: const Text('프로필 확인하고 등록'),
+        ),
+        const SizedBox(height: Sp.sm),
+      ],
+      FilledButton(
+        onPressed: session.loading || remote?.exists != true
+            ? null
+            : () => _choose(session.useServerProfile),
+        child: const Text('서버 정보 사용'),
+      ),
+      const SizedBox(height: Sp.sm),
+      OutlinedButton(
+        onPressed: session.loading ||
+                session.cachedProfile?.isValid != true ||
+                remote?.exists != true
+            ? null
+            : () => _choose(session.keepLocalProfile),
+        child: const Text('이 기기 수정본 저장'),
+      ),
+    ];
   }
 
   Future<void> _choose(Future<void> Function() action) async {
@@ -235,10 +271,21 @@ class _ProfileGateState extends State<ProfileGate> {
 
 class ProfileNotice extends StatefulWidget {
   const ProfileNotice(
-      {super.key, required this.message, this.session, this.signOut = false});
+      {super.key,
+      required this.message,
+      this.session,
+      this.signOut = false,
+      this.mascot,
+      this.title})
+      : assert(mascot == null || title != null);
   final String message;
   final ProfileSession? session;
   final bool signOut;
+
+  /// 있으면 화면 전체를 맡는 안내가 된다: 초롱 → [title] → 메시지 → 버튼.
+  /// 없으면 다른 화면 위에 얹는 한 줄 알림 그대로다.
+  final MascotPose? mascot;
+  final String? title;
 
   @override
   State<ProfileNotice> createState() => _ProfileNoticeState();
@@ -265,6 +312,36 @@ class _ProfileNoticeState extends State<ProfileNotice> {
   @override
   Widget build(BuildContext context) {
     final busy = _busy || widget.session?.loading == true;
+    final actions = widget.session == null
+        ? null
+        : Wrap(alignment: WrapAlignment.center, spacing: 16, children: [
+            TextButton(
+              onPressed: busy ? null : () => _run(widget.session!.refresh),
+              child: const Text('다시 시도'),
+            ),
+            if (widget.signOut)
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => _run(() => AuthService.instance
+                        .signOut(expectedUid: widget.session!.uid)),
+                child: const Text('로그아웃'),
+              ),
+          ]);
+    final mascot = widget.mascot;
+    if (mascot != null) {
+      // 다시 시도하는 동안은 기다리고, 실패하면 미안한 얼굴로 돌아온다.
+      return MascotState(
+        pose: _busy
+            ? MascotPose.chorongWait
+            : _error != null
+                ? MascotPose.chorongSorry
+                : mascot,
+        title: widget.title!,
+        body: _error ?? widget.message,
+        action: actions,
+      );
+    }
     return Material(
         child: SafeArea(
             bottom: false,
@@ -272,22 +349,7 @@ class _ProfileNoticeState extends State<ProfileNotice> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text(_error ?? widget.message),
-                if (widget.session != null)
-                  Wrap(spacing: 16, children: [
-                    TextButton(
-                      onPressed:
-                          busy ? null : () => _run(widget.session!.refresh),
-                      child: const Text('다시 시도'),
-                    ),
-                    if (widget.signOut)
-                      TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => _run(() => AuthService.instance
-                                .signOut(expectedUid: widget.session!.uid)),
-                        child: const Text('로그아웃'),
-                      ),
-                  ]),
+                ?actions,
               ]),
             )));
   }

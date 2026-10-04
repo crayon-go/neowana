@@ -26,6 +26,7 @@ import 'package:neowana/screens/root_shell.dart';
 import 'package:neowana/screens/settings_screen.dart';
 import 'package:neowana/widgets/birth_input.dart';
 import 'package:neowana/widgets/hit_chips.dart';
+import 'package:neowana/widgets/mascot.dart';
 
 import 'record_test_support.dart';
 
@@ -323,7 +324,8 @@ void main() {
       expect(find.byType(RootShell), findsNothing);
       if (malformedRevision) {
         expect(find.byType(OnboardingScreen), findsNothing);
-        expect(find.textContaining('고객 지원'), findsOneWidget);
+        // 안내는 초롱의 MascotState 본문으로 옮겨 낱말이 안 끊기게 감싼다.
+        expect(find.textContaining(keepWords('고객 지원')), findsOneWidget);
       } else {
         expect(find.byType(OnboardingScreen), findsOneWidget);
         expect(

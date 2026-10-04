@@ -31,9 +31,8 @@ void main() {
       name: 'Partner', birth: DateTime(1993, 7, 15), gender: Gender.female);
   final date = Today.instance.date;
 
-  Finder gate(String feature) => feature == Prefs.featureRelation
-      ? find.widgetWithText(FilledButton, '광고 후 상세 해석 보기')
-      : find.byType(RewardGate);
+  // 인연 상세도 이제 초롱의 RewardGate로 잠근다.
+  Finder gate(String feature) => find.byType(RewardGate);
 
   Future<void> mount(WidgetTester tester, String feature,
       {bool failUnlock = false}) async {
@@ -166,9 +165,7 @@ void main() {
         if (feature == Prefs.featureDetail ||
             feature == Prefs.featureRelation) {
           // Representative user interaction, twice before the disabled-button rebuild.
-          final button = feature == Prefs.featureRelation
-              ? gate(feature)
-              : find.widgetWithText(FilledButton, '광고 보고 열기');
+          final button = find.widgetWithText(FilledButton, '광고 보고 열기');
           await tester.ensureVisible(button);
           await tester.tap(button);
           await tester.tap(button);
@@ -184,17 +181,14 @@ void main() {
           expect(mock.methods.where((m) => m == 'showAdWithoutView'),
               hasLength(1));
           expect(Prefs.instance.isUnlocked(feature, date), isFalse);
-          if (feature == Prefs.featureRelation) {
-            expect(
-                tester
-                    .widget<FilledButton>(
-                        find.widgetWithText(FilledButton, '광고 확인 중'))
-                    .onPressed,
-                isNull);
-          } else {
-            expect(tester.widget<RewardGate>(find.byType(RewardGate)).loading,
-                isTrue);
-          }
+          expect(tester.widget<RewardGate>(find.byType(RewardGate)).loading,
+              isTrue);
+          expect(
+              tester
+                  .widget<FilledButton>(
+                      find.widgetWithText(FilledButton, '광고 확인 중'))
+                  .onPressed,
+              isNull);
           if (outcome == 'earned') {
             await mock.event(id!, 'onRewardedAdUserEarnedReward',
                 {'rewardItem': RewardItem(1, 'test')});
@@ -237,14 +231,9 @@ void main() {
         expect(find.text(RewardGate.loadFailMessage),
             unavailable ? findsOneWidget : findsNothing);
         if (!unlocked) {
-          if (feature == Prefs.featureRelation) {
-            expect(tester.widget<FilledButton>(gate(feature)).onPressed,
-                isNotNull);
-            expect(find.text('광고 확인 중'), findsNothing);
-          } else {
-            expect(tester.widget<RewardGate>(find.byType(RewardGate)).loading,
-                isFalse);
-          }
+          expect(tester.widget<RewardGate>(find.byType(RewardGate)).loading,
+              isFalse);
+          expect(find.text('광고 확인 중'), findsNothing);
         }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
