@@ -24,8 +24,9 @@ import 'package:neowana/data/saju.dart';
 /// - **절기 시각**: 2024년 입춘 17시 27분 KST, 2025년 2월 3일 23시 10분 KST 등
 ///   국내에 널리 공표된 값과 일치하는지로 UTC+8 → KST 보정을 확인한다.
 void main() {
-  SajuChart chart(int y, int m, int d, [int? hour]) =>
-      SajuChart.compute(birth: DateTime(y, m, d), birthHour: hour);
+  SajuChart chart(int y, int m, int d, [int? hour, int? minute]) =>
+      SajuChart.compute(
+          birth: DateTime(y, m, d), birthHour: hour, birthMinute: minute);
 
   group('일주 — 외부 기준일', () {
     // 시간을 모르면 정오 기준이라 야자시가 끼어들지 않는다.
@@ -200,29 +201,50 @@ void main() {
       }
     });
 
-    test('시지가 두 시간 단위로 끊기고 자시는 23시에 시작한다', () {
-      expect(chart(2024, 6, 15, 23).hour!.zhi.hanja, '子');
+    test('시지는 30분 늦춘 두 시간 단위로 끊기고 자시는 23시 30분에 시작한다', () {
+      // 한국 표준시(동경 135도)를 동경 127.5도 시각으로 옮기면 30분이 빠진다.
+      expect(chart(2024, 6, 15, 23, 30).hour!.zhi.hanja, '子');
+      expect(chart(2024, 6, 15, 23, 29).hour!.zhi.hanja, '亥');
+      expect(chart(2024, 6, 15, 23).hour!.zhi.hanja, '亥');
       expect(chart(2024, 6, 15, 0).hour!.zhi.hanja, '子');
-      expect(chart(2024, 6, 15, 1).hour!.zhi.hanja, '丑');
-      expect(chart(2024, 6, 15, 3).hour!.zhi.hanja, '寅');
+      expect(chart(2024, 6, 15, 1, 29).hour!.zhi.hanja, '子');
+      expect(chart(2024, 6, 15, 1, 30).hour!.zhi.hanja, '丑');
+      expect(chart(2024, 6, 15, 3, 30).hour!.zhi.hanja, '寅');
       expect(chart(2024, 6, 15, 12).hour!.zhi.hanja, '午');
       expect(chart(2024, 6, 15, 22).hour!.zhi.hanja, '亥');
+      expect(chart(2024, 6, 15, 9).solarShift, 30);
+      expect(chart(2024, 6, 15, 9, 3).solarTime, DateTime.utc(2024, 6, 15, 8, 33));
     });
 
-    test('23시 출생은 다음 날 일주를 쓴다', () {
-      final at22 = chart(2024, 6, 15, 22);
+    test('9시 3분 출생은 진시다 (국내 만세력과 같은 기준)', () {
+      // 벤치마크한 국내 서비스가 1986-07-21 09:03을 壬辰시로 낸다.
+      final c = chart(1986, 7, 21, 9, 3);
+      expect(c.hour!.hanja, '壬辰');
+      expect(c.sajuHour, SajuHour.jin);
+      expect(sajuHourAt(DateTime(1986, 7, 21), 9, 3), SajuHour.jin);
+      expect(sajuHourAt(DateTime(1986, 7, 21), 9, 30), SajuHour.sa);
+    });
+
+    test('밤 11시 30분 이후 출생은 다음 날 일주를 쓴다', () {
       final at23 = chart(2024, 6, 15, 23);
+      final at2330 = chart(2024, 6, 15, 23, 30);
       final nextDay = chart(2024, 6, 16, 12);
 
-      expect(at22.day, chart(2024, 6, 15, 12).day);
-      expect(at23.day, nextDay.day);
-      expect(at23.lateNightHour, isTrue);
-      expect(at22.lateNightHour, isFalse);
+      expect(at23.day, chart(2024, 6, 15, 12).day);
+      expect(at2330.day, nextDay.day);
+      expect(at2330.lateNightHour, isTrue);
+      expect(at2330.lateNightNote, contains('30분 당기면'));
+      expect(at23.lateNightHour, isFalse);
+      expect(at23.lateNightNote, isNull);
+      // 0시 15분은 보정하면 전날 23시 45분이지만 일주는 그날 그대로다.
+      final at0015 = chart(2024, 6, 16, 0, 15);
+      expect(at0015.day, nextDay.day);
+      expect(at0015.lateNightHour, isFalse);
     });
 
-    test('lunar 자체 기준값과 맞는다 (1988-02-15 23시)', () {
-      // lunar 패키지의 八字2 테스트가 유파1로 辛丑 / 戊子를 낸다.
-      final c = chart(1988, 2, 15, 23);
+    test('lunar 자체 기준값과 맞는다 (1988-02-15 23시 = 보정 전 23시 30분)', () {
+      // lunar 패키지의 八字2 테스트가 유파1로 辛丑 / 戊子를 낸다(보정 없는 23시).
+      final c = chart(1988, 2, 15, 23, 30);
       expect(c.day.hanja, '辛丑');
       expect(c.hour!.hanja, '戊子');
       expect(c.year.hanja, '戊辰');
@@ -236,6 +258,34 @@ void main() {
       expect(unknown.lateNightHour, isFalse);
       expect(unknown.day, chart(2024, 6, 15, 12).day);
       expect(unknown.pillars.length, 3);
+    });
+  });
+
+  group('서머타임', () {
+    test('서머타임 기간은 오프셋이 한 시간 크다', () {
+      // 서울 시간대 기기에서 DateTime()은 서머타임 틈의 시각을 옮겨 버린다.
+      expect(koreaOffsetMinutes(DateTime.utc(1987, 5, 10, 2)), 540);
+      expect(koreaOffsetMinutes(DateTime.utc(1987, 5, 10, 3)), 600);
+      expect(koreaOffsetMinutes(DateTime.utc(1987, 10, 11, 1)), 600);
+      expect(koreaOffsetMinutes(DateTime.utc(1987, 10, 11, 2)), 540);
+      expect(koreaOffsetMinutes(DateTime.utc(1988, 7, 1)), 600);
+      expect(koreaOffsetMinutes(DateTime.utc(1989, 7, 1)), 540);
+      expect(koreaOffsetMinutes(DateTime.utc(1958, 7, 1)), 570);
+      expect(koreaOffsetMinutes(DateTime.utc(1950, 7, 1)), 600);
+    });
+
+    test('서머타임 출생은 한 시간 더 당겨 시주를 정한다', () {
+      // 1987-07-01 10:00(UTC+10) → 동경 127.5도 8시 30분 → 진시.
+      final dst = chart(1987, 7, 1, 10);
+      expect(dst.solarShift, 90);
+      expect(dst.shiftLabel, '1시간 30분');
+      expect(dst.sajuHour, SajuHour.jin);
+      // UTC+8:30 시기(서머타임 아님)는 보정이 없다.
+      final half = chart(1958, 1, 10, 9, 10);
+      expect(half.solarShift, 0);
+      expect(half.sajuHour, SajuHour.sa);
+      // UTC+8:30 시기의 서머타임은 한 시간.
+      expect(chart(1958, 7, 10, 9, 10).sajuHour, SajuHour.jin);
     });
   });
 

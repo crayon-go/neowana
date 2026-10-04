@@ -13,8 +13,12 @@
 /// 베이징 시간으로 옮겨서 넘긴다. 이 보정을 빼면 절기 경계 1시간 안에 태어난
 /// 사람의 연주·월주가 통째로 틀린다.
 ///
-/// 반대로 일주·시주는 **적어 낸 벽시계 시각 그대로** 쓴다(경도 보정 미적용).
-/// 네이버 만세력을 포함한 국내 다수 관행과 같은 기준이다.
+/// 일주·시주는 **동경 127.5도의 평균태양시**로 옮겨서 쓴다. 한국 표준시는
+/// 동경 135도 기준이라 한반도의 해보다 약 30분 빠르다. 국내 명리 관행대로
+/// 시진 경계를 30분 늦춰 보는 것과 같다(자시 23:30~01:30, 축시 01:30~03:30 …).
+/// 표준시가 UTC+8:30이던 시기(1908~1911, 1954~1961)는 보정이 없고, 서머타임
+/// 기간(1948~1951, 1955~1960, 1987~1988)은 한 시간을 더 당긴다. 출생지 경도·
+/// 균시차는 보정하지 않는다.
 library;
 
 import 'package:lunar/lunar.dart' as lc;
@@ -157,6 +161,8 @@ class SajuChart {
     required this.day,
     required this.hour,
     required this.solarBirth,
+    this.solarTime,
+    this.solarShift = 0,
     required this.hourKnown,
     required this.lateNightHour,
   });
@@ -171,9 +177,33 @@ class SajuChart {
   /// 음력으로 입력했다면 변환된 양력 생일. 양력 입력이면 입력값 그대로.
   final DateTime solarBirth;
 
+  /// 시주를 정한 시각(동경 127.5도 기준). 시간을 모르면 null.
+  final DateTime? solarTime;
+
+  /// 벽시계에서 당긴 분(지금 표준시면 30). 시간을 모르면 0.
+  final int solarShift;
+
+  /// 화면에 밝히는 보정 문구의 앞부분. 예: '30분 당긴', '1시간 30분 당긴'.
+  String get shiftLabel {
+    final h = solarShift ~/ 60;
+    final m = solarShift % 60;
+    return [if (h > 0) '$h시간', if (m > 0) '$m분'].join(' ');
+  }
+
+  /// 일주가 다음 날로 넘어가는 출생을 한 줄로 밝힌다. 해당하지 않으면 null.
+  String? get lateNightNote {
+    if (!lateNightHour) return null;
+    return solarShift == 0
+        ? '밤 11시대(자시) 출생은 다음 날 일주로 계산해요.'
+        : '태어난 시각을 $shiftLabel 당기면 밤 11시대(자시)라 다음 날 일주로 계산해요.';
+  }
+
   final bool hourKnown;
 
-  /// 23시대 출생. 유파에 따라 일주가 갈리는 구간이라 화면에서 밝혀야 한다.
+  /// 시주의 시진. 시간을 모르면 null.
+  SajuHour? get sajuHour => hour == null ? null : SajuHour.values[hour!.zhi.index];
+
+  /// 보정한 시각으로 23시대 출생. 유파에 따라 일주가 갈리는 구간이라 화면에서 밝혀야 한다.
   final bool lateNightHour;
 
   /// 일간이 곧 '나 자신'이다. 해설의 중심축.
@@ -212,7 +242,9 @@ class SajuChart {
     // 시간을 모르면 정오로 본다. 자정·23시 경계에서 멀어 일주가 흔들리지 않고
     // 절기 경계에 걸릴 확률도 가장 낮다.
     final hour = birthHour ?? 12;
-    final local = DateTime(
+    // 벽시계 값을 UTC 그릇에 담는다. 기기 시간대가 서울이면 DateTime()이
+    // 서머타임 틈의 시각을 한 시간 옮기고, 빼기도 전환을 건너며 어긋난다.
+    final local = DateTime.utc(
       birth.year,
       birth.month,
       birth.day,
@@ -220,8 +252,9 @@ class SajuChart {
       birthMinute ?? 0,
     );
 
-    // 일주·시주 — 적어 낸 벽시계 시각 그대로.
-    final localLunar = _lunarOf(local);
+    // 일주·시주 — 동경 127.5도의 해 시각. 시간을 모르면 정오 그대로 둔다.
+    final solar = birthHour == null ? local : solarTimeOf(local);
+    final localLunar = _lunarOf(solar);
 
     // 연주·월주 — 절기 비교를 위해 베이징 시간으로 옮긴다.
     final beijing = local.subtract(
@@ -237,8 +270,12 @@ class SajuChart {
           ? null
           : Pillar.ofGanZhi(localLunar.getTimeInGanZhi()),
       solarBirth: birth,
+      solarTime: birthHour == null ? null : solar,
+      solarShift: local.difference(solar).inMinutes,
       hourKnown: birthHour != null,
-      lateNightHour: birthHour == 23,
+      // 보정해서 전날 밤이 된 0시대 출생은 일주가 적어 낸 날 그대로라 넣지 않는다.
+      lateNightHour:
+          birthHour != null && solar.hour == 23 && solar.day == local.day,
     );
   }
 
@@ -255,13 +292,69 @@ class SajuChart {
 /// 음력으로 입력한 생일을 양력으로 바꾼다. 양력이면 그대로 돌려준다.
 DateTime solarBirthOf(Profile profile) => profile.solarBirth;
 
-/// 한국 표준시의 UTC 오프셋(분).
+/// 한국 벽시계의 UTC 오프셋(분). 서머타임을 포함한다.
 ///
-/// 1954-03-21 ~ 1961-08-09 사이 한국은 UTC+8:30을 썼다. 이 구간에 태어난
-/// 사람의 절기 비교를 30분 틀리게 하지 않으려면 필요하다.
+/// IANA tz 데이터베이스(Asia/Seoul)의 전환 기록을 옮겨 적었다. 각 항목은 그
+/// 오프셋이 시작되는 벽시계 시각이다. 서머타임이 끝나며 한 시간이 겹치는
+/// 구간은 표준시로 본다(어느 쪽이든 시진·절기가 갈리는 일은 드물다).
 int koreaOffsetMinutes(DateTime local) {
-  final halfHourEra =
-      !local.isBefore(DateTime(1954, 3, 21)) &&
-      local.isBefore(DateTime(1961, 8, 10));
-  return halfHourEra ? 510 : 540;
+  final t = DateTime.utc(
+    local.year,
+    local.month,
+    local.day,
+    local.hour,
+    local.minute,
+  );
+  var offset = 507; // 1908년 이전: 서울 평균태양시
+  for (final (start, minutes) in _koreaOffsets) {
+    if (t.isBefore(start)) break;
+    offset = minutes;
+  }
+  return offset;
 }
+
+final _koreaOffsets = <(DateTime, int)>[
+  (DateTime.utc(1908, 4, 1), 510),
+  (DateTime.utc(1912, 1, 1), 540),
+  (DateTime.utc(1948, 6, 1, 1), 600),
+  (DateTime.utc(1948, 9, 12, 23), 540),
+  (DateTime.utc(1949, 4, 3, 1), 600),
+  (DateTime.utc(1949, 9, 10, 23), 540),
+  (DateTime.utc(1950, 4, 1, 1), 600),
+  (DateTime.utc(1950, 9, 9, 23), 540),
+  (DateTime.utc(1951, 5, 6, 1), 600),
+  (DateTime.utc(1951, 9, 8, 23), 540),
+  (DateTime.utc(1954, 3, 21), 510),
+  (DateTime.utc(1955, 5, 5, 1), 570),
+  (DateTime.utc(1955, 9, 8, 23), 510),
+  (DateTime.utc(1956, 5, 20, 1), 570),
+  (DateTime.utc(1956, 9, 29, 23), 510),
+  (DateTime.utc(1957, 5, 5, 1), 570),
+  (DateTime.utc(1957, 9, 21, 23), 510),
+  (DateTime.utc(1958, 5, 4, 1), 570),
+  (DateTime.utc(1958, 9, 20, 23), 510),
+  (DateTime.utc(1959, 5, 3, 1), 570),
+  (DateTime.utc(1959, 9, 19, 23), 510),
+  (DateTime.utc(1960, 5, 1, 1), 570),
+  (DateTime.utc(1960, 9, 17, 23), 510),
+  (DateTime.utc(1961, 8, 10), 540),
+  (DateTime.utc(1987, 5, 10, 3), 600),
+  (DateTime.utc(1987, 10, 11, 2), 540),
+  (DateTime.utc(1988, 5, 8, 3), 600),
+  (DateTime.utc(1988, 10, 9, 2), 540),
+];
+
+/// 동경 127.5도(UTC+8:30)의 평균태양시. 지금의 한국 표준시면 30분을 뺀다.
+/// 벽시계 값을 UTC 그릇에 담아 돌려준다(시간대 계산이 끼어들지 않게).
+DateTime solarTimeOf(DateTime local) => DateTime.utc(
+  local.year,
+  local.month,
+  local.day,
+  local.hour,
+  local.minute,
+).subtract(Duration(minutes: koreaOffsetMinutes(local) - 510));
+
+/// 벽시계 시각이 속한 시진(보정 후). [date]는 양력 생일 — 시대마다 보정 폭이 다르다.
+SajuHour sajuHourAt(DateTime date, int hour, [int minute = 0]) => SajuHour.of(
+  solarTimeOf(DateTime.utc(date.year, date.month, date.day, hour, minute)).hour,
+);

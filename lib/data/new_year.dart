@@ -241,7 +241,7 @@ NewYearFortune newYearFortuneOf(Profile profile, int year) {
     birth: profile.solarBirth,
     date: DateTime(year),
     category: 'newyear|$category',
-    hourBlock: profile.sajuHour?.index,
+    hourBlock: profile.hourSeedBlock,
   );
 
   final god = TenGod.of(me, pillar.gan);

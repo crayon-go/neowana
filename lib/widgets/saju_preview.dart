@@ -307,9 +307,9 @@ class BirthConfirmSheet extends StatelessWidget {
             ),
             const SizedBox(height: Sp.lg),
             SajuPillarStrip(chart: chart),
-            if (chart.lateNightHour) ...[
+            if (chart.lateNightNote case final note?) ...[
               const SizedBox(height: Sp.sm),
-              const Footnote('밤 11시대 출생은 다음 날 일주로 계산해요.'),
+              Footnote(note),
             ],
             const SizedBox(height: Sp.xxl),
             FilledButton(

@@ -62,7 +62,7 @@ void main() {
           name: alice.name,
           birth: alice.birth,
           gender: alice.gender,
-          birthHour: 21,
+          birthHour: 22, // 30분 보정하면 21시 30분, 해시
         ),
         today,
       );

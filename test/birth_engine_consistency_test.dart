@@ -56,14 +56,18 @@ void main() {
   });
 
   test('Saju preserves midnight vs late night and rejects invalid hour', () {
-    Profile at(int hour) => Profile(
+    Profile at(int hour, [int? minute]) => Profile(
         name: '',
         birth: DateTime(2024, 6, 1),
         gender: Gender.unspecified,
-        birthHour: hour);
+        birthHour: hour,
+        birthMinute: minute);
     expect(SajuChart.of(at(0)).lateNightHour, isFalse);
-    expect(SajuChart.of(at(23)).lateNightHour, isTrue);
-    expect(SajuChart.of(at(0)).day, isNot(SajuChart.of(at(23)).day));
+    // 30분 보정: 23시는 해시(그날 일주), 23시 30분부터 자시(다음 날 일주).
+    expect(SajuChart.of(at(23)).lateNightHour, isFalse);
+    expect(SajuChart.of(at(23, 30)).lateNightHour, isTrue);
+    expect(SajuChart.of(at(0)).day, isNot(SajuChart.of(at(23, 30)).day));
+    expect(SajuChart.of(at(0)).day, SajuChart.of(at(23)).day);
     expect(() => SajuChart.of(at(24)), throwsRangeError);
     for (final year in [1, 1338, 1592, 9999]) {
       final p = Profile(

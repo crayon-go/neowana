@@ -216,5 +216,30 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
     });
+
+    testWidgets('시주 보정을 화면에 밝힌다: 9시 3분은 진시, 8시 33분으로 계산', (tester) async {
+      tester.view
+        ..physicalSize = const Size(1080, 2400)
+        ..devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+      final profile = Profile(
+        name: '하늘',
+        birth: DateTime(1986, 7, 21),
+        gender: Gender.unspecified,
+        birthHour: 9,
+        birthMinute: 3,
+      );
+      expect(profile.sajuHour, SajuHour.jin);
+      // 운세 시드는 보정 전 칸(사시) 그대로라 오늘 운세가 바뀌지 않는다.
+      expect(profile.hourSeedBlock, SajuHour.sa.index);
+      await open(tester, profile);
+      expect(find.textContaining('9시 3분 (진시)'), findsOneWidget);
+      final note = find.text('입력한 9시 3분을 30분 당긴 8시 33분으로 시주를 정했어요.');
+      await reveal(tester, note);
+      expect(note, findsOneWidget);
+      expect(find.textContaining('동경 127.5도'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
   });
 }

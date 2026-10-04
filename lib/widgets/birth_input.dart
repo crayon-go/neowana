@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../core/today.dart';
 import '../data/birth_date.dart';
 import '../data/profile.dart';
+import '../data/saju.dart' show koreaOffsetMinutes, sajuHourAt;
 import 'ui.dart';
 
 /// Shared draft; nothing is normalized or persisted until the form saves it.
@@ -40,8 +41,25 @@ class BirthInputController extends ChangeNotifier {
           birthTimeNeedsReview: needsReview,
         );
 
+  /// 양력 생일. 아직 없거나 날짜가 잘못됐으면 null.
+  DateTime? get solarDate {
+    try {
+      return profile()?.solarBirth;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// 고른 시각의 시진(보정 후). 생일 전이면 지금의 표준시로 본다.
+  SajuHour? get sajuHour => hour == null
+      ? null
+      : sajuHourAt(solarDate ?? _standardEra, hour!, minute ?? 0);
+
   void changed() => notifyListeners();
 }
+
+/// 보정 폭이 지금(30분)과 같은 아무 날.
+final _standardEra = DateTime(2000);
 
 class BirthInputFields extends StatelessWidget {
   const BirthInputFields({super.key, required this.controller});
@@ -91,7 +109,11 @@ class BirthInputFields extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       builder: (_) =>
-          _TimeSheet(hour: controller.hour, minute: controller.minute),
+          _TimeSheet(
+            hour: controller.hour,
+            minute: controller.minute,
+            date: controller.solarDate,
+          ),
     );
     if (!context.mounted || picked == null) return;
     // (-1, -1)은 '모름'.
@@ -155,7 +177,7 @@ class BirthInputFields extends StatelessWidget {
             text: c.hour == null
                 ? '모름'
                 : '${c.minute == null ? '${c.hour}시' : '${c.hour}시 ${c.minute}분'}'
-                      ' · ${SajuHour.of(c.hour!).label}',
+                      ' · ${c.sajuHour!.label}',
             placeholder: c.hour == null,
             onTap: () => _pickHour(context),
           ),
@@ -167,7 +189,9 @@ class BirthInputFields extends StatelessWidget {
             const SizedBox(height: Sp.xs),
           ],
           const Footnote(
-            '분까지 넣으면 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. 모르면 모름을 선택해 주세요.',
+            '한국 표준시는 해보다 30분 빨라서 시주는 30분 늦춰 나눠요(9시 30분부터 사시). '
+            '분까지 넣으면 경계 근처나 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. '
+            '모르면 모름을 선택해 주세요.',
           ),
         ],
       );
@@ -177,9 +201,12 @@ class BirthInputFields extends StatelessWidget {
 
 /// 시·분 휠. 닫을 때 (시, 분)을, '모름'이면 (-1, -1)을 돌려준다.
 class _TimeSheet extends StatefulWidget {
-  const _TimeSheet({this.hour, this.minute});
+  const _TimeSheet({this.hour, this.minute, this.date});
   final int? hour;
   final int? minute;
+
+  /// 양력 생일. 시대마다 보정 폭이 달라 시진을 고를 때 쓴다.
+  final DateTime? date;
 
   @override
   State<_TimeSheet> createState() => _TimeSheetState();
@@ -192,7 +219,11 @@ class _TimeSheetState extends State<_TimeSheet> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final block = SajuHour.of(_hour);
+    final date = widget.date ?? _standardEra;
+    final block = sajuHourAt(date, _hour, _minute);
+    final at = DateTime(date.year, date.month, date.day, _hour, _minute);
+    // 범위 글은 지금 표준시 기준이라, 보정 폭이 다른 시대에는 이름만 보인다.
+    final range = koreaOffsetMinutes(at) == 540 ? '(${block.range})' : '';
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(Sp.page, Sp.xl, Sp.page, Sp.lg),
@@ -203,7 +234,7 @@ class _TimeSheetState extends State<_TimeSheet> {
             Text('태어난 시간', style: t.titleMedium),
             const SizedBox(height: Sp.xs),
             Text(
-              '$_hour시 $_minute분 · ${block.label}(${block.range})',
+              '$_hour시 $_minute분 · ${block.label}$range',
               style: t.bodyMedium,
             ),
             const SizedBox(height: Sp.md),

@@ -22,7 +22,7 @@ class FortuneEngine {
         birth: profile.solarBirth,
         date: date,
         category: category,
-        hourBlock: profile.sajuHour?.index,
+        hourBlock: profile.hourSeedBlock,
       );
 
   DailyFortune generate(Profile profile, DateTime date) {

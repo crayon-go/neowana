@@ -1,5 +1,6 @@
 import '../core/today.dart';
 import 'birth_date.dart';
+import 'saju.dart' show sajuHourAt;
 
 /// 입력한 달력과 원시 생일을 보존하는 프로필.
 class Profile {
@@ -32,8 +33,23 @@ class Profile {
   /// 태어난 시(0~23). 모르는 경우 null — 사주에서 '시 모름'은 흔한 케이스다.
   final int? birthHour;
 
-  /// 태어난 시간이 속한 시진. 모르면 null.
-  SajuHour? get sajuHour => birthHour == null ? null : SajuHour.of(birthHour!);
+  /// 태어난 시간이 속한 시진(동경 127.5도 보정 후, 시주와 같다). 모르면 null.
+  SajuHour? get sajuHour {
+    if (birthHour == null) return null;
+    DateTime date;
+    try {
+      date = solarBirth;
+    } on FormatException {
+      // 잘못된 음력 날짜도 화면에는 보여야 한다. 보정 폭은 입력한 해로 본다.
+      date = DateTime(birth.year, birth.month, birth.day);
+    }
+    return sajuHourAt(date, birthHour!, birthMinute ?? 0);
+  }
+
+  /// 운세 시드 전용: 보정 전 벽시계 시각의 두 시간 칸. 시주 보정을 바꿔도
+  /// 사용자의 오늘 운세·타로·신년운세가 바뀌지 않게 따로 둔다.
+  int? get hourSeedBlock =>
+      birthHour == null ? null : SajuHour.of(birthHour!).index;
 
   /// 태어난 분(0~59). 시만 알고 분을 모르면 null이고 정시로 계산한다.
   final int? birthMinute;
@@ -158,28 +174,30 @@ enum Gender {
 ///
 /// 시주는 시진으로 정해진다. 분은 절기 경계의 연주·월주에만 영향을 준다.
 enum SajuHour {
-  ja('자시', '밤 11시 ~ 새벽 1시', 23),
-  chuk('축시', '새벽 1시 ~ 3시', 1),
-  inn('인시', '새벽 3시 ~ 5시', 3),
-  myo('묘시', '아침 5시 ~ 7시', 5),
-  jin('진시', '아침 7시 ~ 9시', 7),
-  sa('사시', '오전 9시 ~ 11시', 9),
-  oh('오시', '낮 11시 ~ 오후 1시', 11),
-  mi('미시', '오후 1시 ~ 3시', 13),
-  sin('신시', '오후 3시 ~ 5시', 15),
-  yu('유시', '저녁 5시 ~ 7시', 17),
-  sul('술시', '저녁 7시 ~ 9시', 19),
-  hae('해시', '밤 9시 ~ 11시', 21);
+  ja('자시', '밤 11시 30분 ~ 새벽 1시 30분', 23),
+  chuk('축시', '새벽 1시 30분 ~ 3시 30분', 1),
+  inn('인시', '새벽 3시 30분 ~ 5시 30분', 3),
+  myo('묘시', '아침 5시 30분 ~ 7시 30분', 5),
+  jin('진시', '아침 7시 30분 ~ 9시 30분', 7),
+  sa('사시', '오전 9시 30분 ~ 11시 30분', 9),
+  oh('오시', '낮 11시 30분 ~ 오후 1시 30분', 11),
+  mi('미시', '오후 1시 30분 ~ 3시 30분', 13),
+  sin('신시', '오후 3시 30분 ~ 5시 30분', 15),
+  yu('유시', '저녁 5시 30분 ~ 7시 30분', 17),
+  sul('술시', '저녁 7시 30분 ~ 9시 30분', 19),
+  hae('해시', '밤 9시 30분 ~ 11시 30분', 21);
 
   const SajuHour(this.label, this.range, this.startHour);
 
   final String label;
+
+  /// 지금 한국 표준시로 본 범위(30분 보정). 1954~1961년·서머타임 출생은 다르다.
   final String range;
 
-  /// 이 시진이 시작되는 시(0~23)
+  /// 이 시진이 시작되는 시(0~23), 보정한 시각 기준.
   final int startHour;
 
-  /// 자시가 23시에 시작하므로 한 시간 밀어서 나눈다.
+  /// 보정한 시각의 시(0~23)를 시진으로. 자시가 23시에 시작하므로 한 시간 밀어서 나눈다.
   static SajuHour of(int hour) {
     RangeError.checkValueInInterval(hour, 0, 23, 'hour');
     return values[((hour + 1) % 24) ~/ 2];

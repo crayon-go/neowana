@@ -171,11 +171,13 @@ void main() {
 
     final birth = birthOf(tester);
     birth.hour = 23;
+    birth.minute = 40;
     birth.changed();
     await tester.pumpAndSettle();
     await tapSave(tester, '저장하기');
     expect(find.byType(BirthConfirmSheet), findsOneWidget);
-    expect(find.text('밤 11시대 출생은 다음 날 일주로 계산해요.'), findsOneWidget);
+    expect(find.text('태어난 시각을 30분 당기면 밤 11시대(자시)라 다음 날 일주로 계산해요.'),
+        findsOneWidget);
     await tester.tap(find.text('맞아요, 저장할게요'));
     await tester.pumpAndSettle();
     expect(saves.length, 2);

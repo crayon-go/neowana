@@ -174,7 +174,8 @@ void main() {
     }
 
     final field = find.byType(TappableField).last;
-    expect(find.text('23시 · 자시'), findsOneWidget);
+    // 30분 보정: 23시는 해시, 0시 5분은 자시.
+    expect(find.text('23시 · 해시'), findsOneWidget);
     await tester.tap(field);
     await tester.pumpAndSettle();
     await pick(0, 5);

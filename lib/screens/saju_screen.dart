@@ -159,7 +159,7 @@ class SajuScreen extends StatelessWidget {
                   _NextSteps(profile: profile),
                   const SizedBox(height: Sp.section),
 
-                  _NoticeCard(chart: chart),
+                  _NoticeCard(chart: chart, profile: profile),
                 ],
               ),
             ),
@@ -607,9 +607,10 @@ class _OhaengBars extends StatelessWidget {
 /// 명리 실무에서 갈리는 지점을 침묵하면 "틀렸다"는 항의를 받는다.
 /// 무엇을 기준으로 삼았는지 밝히는 것이 별 하나 리뷰에 대한 방어다.
 class _NoticeCard extends StatelessWidget {
-  const _NoticeCard({required this.chart});
+  const _NoticeCard({required this.chart, required this.profile});
 
   final SajuChart chart;
+  final Profile profile;
 
   @override
   Widget build(BuildContext context) {
@@ -618,10 +619,16 @@ class _NoticeCard extends StatelessWidget {
       '연주와 월주는 절기(節氣)를 기준으로 바뀝니다. 생일이 입춘(2월 4일경) 전이면 '
           '사주에서는 앞 해의 간지를 씁니다. 그래서 양력 연도 기준 띠와 다를 수 있습니다.',
       if (chart.lateNightHour)
-        '밤 11시대 출생은 기준에 따라 일주가 갈립니다. 이 앱은 밤 11시부터 다음 날 '
+        '밤 11시대(자시) 출생은 기준에 따라 일주가 갈립니다. 이 앱은 자시부터 다음 날 '
             '일주로 계산합니다. 다른 기준의 만세력과 하루 차이가 날 수 있습니다.',
-      '한국 표준시를 기준으로 하며 출생지 경도·균시차는 보정하지 않습니다. '
-          '입력한 시의 0분으로 계산하므로 절기 경계에서는 정확한 분에 따라 결과가 달라질 수 있습니다.',
+      '한국 표준시는 동경 135도 기준이라 실제 해보다 약 30분 빠릅니다. 그래서 일주·시주는 '
+          '동경 127.5도 기준 시각으로 계산합니다(지금은 30분, 1954~1961년은 보정 없음, '
+          '서머타임 기간은 한 시간 더 당김). 출생지별 경도·균시차는 보정하지 않습니다.',
+      if (chart.solarTime case final t? when chart.solarShift > 0)
+        '입력한 ${profile.birthTimeLabel}${josa(profile.birthTimeLabel!, '을', '를')} ${chart.shiftLabel} 당긴 '
+            '${t.hour}시 ${t.minute}분으로 시주를 정했어요.',
+      if (chart.hourKnown && profile.birthMinute == null)
+        '분을 모르면 정시(0분)로 계산합니다. 경계 근처라면 분까지 넣어 주세요.',
       if (!chart.hourKnown) '시간 모름은 정오를 기준으로 계산하며 시주는 표시하지 않습니다.',
       '사주 해설은 오락 목적의 창작 콘텐츠이며 어떠한 사실도 예측하거나 '
           '보장하지 않습니다.',

@@ -58,7 +58,7 @@ class _TarotScreenState extends State<TarotScreen> {
       birth: widget.profile.solarBirth,
       date: _today,
       category: 'tarot',
-      hourBlock: widget.profile.sajuHour?.index,
+      hourBlock: widget.profile.hourSeedBlock,
     );
 
     // 같은 카드가 두 번 나오면 신뢰가 깨진다. 인덱스를 섞어서 앞 3개만 쓴다.
