@@ -19,6 +19,7 @@ import '../widgets/birth_input.dart';
 import '../widgets/mascot.dart';
 import '../widgets/reward_gate.dart';
 import '../widgets/share_card.dart';
+import '../widgets/score_limits.dart';
 import '../widgets/ui.dart';
 import 'challenge_screen.dart';
 import 'group_compat_screen.dart';
@@ -582,7 +583,9 @@ class CompatReasonCard extends StatelessWidget {
                   CompatFactorRow(factor: f),
                 ],
                 const Divider(),
-                const SizedBox(height: Sp.sm),
+                const SizedBox(height: Sp.md),
+                const ScoreLimits(lines: compatScoreLimits),
+                const SizedBox(height: Sp.md),
                 Footnote(keepWords(
                   '기본 $compatBaseScore점에 위 항목을 더하고 빼며, '
                   '표시 점수는 $compatMinScore~$compatMaxScore점 범위로 제한해요. '

@@ -17,6 +17,7 @@ import '../data/score_reason.dart';
 import '../widgets/banner_ad_slot.dart';
 import '../widgets/mascot.dart';
 import '../widgets/reward_gate.dart';
+import '../widgets/score_limits.dart';
 import '../widgets/ui.dart';
 import 'compat_screen.dart';
 import 'saju_screen.dart';
@@ -373,6 +374,8 @@ class _ReasonSection extends StatelessWidget {
                 ],
                 const SizedBox(height: Sp.xs),
                 _TierScale(current: FortuneTier.of(fortune.total)),
+                const SizedBox(height: Sp.lg),
+                const ScoreLimits(lines: fortuneScoreLimits),
                 const SizedBox(height: Sp.md),
                 Footnote(keepWords('타고난 사주 풀이는 \'내 사주\'에서 따로 볼 수 있어요. '
                     '운세는 재미로 보는 창작 콘텐츠예요.')),

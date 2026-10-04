@@ -126,7 +126,7 @@ void main() {
         expect(line, isNot(contains('사주')));
         expect(line, isNot(contains('일진')));
       }
-      for (final m in fortuneScoreMethod) {
+      for (final m in [...fortuneScoreMethod, ...fortuneScoreLimits]) {
         expect(m, isNot(contains('사주')));
         expect(m, isNot(contains('일진')));
       }
@@ -200,6 +200,10 @@ void main() {
         await tester.tap(find.text('점수는 어떻게 정해지나요?'));
         await tester.pumpAndSettle();
         expect(method.hitTestable(), findsOneWidget);
+        await reveal(tester, find.text('점수가 말해 주지 않는 것'));
+        for (final line in fortuneScoreLimits) {
+          await reveal(tester, find.text(keepWords('• $line')));
+        }
         for (final tier in FortuneTier.values) {
           expect(find.text(tier.label), findsWidgets);
         }
@@ -271,6 +275,10 @@ void main() {
         for (final f in r.factors) {
           await reveal(tester, find.text(f.text));
           expect(find.text(f.label), findsWidgets);
+        }
+        await reveal(tester, find.text('점수가 말해 주지 않는 것'));
+        for (final line in compatScoreLimits) {
+          await reveal(tester, find.text(keepWords('• $line')));
         }
 
         final yeoni = find.text(keepWords(compatYeoniLines[r.tier]!));
