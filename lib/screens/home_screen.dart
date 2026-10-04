@@ -411,6 +411,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   StaggerIn(index: 4, child: MascotSays(
                     key: const ValueKey('home-mascot'),
                     pose: _daonPoseOf(FortuneTier.of(_fortune.total)),
+                    // 앱을 켜고 처음 볼 때만 손을 흔들고 오늘의 표정으로 돌아온다.
+                    motion: MascotMotion.daonWave,
+                    motionOnce: 'home-wave',
+                    motionDelay: const Duration(milliseconds: 700),
                     text: homeMascotLine(
                       _fortune,
                       Seed.rng(

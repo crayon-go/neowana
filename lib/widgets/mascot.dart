@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'character_hop.dart' show HopSpec, SpriteFrame;
 import 'inyeon_sky.dart' show InyeonMotion;
 
 /// 그림을 읽을지. 테스트 전역에서 false(`test/flutter_test_config.dart`) —
@@ -69,30 +70,93 @@ enum MascotPose {
   String get asset => 'assets/mascot/$file.webp';
 }
 
+/// 한 번 움직이는 포즈. 포즈 그림을 영상 모델로 움직인 36컷(6x6)을 크로마키로
+/// 투명하게 뽑은 시트다. 첫 컷이 [pose] 그림과 겹치도록 [spec]으로 놓는다
+/// (비율은 그림 높이 기준).
+enum MascotMotion {
+  /// 홈 첫 인사: 손을 두 번 흔들고 살짝 뛴다.
+  daonWave(MascotPose.daonWave, HopSpec(1.1513, -0.2118, -0.1782)),
+
+  /// 잠금이 열릴 때: 열쇠를 들어 올리고 반짝. 막이 걷히는 동안만 보이므로 앞 20컷만 조금 빠르게.
+  chorongKey(MascotPose.chorongKey, HopSpec(1.2364, -0.2690, -0.2459),
+      frames: 20, fps: 13),
+
+  /// 궁합이 아주 좋을 때: 두 팔을 들고 폴짝, 까치가 곁을 난다.
+  yeoniCelebrate(MascotPose.yeoniCelebrate, HopSpec(1.2691, -0.2393, -0.2754));
+
+  const MascotMotion(this.pose, this.spec, {this.frames = 36, this.fps = 9});
+
+  final MascotPose pose;
+  final HopSpec spec;
+  final int frames;
+  final int fps;
+
+  String get asset => 'assets/sprites/mascot_${pose.file}.webp';
+
+  Duration get duration => Duration(milliseconds: 1000 * frames ~/ fps);
+
+  /// 끝 컷에서 정지 그림으로 넘어가는 시간. 끝 컷이 첫 컷과 조금 달라도 튀지 않는다.
+  static const settle = Duration(milliseconds: 220);
+
+  /// 움직일 자리가 곧 나타날 때 미리 읽어 둔다(열리는 순간 바로 움직이게).
+  Future<void> precache(BuildContext context) async {
+    if (!MascotArt.enabled || !InyeonMotion.enabledOf(context)) return;
+    try {
+      await precacheImage(AssetImage(asset), context);
+    } catch (_) {}
+  }
+}
+
 /// 포즈 그림 한 장. [idle]이면 움직임이 켜져 있을 때 천천히 둥실거린다.
+///
+/// [motion]이 있으면 나타날 때 그 움직임을 한 번 하고 [pose]로 돌아온다(움직임의
+/// 포즈와 [pose]가 달라도 된다 — 인사를 하고 오늘의 표정으로). [motionOnce]를 주면
+/// 같은 키는 앱을 켠 동안 한 번만 움직인다. 움직임이 꺼져 있으면 시트를 읽지도 않는다.
 class MascotImage extends StatefulWidget {
-  const MascotImage(this.pose, {super.key, required this.height, this.idle = false});
+  const MascotImage(
+    this.pose, {
+    super.key,
+    required this.height,
+    this.idle = false,
+    this.motion,
+    this.motionOnce,
+    this.motionDelay = const Duration(milliseconds: 300),
+  });
 
   final MascotPose pose;
   final double height;
   final bool idle;
+  final MascotMotion? motion;
+  final String? motionOnce;
+  final Duration motionDelay;
 
   /// 둥실 한 번(위→아래→위)의 길이와 높이.
   static const bobPeriod = Duration(milliseconds: 3200);
   static const bobHeight = 3.0;
+
+  static final _played = <String>{};
+
+  @visibleForTesting
+  static void debugResetPlayed() => _played.clear();
 
   @override
   State<MascotImage> createState() => _MascotImageState();
 }
 
 class _MascotImageState extends State<MascotImage>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   AnimationController? _bob;
+  AnimationController? _sheet;
+  bool _started = false;
+
+  /// 시트를 읽는 동안. 이때는 움직임의 첫 포즈로 서 있어야 시작할 때 그림이 튀지 않는다.
+  bool _waiting = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final moving = widget.idle && MascotArt.enabled && InyeonMotion.enabledOf(context);
+    final motionOn = MascotArt.enabled && InyeonMotion.enabledOf(context);
+    final moving = widget.idle && motionOn;
     if (moving && _bob == null) {
       _bob = AnimationController(vsync: this, duration: MascotImage.bobPeriod)
         ..repeat();
@@ -100,11 +164,47 @@ class _MascotImageState extends State<MascotImage>
       _bob!.dispose();
       _bob = null;
     }
+    final motion = widget.motion;
+    if (_started || motion == null || !motionOn) return;
+    _started = true;
+    final once = widget.motionOnce;
+    if (once != null && !MascotImage._played.add(once)) return;
+    _waiting = true;
+    _play(motion);
+  }
+
+  /// 시트를 미리 읽어 둔 뒤에 시작한다. 못 읽으면 조용히 정지 그림으로 둔다.
+  Future<void> _play(MascotMotion motion) async {
+    try {
+      await precacheImage(AssetImage(motion.asset), context);
+      await Future<void>.delayed(widget.motionDelay);
+    } catch (_) {
+      if (mounted) setState(() => _waiting = false);
+      return;
+    }
+    if (!mounted) return;
+    final sheet = AnimationController(
+      vsync: this,
+      duration: motion.duration + MascotMotion.settle,
+    );
+    sheet.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _sheet = null);
+        // 이번 프레임의 AnimatedBuilder가 구독을 풀고 난 뒤에 버린다.
+        WidgetsBinding.instance.addPostFrameCallback((_) => sheet.dispose());
+      }
+    });
+    setState(() {
+      _waiting = false;
+      _sheet = sheet;
+    });
+    sheet.forward();
   }
 
   @override
   void dispose() {
     _bob?.dispose();
+    _sheet?.dispose();
     super.dispose();
   }
 
@@ -112,8 +212,64 @@ class _MascotImageState extends State<MascotImage>
   Widget build(BuildContext context) {
     final size = Size(widget.height * widget.pose.aspect, widget.height);
     if (!MascotArt.enabled) return SizedBox.fromSize(size: size);
+    final motion = widget.motion;
+    if (_waiting && motion != null) {
+      return SizedBox.fromSize(
+        size: size,
+        child: Center(
+          child: _still(
+              Size(widget.height * motion.pose.aspect, widget.height),
+              motion.pose,
+              bob: false),
+        ),
+      );
+    }
+    final still = _still(size, widget.pose);
+    final sheet = _sheet;
+    if (sheet == null || motion == null) return still;
+    final h = widget.height;
+    final spec = motion.spec;
+    // 움직임 포즈와 정지 포즈의 폭이 다르면 가운데를 맞춘다.
+    final dx = (size.width - h * motion.pose.aspect) / 2;
+    final playMs = motion.duration.inMilliseconds;
+    final totalMs = playMs + MascotMotion.settle.inMilliseconds;
+    return AnimatedBuilder(
+      animation: sheet,
+      builder: (context, _) {
+        final ms = sheet.value * totalMs;
+        final index = (ms / playMs * motion.frames)
+            .floor()
+            .clamp(0, motion.frames - 1);
+        final settle = ((ms - playMs) / MascotMotion.settle.inMilliseconds)
+            .clamp(0.0, 1.0);
+        return SizedBox.fromSize(
+          size: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Opacity(opacity: settle, child: still),
+              Positioned(
+                left: dx + spec.left * h,
+                top: spec.top * h,
+                width: spec.scale * h,
+                height: spec.scale * h,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: 1 - settle,
+                    child: SpriteFrame(asset: motion.asset, index: index),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _still(Size size, MascotPose pose, {bool bob = true}) {
     final image = Image.asset(
-      widget.pose.asset,
+      pose.asset,
       width: size.width,
       height: size.height,
       fit: BoxFit.contain,
@@ -122,13 +278,13 @@ class _MascotImageState extends State<MascotImage>
       excludeFromSemantics: true,
       errorBuilder: (_, _, _) => SizedBox.fromSize(size: size),
     );
-    final bob = _bob;
-    if (bob == null) return image;
+    final idle = bob ? _bob : null;
+    if (idle == null) return image;
     return AnimatedBuilder(
-      animation: bob,
+      animation: idle,
       builder: (context, child) => Transform.translate(
         offset: Offset(
-            0, -MascotImage.bobHeight * math.sin(bob.value * 2 * math.pi)),
+            0, -MascotImage.bobHeight * math.sin(idle.value * 2 * math.pi)),
         child: child,
       ),
       child: image,
@@ -149,11 +305,19 @@ class MascotSays extends StatelessWidget {
     required this.pose,
     required this.text,
     this.height = 104,
+    this.motion,
+    this.motionOnce,
+    this.motionDelay = const Duration(milliseconds: 300),
   });
 
   final MascotPose pose;
   final String text;
   final double height;
+
+  /// [MascotImage]의 같은 이름 값으로 넘긴다.
+  final MascotMotion? motion;
+  final String? motionOnce;
+  final Duration motionDelay;
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +326,12 @@ class MascotSays extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          MascotImage(pose, height: height, idle: true),
+          MascotImage(pose,
+              height: height,
+              idle: true,
+              motion: motion,
+              motionOnce: motionOnce,
+              motionDelay: motionDelay),
           const SizedBox(width: Sp.xs),
           Expanded(
             child: Padding(

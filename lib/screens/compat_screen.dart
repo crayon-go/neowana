@@ -336,6 +336,10 @@ class _CompatScreenState extends State<CompatScreen> {
           pose: _yeoniPose[r.tier]!,
           text: compatYeoniLines[r.tier]!,
           height: 96,
+          // 아주 좋은 궁합이면 연이가 한 번 폴짝 뛰며 축하한다.
+          motion: r.tier == FortuneTier.great
+              ? MascotMotion.yeoniCelebrate
+              : null,
         ),
         const SizedBox(height: Sp.section),
 

@@ -241,7 +241,7 @@ class _RewardOverlayState extends State<RewardOverlay>
   /// 광고를 보고 나면 초롱이 열쇠를 들어 보이고 막이 걷힌다.
   late final AnimationController _open = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1250),
+    duration: const Duration(milliseconds: 1800),
   );
 
   /// 한 번이라도 잠겨 있었다면 위젯 구조를 끝까지 유지한다 — 열린 뒤에 감싸던 것을
@@ -254,6 +254,13 @@ class _RewardOverlayState extends State<RewardOverlay>
     _open.addStatusListener((status) {
       if (status == AnimationStatus.completed && mounted) setState(() {});
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 열리는 순간 초롱이 바로 움직이게, 잠겨 있을 때 시트를 읽어 둔다.
+    if (!widget.unlocked) MascotMotion.chorongKey.precache(context);
   }
 
   @override
@@ -337,9 +344,9 @@ class _OpeningVeil extends StatelessWidget {
     return AnimatedBuilder(
       animation: progress,
       builder: (context, _) {
-        // 앞 55%는 자물쇠가 열리는 시간, 뒤 45%는 막이 걷히는 시간.
+        // 앞 62%는 초롱이 열쇠를 들어 보이는 시간, 뒤 38%는 막이 걷히는 시간.
         final fade = 1 - Curves.easeIn.transform(
-          ((progress.value - 0.55) / 0.45).clamp(0.0, 1.0),
+          ((progress.value - 0.62) / 0.38).clamp(0.0, 1.0),
         );
         return IgnorePointer(
           child: Opacity(
@@ -375,9 +382,9 @@ class _OpenedChorong extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 앞 30% 동안 작게 시작해 살짝 넘치게 커졌다가 제자리로.
+    // 앞 20% 동안 작게 시작해 살짝 넘치게 커졌다가 제자리로.
     final pop = Curves.easeOutBack
-        .transform((progress.value / 0.3).clamp(0.0, 1.0));
+        .transform((progress.value / 0.2).clamp(0.0, 1.0));
     return CelebrationBurst(
       strength: 0.6,
       origin: Alignment.center,
@@ -387,7 +394,10 @@ class _OpenedChorong extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const MascotImage(MascotPose.chorongKey, height: 128),
+            const MascotImage(MascotPose.chorongKey,
+                height: 128,
+                motion: MascotMotion.chorongKey,
+                motionDelay: Duration.zero),
             const SizedBox(height: Sp.md),
             Text('열렸어요',
                 style: Theme.of(context)

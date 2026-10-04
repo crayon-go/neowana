@@ -147,7 +147,7 @@ class _CharacterHopState extends State<CharacterHop>
                           height: spec.scale * size,
                           child: AnimatedBuilder(
                             animation: _controller,
-                            builder: (context, _) => _Frame(
+                            builder: (context, _) => SpriteFrame(
                               asset: CharacterHop.assetOf(widget.element),
                               index: (_controller.value * CharacterHop.frames)
                                   .floor()
@@ -167,9 +167,9 @@ class _CharacterHopState extends State<CharacterHop>
   }
 }
 
-/// 시트에서 [index]번째 칸만 보여 준다.
-class _Frame extends StatelessWidget {
-  const _Frame({required this.asset, required this.index});
+/// 6x6 시트에서 [index]번째 칸만 보여 준다. 마스코트 움직임도 같은 틀을 쓴다.
+class SpriteFrame extends StatelessWidget {
+  const SpriteFrame({super.key, required this.asset, required this.index});
 
   final String asset;
   final int index;
