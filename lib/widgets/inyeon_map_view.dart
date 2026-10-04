@@ -25,6 +25,7 @@ class InyeonMapView extends StatelessWidget {
     required this.onTapNode,
     this.centerCaption,
     this.personSheet = true,
+    this.date,
   });
 
   final String centerLabel;
@@ -35,6 +36,9 @@ class InyeonMapView extends StatelessWidget {
 
   /// 지도 얼굴을 누르면 요약 시트를 먼저 띄운다. false면 바로 [onTapNode].
   final bool personSheet;
+
+  /// 하늘빛을 정하는 날(그날 일간의 오행). 없으면 오늘. 골든 테스트가 날짜를 고정한다.
+  final DateTime? date;
 
   String get _label => centerLabel.trim().isEmpty ? '이름 미설정' : centerLabel;
 
@@ -88,6 +92,7 @@ class InyeonMapView extends StatelessWidget {
                         nodes: nodes,
                         onTapNode: onTapNode,
                         personSheet: personSheet,
+                        date: date,
                       ),
                       const SizedBox(height: Sp.md),
                       Text(
@@ -161,6 +166,7 @@ class InyeonMapGraph extends StatelessWidget {
     required this.nodes,
     required this.onTapNode,
     this.personSheet = true,
+    this.date,
   });
 
   final String centerLabel;
@@ -170,6 +176,9 @@ class InyeonMapGraph extends StatelessWidget {
 
   /// 얼굴을 누르면 요약 시트를 먼저 띄운다. false면 바로 [onTapNode].
   final bool personSheet;
+
+  /// [InyeonMapView.date]와 같다.
+  final DateTime? date;
 
   static const _mapKey = ValueKey('inyeon-map-graph');
 
@@ -200,6 +209,7 @@ class InyeonMapGraph extends StatelessWidget {
         nodes: nodes,
         onTapNode: (n) => _tapFace(context, n),
         onExpand: onExpand,
+        date: date,
       );
 
   void _expand(BuildContext context) {

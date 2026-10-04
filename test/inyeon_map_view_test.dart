@@ -107,6 +107,8 @@ void main() {
               centerCard: _card,
               nodes: nodes,
               onTapNode: onTap ?? (_) {},
+              // 하늘빛은 그날 일간의 오행을 따른다. 골든을 만든 날(10/1)로 고정한다.
+              date: DateTime(2026, 10, 1),
             ),
           ),
         ),
