@@ -442,7 +442,7 @@ class _MomentBox extends StatelessWidget {
           const Eyebrow('이런 순간에 티가 나요'),
           const SizedBox(height: Sp.sm),
           for (final line in lines) ...[
-            Text(line, style: t.bodyMedium),
+            Text(keepWords(line), semanticsLabel: line, style: t.bodyMedium),
             if (line != lines.last) const SizedBox(height: Sp.sm),
           ],
         ],
@@ -645,7 +645,10 @@ class _NoticeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('•  ', style: t.labelSmall),
-                Expanded(child: Text(line, style: t.labelSmall)),
+                Expanded(
+                  child: Text(keepWords(line),
+                      semanticsLabel: line, style: t.labelSmall),
+                ),
               ],
             ),
             if (line != lines.last) const SizedBox(height: Sp.sm),

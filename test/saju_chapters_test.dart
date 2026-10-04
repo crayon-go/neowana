@@ -234,10 +234,10 @@ void main() {
       expect(profile.hourSeedBlock, SajuHour.sa.index);
       await open(tester, profile);
       expect(find.textContaining('9시 3분 (진시)'), findsOneWidget);
-      final note = find.text('입력한 9시 3분을 30분 당긴 8시 33분으로 시주를 정했어요.');
+      final note = find.text(keepWords('입력한 9시 3분을 30분 당긴 8시 33분으로 시주를 정했어요.'));
       await reveal(tester, note);
       expect(note, findsOneWidget);
-      expect(find.textContaining('동경 127.5도'), findsOneWidget);
+      expect(find.textContaining(keepWords('동경 127.5도')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
     });

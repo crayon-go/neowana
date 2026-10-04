@@ -5,6 +5,7 @@ import 'package:neowana/data/content/saju_text.dart';
 import 'package:neowana/data/profile.dart';
 import 'package:neowana/data/saju.dart';
 import 'package:neowana/screens/saju_screen.dart';
+import 'package:neowana/widgets/mascot.dart';
 
 Profile _p(DateTime birth) =>
     Profile(name: '하늘', birth: birth, gender: Gender.unspecified);
@@ -105,15 +106,15 @@ void main() {
             scrollable: find.byType(Scrollable).first,
           );
           expect(
-            find.text(strongOhaengMoment[balance.strongest]!),
+            find.text(keepWords(strongOhaengMoment[balance.strongest]!)),
             findsOneWidget,
           );
           if (balance.missing.isEmpty) {
-            expect(find.text(balancedOhaengMoment), findsOneWidget);
+            expect(find.text(keepWords(balancedOhaengMoment)), findsOneWidget);
           } else {
             for (final e in balance.missing) {
               expect(
-                find.text(missingOhaengMoment[e]!, skipOffstage: false),
+                find.text(keepWords(missingOhaengMoment[e]!), skipOffstage: false),
                 findsOneWidget,
               );
             }

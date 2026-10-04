@@ -8,6 +8,7 @@ import '../core/today.dart';
 import '../data/birth_date.dart';
 import '../data/profile.dart';
 import '../data/saju.dart' show koreaOffsetMinutes, sajuHourAt;
+import 'mascot.dart' show keepWords;
 import 'ui.dart';
 
 /// Shared draft; nothing is normalized or persisted until the form saves it.
@@ -188,11 +189,11 @@ class BirthInputFields extends StatelessWidget {
             ),
             const SizedBox(height: Sp.xs),
           ],
-          const Footnote(
+          Footnote(keepWords(
             '한국 표준시는 해보다 30분 빨라서 시주는 30분 늦춰 나눠요(9시 30분부터 사시). '
             '분까지 넣으면 경계 근처나 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. '
             '모르면 모름을 선택해 주세요.',
-          ),
+          )),
         ],
       );
     },
