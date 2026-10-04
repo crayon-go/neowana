@@ -13,6 +13,7 @@ import '../widgets/inyeon_sky.dart' show InyeonMotion;
 import '../widgets/mascot.dart';
 import '../widgets/ohaeng_cycle.dart';
 import '../widgets/ohaeng_character.dart';
+import '../widgets/saju_preview.dart' show ohaengColors;
 import '../widgets/ui.dart';
 import 'compat_screen.dart';
 import 'new_year_screen.dart';
@@ -29,14 +30,8 @@ class SajuScreen extends StatelessWidget {
 
   final Profile profile;
 
-  /// 오행 색. 나쁜 오행이라는 개념이 없으므로 경고색을 쓰지 않는다.
-  static const _ohaengColor = <Ohaeng, Color>{
-    Ohaeng.wood: Color(0xFF8FC7A8),
-    Ohaeng.fire: Color(0xFFD98C82),
-    Ohaeng.earth: AppTheme.gold,
-    Ohaeng.metal: Color(0xFFC3C9DA),
-    Ohaeng.water: Color(0xFF8AA6C9),
-  };
+  /// 오행 색. 온보딩 미리보기와 같은 색을 쓴다.
+  static const _ohaengColor = ohaengColors;
 
   @override
   Widget build(BuildContext context) {

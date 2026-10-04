@@ -567,6 +567,8 @@ void main() {
     await tester.ensureVisible(find.text('저장하기'));
     await tester.tap(find.text('저장하기'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('맞아요, 저장할게요'));
+    await tester.pumpAndSettle();
 
     expect(session.hasConflict, isTrue);
     expect(find.text('서버 정보 사용'), findsOneWidget);
@@ -602,6 +604,8 @@ void main() {
       repo.fetch = (_) async => throw TimeoutException('first save offline');
       await tester.ensureVisible(find.text('내 운세 보기'));
       await tester.tap(find.text('내 운세 보기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('맞아요, 이대로 볼게요'));
       await tester.pumpAndSettle();
       expect(find.textContaining('저장에 실패'), findsOneWidget);
       expect(Prefs.instance.profileNeedsSync, isTrue);
@@ -707,6 +711,8 @@ void main() {
     expect(tester.widget<OnboardingScreen>(form).onSave, same(originalSave));
     await tester.ensureVisible(find.text('내 운세 보기'));
     await tester.tap(find.text('내 운세 보기'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('맞아요, 이대로 볼게요'));
     await tester.pumpAndSettle();
     expect(session.hasConflict, isTrue);
     expect(find.text('서버 정보 사용'), findsOneWidget);

@@ -6,6 +6,7 @@ import '../data/profile.dart';
 import '../widgets/birth_input.dart';
 import '../widgets/mascot.dart';
 import '../widgets/onboarding_sky.dart';
+import '../widgets/saju_preview.dart';
 import '../widgets/ui.dart';
 
 /// 온보딩.
@@ -50,6 +51,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     super.dispose();
   }
 
+  /// 사주가 달라지는 값(날짜·달력·시간)을 바꿨는지. 이름·성별만 고쳤으면 확인을 건너뛴다.
+  bool _chartChanged(Profile p) {
+    final old = widget.initial;
+    return old == null ||
+        old.birth.dateKey != p.birth.dateKey ||
+        old.lunar != p.lunar ||
+        old.leapMonth != p.leapMonth ||
+        old.birthHour != p.birthHour ||
+        old.birthMinute != p.birthMinute;
+  }
+
   Future<void> _save() async {
     if (_saving) return;
     final profile = _birthInput.profile(
@@ -57,6 +69,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       gender: _gender,
     );
     if (profile == null || !profile.isValid || profile.name.isEmpty) return;
+    if (_chartChanged(profile)) {
+      final ok = await showBirthConfirmSheet(context,
+          profile: profile, editing: _isEditing);
+      if (ok != true || !mounted) return;
+    }
     setState(() {
       _saving = true;
       _saveError = null;
@@ -112,6 +129,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 const SizedBox(height: Sp.xxl),
               ],
               BirthInputFields(controller: _birthInput),
+              const SizedBox(height: Sp.xl),
+              SajuLivePreview(profile: profile),
               const SizedBox(height: Sp.section),
               const FieldLabel('이름 또는 닉네임', required: true),
               TextField(
