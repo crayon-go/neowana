@@ -29,14 +29,14 @@ class MakeScreenshotsTests(unittest.TestCase):
 
     def test_missing_inputs_leave_output_untouched(self):
         (self.source / "directory.png").unlink()
-        (self.source / "record.png").unlink()
+        (self.source / "tarot.png").unlink()
         # A directory with the required name is not a valid input file either.
-        (self.source / "record.png").mkdir()
+        (self.source / "tarot.png").mkdir()
         with patch.object(screenshots, "compose") as compose:
             with self.assertRaises(FileNotFoundError) as error:
                 screenshots.main(self.args)
         self.assertIn("directory.png", str(error.exception))
-        self.assertIn("record.png", str(error.exception))
+        self.assertIn("tarot.png", str(error.exception))
         compose.assert_not_called()
         self.assertEqual(self.snapshot(), self.before)
 
@@ -44,9 +44,9 @@ class MakeScreenshotsTests(unittest.TestCase):
         image = Mock()
         real_compose = screenshots.compose
 
-        def render(path, title, subtitle, **crop):
-            if Path(path).name == "record.png":
-                return real_compose(path, title, subtitle, **crop)
+        def render(path, title, subtitle, **options):
+            if Path(path).name == "tarot.png":
+                return real_compose(path, title, subtitle, **options)
             return image
 
         with patch.object(screenshots, "compose", side_effect=render) as compose:
@@ -106,25 +106,50 @@ class MakeScreenshotsTests(unittest.TestCase):
         with patch.object(screenshots, "compose", return_value=image) as compose, patch("builtins.print"):
             screenshots.main(self.args + ["--crop-top", "0", "--crop-bottom", "0"])
         self.assertEqual(compose.call_count, 8)
-        self.assertEqual(compose.call_args.kwargs, {"crop_top": 0, "crop_bottom": 0})
+        self.assertEqual(
+            compose.call_args.kwargs,
+            {"mascot": "daon_celebrate", "crop_top": 0, "crop_bottom": 0},
+        )
         with patch.object(screenshots, "compose") as compose, patch("sys.stderr"):
             with self.assertRaises(SystemExit):
                 screenshots.main(self.args + ["--crop-top", "-1"])
         compose.assert_not_called()
         self.assertEqual(self.snapshot(), self.before)
 
-    def test_captions_fit_the_caption_area(self):
+    def test_every_shot_has_a_mascot_and_mascot_captions_fit(self):
         with Image.new("RGB", (screenshots.W, screenshots.H)) as image:
             draw = ImageDraw.Draw(image)
-            title_font = ImageFont.truetype(screenshots.FONT_BOLD, 62)
-            subtitle_font = ImageFont.truetype(screenshots.FONT_REG, 34)
-            for _, title, subtitle in screenshots.SHOTS:
-                lines = screenshots.wrap(draw, title, title_font, screenshots.W - 140)
-                self.assertLessEqual(len(lines), 2)
-                for line in lines:
-                    self.assertLessEqual(draw.textlength(line, font=title_font), screenshots.W - 140)
-                self.assertLessEqual(draw.textlength(subtitle, font=subtitle_font), screenshots.W - 140)
-                self.assertLess(96 + len(lines) * 78 + 14 + 42, screenshots.CAP_H - 44)
+            title_font = ImageFont.truetype(screenshots.FONT_BOLD, screenshots.TITLE_SIZE)
+            subtitle_font = ImageFont.truetype(screenshots.FONT_REG, screenshots.SUB_SIZE)
+            for name, title, subtitle in screenshots.SHOTS:
+                with self.subTest(name=name):
+                    figure = screenshots.mascot_image(screenshots.MASCOTS[name])
+                    self.assertEqual(figure.height, screenshots.MASCOT_H)
+                    max_w = screenshots.W - screenshots.text_left(figure) - screenshots.MARGIN
+                    lines = screenshots.wrap(draw, title, title_font, max_w)
+                    subs = screenshots.wrap(draw, subtitle, subtitle_font, max_w)
+                    self.assertLessEqual(len(lines), 2)
+                    self.assertLessEqual(len(subs), 2)
+                    for line in lines:
+                        self.assertLessEqual(draw.textlength(line, font=title_font), max_w)
+                    for line in subs:
+                        self.assertLessEqual(draw.textlength(line, font=subtitle_font), max_w)
+                    block = len(lines) * screenshots.TITLE_LINE + 18 + len(subs) * screenshots.SUB_LINE
+                    self.assertLess(block, screenshots.CAP_H - 40)
+        self.assertEqual(set(screenshots.MASCOTS), {name for name, _, _ in screenshots.SHOTS})
+
+    def test_mascot_caption_keeps_the_app_screen_intact(self):
+        path = self.source / "widget.png"
+        with Image.new("RGB", (1080, 800), "white") as image:
+            image.paste("red", (0, 0, 1080, 1))
+            image.save(path)
+        with screenshots.compose(
+            path, "Title", "Subtitle", mascot="daon_wave", crop_top=0, crop_bottom=0
+        ) as result:
+            self.assertEqual(result.getpixel((540, screenshots.CAP_H)), (255, 0, 0))
+            # The figure stands in the caption band, left of the text.
+            figure = result.crop((screenshots.MARGIN, 0, screenshots.MARGIN + 120, screenshots.CAP_H))
+            self.assertNotEqual(figure.getcolors(1), [(figure.width * figure.height, screenshots.INK)])
 
     def test_wide_source_fits_without_clipping(self):
         path = self.source / "wide.png"

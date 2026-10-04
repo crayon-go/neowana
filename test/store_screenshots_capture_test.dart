@@ -19,12 +19,15 @@ import 'package:neowana/core/prefs.dart';
 import 'package:neowana/core/record_store.dart';
 import 'package:neowana/core/theme.dart';
 import 'package:neowana/core/today.dart';
+import 'package:neowana/core/seed.dart';
 import 'package:neowana/data/birth_date.dart';
+import 'package:neowana/data/compatibility.dart';
 import 'package:neowana/data/content/relation_reading.dart';
 import 'package:neowana/data/content/tarot_deck.dart';
 import 'package:neowana/data/day_record.dart';
 import 'package:neowana/data/fortune_engine.dart';
 import 'package:neowana/data/profile.dart';
+import 'package:neowana/screens/compat_screen.dart';
 import 'package:neowana/screens/detail_screen.dart';
 import 'package:neowana/screens/home_screen.dart';
 import 'package:neowana/screens/inyeon/invite_screen.dart';
@@ -35,6 +38,7 @@ import 'package:neowana/screens/root_shell.dart';
 import 'package:neowana/screens/saju_screen.dart';
 import 'package:neowana/screens/tarot_screen.dart';
 import 'package:neowana/widgets/reward_gate.dart';
+import 'package:neowana/widgets/mascot.dart';
 import 'package:neowana/widgets/share_frame.dart';
 import 'package:neowana/widgets/sky_layers.dart';
 import 'package:neowana/widgets/tarot_card_view.dart';
@@ -52,6 +56,12 @@ const _me = Profile.fromBirthDate(
   gender: Gender.unspecified,
   birthHour: 9,
 );
+// 이날 하늘과 '아주 좋은' 궁합(88점)이라 연이의 축하 포즈가 나온다.
+const _partner = Profile.fromBirthDate(
+  name: '보라',
+  birth: BirthDate(1988, 3, 14),
+  gender: Gender.unspecified,
+);
 const _fontFiles = {
   'StoreCaptureEmoji': 'Apple Color Emoji.ttc',
   'StoreCaptureCJK': 'NotoSansCJK-Regular.ttc',
@@ -61,6 +71,7 @@ const _names = {
   'directory.png',
   'detail.png',
   'invite.png',
+  'compat.png',
   'home.png',
   'sub.png',
   'saju.png',
@@ -78,10 +89,11 @@ void main() {
     identity.install();
     await DirectoryHarness.loadFonts();
     if (!_export) return;
-    // 스토어 사진에는 바탕·타로 그림이 들어가야 한다. 기본 테스트는 끈 채로 둔다.
+    // 스토어 사진에는 바탕·타로·마스코트 그림이 들어가야 한다. 기본 테스트는 끈 채로 둔다.
     SkyImages.enabled = true;
     TarotArt.enabled = true;
     ShareArt.enabled = true;
+    MascotArt.enabled = true;
     if (!p.isAbsolute(_output) || p.basename(_output) != 'raw') {
       throw StateError(
         'STORE_SCREENSHOT_DIR must be an absolute raw directory',
@@ -197,6 +209,7 @@ void main() {
         await Prefs.instance.unlock(feature, directoryDate);
       }
       await Prefs.instance.markTarotDrawn(directoryDate);
+      await Prefs.instance.rememberPartner(_partner);
     });
     addTearDown(() {
       expect(AdService.instance.requestsAllowed.value, isFalse);
@@ -293,7 +306,7 @@ void main() {
     await frames(tester);
   }
 
-  testWidgets('eight store screens use offline production content safely', (
+  testWidgets('nine store screens use offline production content safely', (
     tester,
   ) async {
     await withClock(Clock.fixed(directoryDate), () async {
@@ -428,6 +441,27 @@ void main() {
         isEmpty,
       );
       await capture('invite.png');
+
+      await mount(
+        tester,
+        CompatScreen(profile: _me, date: directoryDate),
+      );
+      await tester.tap(find.text(_partner.name));
+      await frames(tester);
+      final compat = compatibilityOf(
+        me: _me,
+        partner: _partner,
+        date: directoryDate,
+      );
+      expect(compat.tier, FortuneTier.great);
+      expect(find.text('이 점수인 이유'), findsOneWidget);
+      if (_export) {
+        // 점수 카드 아래의 이유와 연이 한마디까지 보이게 올린다.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -40));
+        await frames(tester);
+      }
+      expect(find.byType(MascotSays).hitTestable(), findsOneWidget);
+      await capture('compat.png');
 
       final fortune = const FortuneEngine().generate(_me, directoryDate);
       await mount(tester, DetailScreen(fortune: fortune, profile: _me));
