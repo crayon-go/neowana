@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/firebase_boot.dart';
+import '../core/kakao_share.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
 import 'ui.dart';
@@ -80,6 +81,38 @@ Future<ShareOutcome> shareBoundaryImage({
 
 enum ShareOutcome { shared, dismissed, unconfirmed, failed }
 
+/// 카카오톡 카드용으로 뜬다. 카카오톡은 세로가 가로의 4/3을 넘는 그림의 위아래를
+/// 잘라 보여 주므로, 긴 카드는 양옆에 바탕색을 덧대 비율을 맞춘다.
+Future<(Uint8List, Size)?> captureForKakao(GlobalKey boundaryKey) async {
+  final boundary = boundaryKey.currentContext?.findRenderObject();
+  if (boundary is! RenderRepaintBoundary || !boundary.attached) return null;
+  final card = await boundary.toImage(pixelRatio: 2.5);
+  try {
+    final w = card.width.toDouble();
+    final h = card.height.toDouble();
+    final width = h > w * 4 / 3 ? h * 3 / 4 : w;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawColor(AppTheme.ink, BlendMode.src);
+    canvas.drawImage(card, Offset((width - w) / 2, 0), Paint());
+    final picture = recorder.endRecording();
+    final framed = await picture.toImage(width.round(), h.round());
+    picture.dispose();
+    try {
+      final bytes = await framed.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) return null;
+      return (
+        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        Size(width, h),
+      );
+    } finally {
+      framed.dispose();
+    }
+  } finally {
+    card.dispose();
+  }
+}
+
 /// 공유될 이미지를 바텀시트로 먼저 보여주고, 그 카드를 그대로 떠서 공유한다.
 ///
 /// 화면의 점수는 `ScoreRing`처럼 움직이므로 바로 뜨면 반쯤 찬 게이지가 나간다.
@@ -141,6 +174,61 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
   final _buttonKey = GlobalKey();
   bool _sharing = false;
 
+  /// 카카오톡이 깔려 있으면 카드 메시지 버튼을 먼저 보인다.
+  bool _kakao = false;
+
+  @override
+  void initState() {
+    super.initState();
+    KakaoShare.available().then((ok) {
+      if (mounted && ok) setState(() => _kakao = true);
+    });
+  }
+
+  bool _isCurrent(Prefs prefs, String? uid) {
+    try {
+      return mounted &&
+          identical(prefs, Prefs.instance) &&
+          prefs.activeUid == uid &&
+          (!FirebaseBoot.ready || AuthService.instance.user?.uid == uid);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _shareKakao() async {
+    if (_sharing) return;
+    final prefs = Prefs.instance;
+    final uid = prefs.activeUid;
+    setState(() {
+      _sharing = true;
+      _notice = null;
+    });
+    var sent = false;
+    try {
+      final text = await widget.text;
+      final shot = await captureForKakao(_cardKey);
+      final message = KakaoMessage.fromShareText(text, imageSize: shot?.$2);
+      if (!_isCurrent(prefs, uid)) return;
+      if (message != null && shot != null) {
+        await KakaoShare.send(message, image: shot.$1);
+        sent = true;
+      }
+    } catch (_) {
+      // 아래에서 안내한다.
+    }
+    if (!mounted) return;
+    if (sent) {
+      Analytics.share(widget.type);
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _sharing = false;
+      _notice = '카카오톡으로 보내지 못했어요. 다른 앱으로 공유해 주세요.';
+    });
+  }
+
   // 시트 뒤의 스낵바는 가려지므로 안내는 시트 안에 쓴다.
   String? _notice;
 
@@ -148,16 +236,7 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
     if (_sharing) return;
     final prefs = Prefs.instance;
     final uid = prefs.activeUid;
-    bool isCurrent() {
-      try {
-        return mounted &&
-            identical(prefs, Prefs.instance) &&
-            prefs.activeUid == uid &&
-            (!FirebaseBoot.ready || AuthService.instance.user?.uid == uid);
-      } catch (_) {
-        return false;
-      }
-    }
+    bool isCurrent() => _isCurrent(prefs, uid);
 
     final box = _buttonKey.currentContext?.findRenderObject();
     final origin = box is RenderBox && box.attached && box.hasSize
@@ -224,14 +303,33 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
                         ?.copyWith(color: Theme.of(context).colorScheme.error)),
               ],
               const SizedBox(height: Sp.xl),
-              FilledButton.icon(
-                key: _buttonKey,
-                onPressed: _sharing ? null : _share,
-                icon: _sharing
-                    ? const ButtonSpinner()
-                    : const Icon(Icons.ios_share_rounded, size: 20),
-                label: Text(_sharing ? '만드는 중…' : '공유하기'),
-              ),
+              if (_kakao) ...[
+                FilledButton.icon(
+                  key: const ValueKey('share-kakao'),
+                  onPressed: _sharing ? null : _shareKakao,
+                  icon: _sharing
+                      ? const ButtonSpinner()
+                      : const Icon(Icons.chat_bubble_rounded, size: 20),
+                  label: Text(_sharing ? '만드는 중…' : '카카오톡으로 보내기'),
+                ),
+                const SizedBox(height: Sp.sm),
+                OutlinedButton.icon(
+                  key: _buttonKey,
+                  onPressed: _sharing ? null : _share,
+                  icon: const Icon(Icons.ios_share_rounded,
+                      size: 20, color: AppTheme.gold),
+                  label: const Text('다른 앱으로 공유',
+                      style: TextStyle(color: AppTheme.gold)),
+                ),
+              ] else
+                FilledButton.icon(
+                  key: _buttonKey,
+                  onPressed: _sharing ? null : _share,
+                  icon: _sharing
+                      ? const ButtonSpinner()
+                      : const Icon(Icons.ios_share_rounded, size: 20),
+                  label: Text(_sharing ? '만드는 중…' : '공유하기'),
+                ),
             ],
           ),
         ),

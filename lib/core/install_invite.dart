@@ -61,6 +61,41 @@ class InstallInvite {
   ValueListenable<CompatChallenge?> get challenge => _challenge;
   bool _challengeLanded = false;
 
+  /// 카카오톡 링크로 온 도전장. 설치 기록과 달리 이번에 한 번 바로 띄운다.
+  bool _challengeFromLink = false;
+
+  /// 카카오톡 링크로 초대코드가 왔다. 숫자가 바뀔 때마다 인연 탭으로 간다.
+  final _linkInvites = ValueNotifier<int>(0);
+  ValueListenable<int> get linkInvites => _linkInvites;
+
+  /// 카카오톡 메시지의 '앱에서 보기'로 열렸다. 설치 링크의 referrer와 같은 질의가 온다.
+  ///
+  /// 이미 앱이 있는 사람이라 설치 기록(첫 실행 한 번)은 건드리지 않는다.
+  void receiveLink(String query) {
+    final challenge = parseChallenge(query);
+    if (challenge != null) {
+      _challengeLanded = false;
+      _challengeFromLink = true;
+      _challenge.value = challenge;
+      return;
+    }
+    final code = parse(query);
+    if (code == null) return;
+    _pending.value = code;
+    _linkLanding = true;
+    _linkInvites.value++;
+  }
+
+  bool _linkLanding = false;
+
+  /// 카카오톡 초대 링크로 열린 뒤 아직 인연 탭으로 가지 않았으면 true(한 번만).
+  /// 앱이 링크로 처음 켜지면 첫 화면이 그려지기 전에 링크가 먼저 온다.
+  bool takeLinkLanding() {
+    final landing = _linkLanding;
+    _linkLanding = false;
+    return landing;
+  }
+
   static CompatChallenge? _storedChallenge() {
     final raw = Prefs.instance.installChallenge;
     if (raw == null || raw.isEmpty) return null;
@@ -93,8 +128,9 @@ class InstallInvite {
       await Prefs.instance.setInstallChallenge(jsonEncode(challenge.toJson()));
     }
     await Prefs.instance.setInstallInvite(code);
-    _pending.value = code.isEmpty ? null : code;
-    _challenge.value = challenge;
+    // 기다리는 사이 카카오톡 링크로 받은 코드·도전장이 있으면 지우지 않는다.
+    if (code.isNotEmpty) _pending.value = code;
+    if (challenge != null) _challenge.value = challenge;
   }
 
   static Future<String?> _readPlay() async =>
@@ -103,6 +139,11 @@ class InstallInvite {
   /// 도전장을 받아 설치했으면 첫 화면에서 결과를 한 번 띄운다.
   CompatChallenge? takeChallengeLanding() {
     final c = _challenge.value;
+    if (c != null && _challengeFromLink) {
+      _challengeFromLink = false;
+      _challengeLanded = true;
+      return c;
+    }
     // 저장은 비동기라 끝나기 전 두 번 불려도 한 번만 띄우도록 메모리에도 남긴다.
     if (c == null || _challengeLanded || Prefs.instance.installChallengeLanded) {
       return null;
@@ -133,5 +174,8 @@ class InstallInvite {
     _pending.value = null;
     _challenge.value = null;
     _challengeLanded = false;
+    _challengeFromLink = false;
+    _linkLanding = false;
+    _linkInvites.value = 0;
   }
 }

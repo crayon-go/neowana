@@ -37,6 +37,16 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- 카카오톡 메시지의 '앱에서 보기'. 초대코드·도전장이 질의로 실려 온다. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="kakaoe561adc2990ec857ab745cc7906475ca" android:host="kakaolink"/>
+            </intent-filter>
+            <!-- 링크를 Flutter 경로로 넘기지 않는다(이 앱은 이름 붙은 경로가 없어 화면이 깨진다).
+                 링크는 KakaoLinks가 직접 읽는다. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
         <!-- AdMob 앱 ID. 이 값이 없으면 앱이 실행 즉시 크래시한다.
              debug/release 구분 없이 이 값이 쓰이지만, 광고 단위 ID는

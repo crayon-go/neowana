@@ -11,6 +11,7 @@ import 'core/analytics.dart';
 import 'core/consent.dart';
 import 'core/firebase_boot.dart';
 import 'core/install_invite.dart';
+import 'core/kakao_share.dart';
 import 'core/daily_notice.dart';
 import 'core/notice_people.dart';
 import 'core/notifications.dart';
@@ -39,6 +40,8 @@ Future<void> main() async {
   await Prefs.init();
   await RecordStore.init();
   unawaited(InstallInvite.instance.capture());
+  // 카카오톡 링크로 켜졌으면 초대코드·도전장을 받는다. 설치 기록 확인과 별개다.
+  unawaited(KakaoShare.init());
 
   // 실패해도 그냥 지나간다 — 인연 지도만 비활성화되고 나머지는 전부 로컬.
   await FirebaseBoot.init();

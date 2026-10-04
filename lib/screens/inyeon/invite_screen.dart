@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/analytics.dart';
 import '../../core/auth_service.dart';
 import '../../core/install_invite.dart';
+import '../../core/kakao_share.dart';
 import '../../core/invite_pass.dart';
 import '../../core/notifications.dart';
 import '../../core/inyeon_theme.dart';
@@ -68,11 +69,17 @@ class _InviteScreenState extends State<_InviteContent> {
   final _noticeKey = GlobalKey();
   bool _fromInstall = false;
 
+  /// 카카오톡이 깔려 있으면 초대장을 카드 메시지로 먼저 권한다.
+  bool _kakao = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
+      KakaoShare.available().then((ok) {
+        if (mounted && ok) setState(() => _kakao = true);
+      });
       // An open screen never adopts a later account's identity or invitation.
       _viewerUid = ProfileSessionScope.of(context)?.uid;
       final invited = InstallInvite.instance.pending.value;
@@ -146,6 +153,32 @@ class _InviteScreenState extends State<_InviteContent> {
       _toast('초대코드를 복사했어요');
     } catch (_) {
       _toast('복사하지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// 초대장을 카카오톡 카드로 보낸다. 앱이 있는 친구는 '앱에서 보기'로 코드가 채워진다.
+  Future<void> _shareKakao() async {
+    final code = _myCode;
+    if (code == null || _sending || !_canUseInvite) return;
+    final name = widget.profile.name.isEmpty ? '친구' : widget.profile.name;
+    final message = KakaoMessage.fromShareText(
+      inviteShareText(name, code),
+      imageUrl: KakaoShare.inviteImage,
+      imageSize: const Size(1000, 500),
+    );
+    if (message == null) return;
+    setState(() => _sending = true);
+    try {
+      await KakaoShare.send(message);
+      if (!_canUseInvite) return;
+      Analytics.share('invite');
+      Notifications.instance
+          .requestPermission()
+          .then<void>((_) {}, onError: (Object _) {});
+    } catch (_) {
+      _toast('카카오톡으로 보내지 못했어요. 다른 앱으로 보내 주세요.');
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -370,11 +403,28 @@ class _InviteScreenState extends State<_InviteContent> {
                                         child: const Text('초대코드 복사'),
                                       ),
                                       const SizedBox(height: 8),
-                                      FilledButton(
-                                        key: _shareKey,
-                                        onPressed: _sending ? null : _share,
-                                        child: const Text('초대코드 보내기'),
-                                      ),
+                                      if (_kakao) ...[
+                                        FilledButton.icon(
+                                          key: const ValueKey('invite-kakao'),
+                                          onPressed:
+                                              _sending ? null : _shareKakao,
+                                          icon: const Icon(
+                                              Icons.chat_bubble_rounded,
+                                              size: 20),
+                                          label: const Text('카카오톡으로 초대하기'),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        OutlinedButton(
+                                          key: _shareKey,
+                                          onPressed: _sending ? null : _share,
+                                          child: const Text('다른 앱으로 보내기'),
+                                        ),
+                                      ] else
+                                        FilledButton(
+                                          key: _shareKey,
+                                          onPressed: _sending ? null : _share,
+                                          child: const Text('초대코드 보내기'),
+                                        ),
                                       const SizedBox(height: Sp.sm),
                                       const InvitePassNote(),
                                       const SizedBox(height: 8),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/analytics.dart';
 import 'package:neowana/core/install_invite.dart';
+import 'package:neowana/core/kakao_share.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/data/relation_role.dart';
 import 'package:neowana/data/remote/connection_repo.dart';
@@ -377,5 +378,26 @@ void main() {
     expect(find.text('지인 삭제'), findsOneWidget);
     expect(find.textContaining('고객지원'), findsOneWidget);
     expect(db.transactionCount, 0);
+  });
+
+  testWidgets('카카오톡이 있으면 초대장을 카드 메시지로 먼저 권하고, 내 초대코드를 싣는다',
+      (tester) async {
+    KakaoShare.debugAvailable = () async => true;
+    KakaoMessage? sent;
+    KakaoShare.debugSend = (m, _) async => sent = m;
+    addTearDown(() {
+      KakaoShare.debugAvailable = null;
+      KakaoShare.debugSend = null;
+    });
+    await open(tester);
+    expect(find.text('카카오톡으로 초대하기'), findsOneWidget);
+    expect(find.text('다른 앱으로 보내기'), findsOneWidget);
+    expect(find.text('초대코드 보내기'), findsNothing);
+    await tap(tester, '카카오톡으로 초대하기');
+    expect(sent, isNotNull);
+    expect(sent!.params['invite'], 'ABCDEF');
+    expect(sent!.imageUrl, KakaoShare.inviteImage);
+    expect(sent!.title, contains('초대했어요'));
+    expect(events.where((e) => e.first == 'share'), hasLength(1));
   });
 }

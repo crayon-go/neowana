@@ -42,7 +42,9 @@ class RootShell extends StatefulWidget {
 
 class _RootShellState extends State<RootShell> {
   int _index =
-      InstallInvite.instance.takeLanding() || WeeklyLanding.instance.pending.value
+      InstallInvite.instance.takeLanding() ||
+          InstallInvite.instance.takeLinkLanding() ||
+          WeeklyLanding.instance.pending.value
       ? 1
       : 0;
 
@@ -62,6 +64,7 @@ class _RootShellState extends State<RootShell> {
     InvitePass.instance.news.addListener(_announcePass);
     InvitePass.instance.inviteRequests.addListener(_goInvite);
     WeeklyLanding.instance.pending.addListener(_goWeekly);
+    InstallInvite.instance.linkInvites.addListener(_goLinkInvite);
   }
 
   @override
@@ -70,7 +73,17 @@ class _RootShellState extends State<RootShell> {
     InvitePass.instance.news.removeListener(_announcePass);
     InvitePass.instance.inviteRequests.removeListener(_goInvite);
     WeeklyLanding.instance.pending.removeListener(_goWeekly);
+    InstallInvite.instance.linkInvites.removeListener(_goLinkInvite);
     super.dispose();
+  }
+
+  /// 카카오톡 초대 링크로 열렸다. 인연 탭이 받은 초대코드로 연결을 권한다.
+  void _goLinkInvite() {
+    if (!mounted || !InstallInvite.instance.takeLinkLanding()) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    if (_index == 1) return;
+    Analytics.screen(_screens[1]);
+    setState(() => _index = 1);
   }
 
   void _announcePass() {
