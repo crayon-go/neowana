@@ -5,10 +5,12 @@
 /// A 기기와 B 기기에서 다른 말이 나와 신뢰를 잃는다.
 library;
 
+import '../../core/lang.dart';
 import '../relation_role.dart';
+import 'ja/relation_text_ja.dart';
 
 /// 지도 림에 적는 섹터 제목.
-const sectorTitle = <RelationSector, String>{
+const _sectorTitleKo = <RelationSector, String>{
   RelationSector.benefactor: '나를 돕는 인연',
   RelationSector.nurture: '내가 돕는 인연',
   RelationSector.peer: '함께 가는 인연',
@@ -17,7 +19,7 @@ const sectorTitle = <RelationSector, String>{
 };
 
 /// 오늘의 역할 라벨. 섹터는 원국이라 불변, 라벨은 일진 따라 매일 바뀐다.
-const roleLabel = <RelationSector, Map<DayAspect, String>>{
+const _roleLabelKo = <RelationSector, Map<DayAspect, String>>{
   RelationSector.benefactor: {
     DayAspect.boosts: '나를 돕는 귀인',
     DayAspect.matches: '조언을 주는 사람',
@@ -57,7 +59,7 @@ const roleLabel = <RelationSector, Map<DayAspect, String>>{
 
 /// 띠가 충·원진일 때 라벨을 덮어쓰는 주의 변형.
 /// 좋은 방향 섹터라도 이 날의 문장 톤이 마냥 밝으면 근거(감점)와 어긋난다.
-const cautionRoleLabel = <RelationSector, String>{
+const _cautionRoleLabelKo = <RelationSector, String>{
   RelationSector.benefactor: '고마운 사람, 오늘은 한 걸음 뒤에서',
   RelationSector.nurture: '돕더라도 오늘은 천천히',
   RelationSector.peer: '가까울수록 말을 고르기',
@@ -66,7 +68,7 @@ const cautionRoleLabel = <RelationSector, String>{
 };
 
 /// 지도·상세 상단에 붙는 한 줄. 시드로 골라 하루 동안 고정된다.
-const roleLinePool = <RelationSector, List<String>>{
+const _roleLinePoolKo = <RelationSector, List<String>>{
   RelationSector.benefactor: [
     '막히는 일이 있다면 이 사람에게 먼저 물어보세요.',
     '오늘 이 사람의 말에는 힌트가 들어 있습니다.',
@@ -120,7 +122,7 @@ const roleLinePool = <RelationSector, List<String>>{
 };
 
 /// 충·원진 날의 한 줄.
-const cautionLinePool = <String>[
+const _cautionLinePoolKo = <String>[
   '중요한 이야기는 내일로 미루는 편이 좋습니다.',
   '오늘은 짧게, 대신 다정하게.',
   '오해가 생기기 쉬운 날입니다. 문자보다 목소리로 전하세요.',
@@ -130,3 +132,11 @@ const cautionLinePool = <String>[
   '한 발 물러서는 쪽이 결국 유리해집니다.',
   '오늘의 서운함은 며칠 뒤에 다시 보세요.',
 ];
+
+// ── 지금 언어의 값 ─────────────────────────────────────────────────────────
+
+Map<RelationSector, String> get sectorTitle => L.pick(ko: _sectorTitleKo, ja: sectorTitleJa);
+Map<RelationSector, Map<DayAspect, String>> get roleLabel => L.pick(ko: _roleLabelKo, ja: roleLabelJa);
+Map<RelationSector, String> get cautionRoleLabel => L.pick(ko: _cautionRoleLabelKo, ja: cautionRoleLabelJa);
+Map<RelationSector, List<String>> get roleLinePool => L.pick(ko: _roleLinePoolKo, ja: roleLinePoolJa);
+List<String> get cautionLinePool => L.pick(ko: _cautionLinePoolKo, ja: cautionLinePoolJa);

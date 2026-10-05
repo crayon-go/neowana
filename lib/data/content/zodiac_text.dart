@@ -10,12 +10,14 @@
 /// 단정하는 표현을 넣으면 안 된다.
 library;
 
+import '../../core/lang.dart';
 import '../../core/seed.dart';
 import '../saju.dart';
 import '../zodiac.dart';
+import 'ja/zodiac_text_ja.dart';
 
 /// 한 줄 제목. 마침표를 쓰지 않는다(홈 화면 헤드라인과 같은 규칙).
-const signHeadlines = <FortuneTier, List<String>>{
+const _signHeadlinesKo = <FortuneTier, List<String>>{
   FortuneTier.great: [
     '기운이 앞서 나가는 날',
     '손대는 대로 되는 날',
@@ -51,7 +53,7 @@ const signHeadlines = <FortuneTier, List<String>>{
 };
 
 /// 첫 문장 — 오늘의 흐름.
-const signOpen = <FortuneTier, List<String>>{
+const _signOpenKo = <FortuneTier, List<String>>{
   FortuneTier.great: [
     '오늘은 하려던 일이 예상보다 매끄럽게 풀립니다.',
     '막혀 있던 이야기가 오늘 한 번에 정리됩니다.',
@@ -95,7 +97,7 @@ const signOpen = <FortuneTier, List<String>>{
 };
 
 /// 마지막 문장 — 오늘 할 것.
-const signTip = <FortuneTier, List<String>>{
+const _signTipKo = <FortuneTier, List<String>>{
   FortuneTier.great: [
     '오늘은 먼저 연락하는 쪽이 유리합니다.',
     '하고 싶은 말은 오늘 안에 꺼내 두세요.',
@@ -139,7 +141,7 @@ const signTip = <FortuneTier, List<String>>{
 };
 
 /// 화면 아래 '오늘의 한 마디'. 등급과 무관하게 뽑는다.
-const signAdvice = <String>[
+const _signAdviceKo = <String>[
   '오늘의 기분은 오늘 안에 두고 가세요.',
   '잘 되는 일에는 이유를 묻지 않아도 됩니다.',
   '급한 마음은 대개 손해로 돌아옵니다.',
@@ -159,7 +161,7 @@ const signAdvice = <String>[
 ];
 
 /// 띠별 성향 — 가운데 문장. 12지지 선언 순서(쥐~돼지)를 따른다.
-const animalTraitPool = <Zhi, List<String>>{
+const _animalTraitPoolKo = <Zhi, List<String>>{
   Zhi.ja: [
     '쥐띠는 눈치가 빨라서 분위기가 바뀌는 순간을 가장 먼저 알아차립니다.',
     '쥐띠는 아껴 모으는 재주가 있어 손에 남는 것이 많습니다.',
@@ -235,7 +237,7 @@ const animalTraitPool = <Zhi, List<String>>{
 };
 
 /// 별자리별 성향 — 가운데 문장.
-const starTraitPool = <StarSign, List<String>>{
+const _starTraitPoolKo = <StarSign, List<String>>{
   StarSign.aries: [
     '양자리는 생각보다 몸이 먼저 나가는 쪽입니다.',
     '양자리는 새로 시작하는 일에서 힘이 납니다.',
@@ -309,3 +311,12 @@ const starTraitPool = <StarSign, List<String>>{
     '물고기자리는 분위기에 따라 마음의 날씨가 크게 달라집니다.',
   ],
 };
+
+// ── 지금 언어의 값 ─────────────────────────────────────────────────────────
+
+Map<FortuneTier, List<String>> get signHeadlines => L.pick(ko: _signHeadlinesKo, ja: signHeadlinesJa);
+Map<FortuneTier, List<String>> get signOpen => L.pick(ko: _signOpenKo, ja: signOpenJa);
+Map<FortuneTier, List<String>> get signTip => L.pick(ko: _signTipKo, ja: signTipJa);
+List<String> get signAdvice => L.pick(ko: _signAdviceKo, ja: signAdviceJa);
+Map<Zhi, List<String>> get animalTraitPool => L.pick(ko: _animalTraitPoolKo, ja: animalTraitPoolJa);
+Map<StarSign, List<String>> get starTraitPool => L.pick(ko: _starTraitPoolKo, ja: starTraitPoolJa);

@@ -5,12 +5,14 @@
 /// 다른 설명이 나오면 근거를 보여주는 의미가 사라진다.
 library;
 
+import '../../core/lang.dart';
 import '../../core/seed.dart';
 import '../compatibility.dart';
 import '../saju.dart';
+import 'ja/compat_text_ja.dart';
 
 /// 점수 구간별 한 줄 제목. 광고 없이 보인다.
-const compatHeadlines = <FortuneTier, List<String>>{
+const _compatHeadlinesKo = <FortuneTier, List<String>>{
   FortuneTier.great: [
     '오래 가는 인연입니다',
     '서로를 키워주는 사이입니다',
@@ -34,7 +36,7 @@ const compatHeadlines = <FortuneTier, List<String>>{
 };
 
 /// 무료로 보여주는 한 줄. 리워드를 볼 이유를 남기되 빈손으로 돌려보내지 않는다.
-const compatFreeLines = <FortuneTier, List<String>>{
+const _compatFreeLinesKo = <FortuneTier, List<String>>{
   FortuneTier.great: [
     '두 사람의 기운이 서로 부족한 자리를 채웁니다. 오늘 먼저 연락하는 쪽이 이득입니다.',
     '한쪽이 지쳐 있어도 다른 쪽이 끌어올려 주는 관계입니다. 미루던 이야기를 꺼내기 좋습니다.',
@@ -58,7 +60,7 @@ const compatFreeLines = <FortuneTier, List<String>>{
 };
 
 /// 마지막 조언. 리워드 이후에 보인다.
-const compatAdvicePool = <String>[
+const _compatAdvicePoolKo = <String>[
   '궁합은 두 사람이 얼마나 맞는지가 아니라, 어긋날 때 무엇을 조심하면 되는지를 알려주는 지도입니다.',
   '점수가 높아도 표현하지 않으면 남고, 점수가 낮아도 서로 알고 조심하면 오래 갑니다.',
   '상대를 바꾸려는 마음이 들 때가 이 궁합에서 가장 위험한 순간입니다.',
@@ -67,13 +69,13 @@ const compatAdvicePool = <String>[
   '관계가 흔들릴 때는 상대의 말이 아니라 상대의 상황을 먼저 보는 편이 낫습니다.',
 ];
 
-const ohaengBondLabel = <OhaengBond, String>{
+const _ohaengBondLabelKo = <OhaengBond, String>{
   OhaengBond.same: '같은 오행',
   OhaengBond.generating: '상생(相生)',
   OhaengBond.controlling: '상극(相剋)',
 };
 
-const zhiBondLabel = <ZhiBond, String>{
+const _zhiBondLabelKo = <ZhiBond, String>{
   ZhiBond.samhap: '삼합(三合)',
   ZhiBond.yukhap: '육합(六合)',
   ZhiBond.chung: '육충(六沖)',
@@ -81,7 +83,7 @@ const zhiBondLabel = <ZhiBond, String>{
   ZhiBond.none: '평범한 조합',
 };
 
-const zhiBondText = <ZhiBond, String>{
+const _zhiBondTextKo = <ZhiBond, String>{
   ZhiBond.samhap: '두 사람의 띠는 삼합(三合)입니다. 셋이 모여 하나의 기운을 이루는 '
       '조합 중 둘이라, 명리에서 가장 강한 결속으로 봅니다. 목적이 같을 때 특히 '
       '힘이 나고, 함께 뭔가를 시작하기에 좋은 사이입니다.',
@@ -98,44 +100,48 @@ const zhiBondText = <ZhiBond, String>{
       '띠보다는 서로가 쌓은 시간이 관계를 결정하는 조합입니다.',
 };
 
-String sameOhaengText(Ohaeng e) => '두 사람의 일간이 모두 ${e.label}(${e.hanja})입니다. '
+String sameOhaengText(Ohaeng e) => L.ja ? sameOhaengTextJa(e) : '두 사람의 일간이 모두 ${e.label}(${e.hanja})입니다. '
     '세상을 보는 방식이 닮아 설명하지 않아도 통하는 편입니다. 대신 약점도 같아서 '
     '둘 다 지치는 시기가 겹치기 쉽습니다. 서로 기대기만 하면 함께 주저앉으니, '
     '한 사람은 한 발 물러나 봐주는 역할을 맡는 게 좋습니다.';
 
 /// 상대가 나를 생하는 관계 — 받는 쪽이 나다.
-String theyFeedMeText(Ohaeng them, Ohaeng me) =>
-    '상대의 ${them.label}(${them.hanja})${josa(them.label, '이', '가')} '
+String theyFeedMeText(Ohaeng them, Ohaeng me) => L.ja
+    ? theyFeedMeTextJa(them, me)
+    : '상대의 ${them.label}(${them.hanja})${josa(them.label, '이', '가')} '
     '당신의 ${me.label}(${me.hanja})${josa(me.label, '을', '를')} '
     '살려주는 관계입니다. 당신은 이 사람과 있을 때 힘이 덜 들고 생각이 잘 풀립니다. '
     '받는 쪽이 당신이라는 뜻이니, 고마움을 표현하지 않으면 상대만 소진됩니다.';
 
 /// 내가 상대를 생하는 관계 — 주는 쪽이 나다.
-String iFeedThemText(Ohaeng me, Ohaeng them) =>
-    '당신의 ${me.label}(${me.hanja})${josa(me.label, '이', '가')} '
+String iFeedThemText(Ohaeng me, Ohaeng them) => L.ja
+    ? iFeedThemTextJa(me, them)
+    : '당신의 ${me.label}(${me.hanja})${josa(me.label, '이', '가')} '
     '상대의 ${them.label}(${them.hanja})${josa(them.label, '을', '를')} '
     '북돋아 주는 관계입니다. 상대는 당신 앞에서 편안해지고 잘 자랍니다. 다만 '
     '기운을 내주는 쪽이 당신이라, 스스로를 돌보는 시간을 따로 챙겨야 합니다.';
 
 /// 내가 상대를 극하는 관계.
-String iPressThemText(Ohaeng me, Ohaeng them) =>
-    '당신의 ${me.label}(${me.hanja})${josa(me.label, '이', '가')} '
+String iPressThemText(Ohaeng me, Ohaeng them) => L.ja
+    ? iPressThemTextJa(me, them)
+    : '당신의 ${me.label}(${me.hanja})${josa(me.label, '이', '가')} '
     '상대의 ${them.label}(${them.hanja})${josa(them.label, '을', '를')} '
     '누르는 관계입니다. 당신이 무심코 한 말이 상대에게는 판정처럼 들리기 쉽습니다. '
     '조언보다 질문을 택하면 이 관계의 어려움은 대부분 사라집니다.';
 
 /// 상대가 나를 극하는 관계.
-String theyPressMeText(Ohaeng them, Ohaeng me) =>
-    '상대의 ${them.label}(${them.hanja})${josa(them.label, '이', '가')} '
+String theyPressMeText(Ohaeng them, Ohaeng me) => L.ja
+    ? theyPressMeTextJa(them, me)
+    : '상대의 ${them.label}(${them.hanja})${josa(them.label, '이', '가')} '
     '당신의 ${me.label}(${me.hanja})${josa(me.label, '을', '를')} '
     '누르는 관계입니다. 당신은 이 사람 앞에서 조금 작아지거나 방어적이 되기 '
     '쉽습니다. 상대가 당신을 낮추려는 것이 아니라 기운의 방향이 그런 것이니, '
     '할 말을 삼키지 않는 연습이 이 관계를 살립니다.';
 
-const complementTailText = '한쪽에 없는 기운을 다른 쪽이 채워주는 자리는 '
+const _complementTailTextKo = '한쪽에 없는 기운을 다른 쪽이 채워주는 자리는 '
     '명리에서 좋은 궁합의 근거로 봅니다. 서로 잘 못하는 일을 나누면 편해집니다.';
 
-const noComplementText = '두 사람의 오행 분포는 서로의 빈 자리를 채워주는 쪽은 '
+const _noComplementTextKo = '두 사람의 오행 분포는 서로의 빈 자리를 채워주는 쪽은 '
     '아닙니다. 비슷한 것을 잘하고 비슷한 것을 어려워한다는 뜻이라, 부족한 부분은 '
     '둘이서만 해결하려 하지 말고 밖에서 도움을 구하는 편이 낫습니다.';
 
@@ -147,7 +153,7 @@ const noComplementText = '두 사람의 오행 분포는 서로의 빈 자리를
 // 해설과 같은 원칙으로 고르지 않는다 — 관계 값마다 고정이다.
 
 /// 이 조합이 부딪히는 장면 둘. 일간 오행의 방향마다.
-const ohaengClashScenes = <OhaengFlow, List<CompatScene>>{
+const _ohaengClashScenesKo = <OhaengFlow, List<CompatScene>>{
   OhaengFlow.same: [
     CompatScene(
       emoji: '😮‍💨',
@@ -211,7 +217,7 @@ const ohaengClashScenes = <OhaengFlow, List<CompatScene>>{
 };
 
 /// 이 조합이 잘 맞는 장면. 일간 오행의 방향마다.
-const ohaengGoodScene = <OhaengFlow, CompatScene>{
+const _ohaengGoodSceneKo = <OhaengFlow, CompatScene>{
   OhaengFlow.same: CompatScene(
     emoji: '🎧',
     scene: '말하지 않아도 지금 쉬고 싶은지, 수다 떨고 싶은지 서로 알아채요.',
@@ -240,7 +246,7 @@ const ohaengGoodScene = <OhaengFlow, CompatScene>{
 };
 
 /// 띠 관계가 부딪히는 장면.
-const zhiClashScene = <ZhiBond, CompatScene>{
+const _zhiClashSceneKo = <ZhiBond, CompatScene>{
   ZhiBond.samhap: CompatScene(
     emoji: '🏁',
     scene: '목표가 같을 땐 최고의 팀인데, 목표가 갈리는 순간 둘 다 물러서지 않아요.',
@@ -269,7 +275,7 @@ const zhiClashScene = <ZhiBond, CompatScene>{
 };
 
 /// 띠 관계가 잘 맞는 장면.
-const zhiGoodScene = <ZhiBond, CompatScene>{
+const _zhiGoodSceneKo = <ZhiBond, CompatScene>{
   ZhiBond.samhap: CompatScene(
     emoji: '🚀',
     scene: '같이 여행이나 일을 계획하면, 말하지 않아도 각자 맡을 몫이 정해져요.',
@@ -298,7 +304,7 @@ const zhiGoodScene = <ZhiBond, CompatScene>{
 };
 
 /// 같은 궁합도 관계에 따라 다르게 드러난다. 일간 오행의 방향마다 세 갈래.
-const ohaengRoleLines = <OhaengFlow, List<CompatRoleLine>>{
+const _ohaengRoleLinesKo = <OhaengFlow, List<CompatRoleLine>>{
   OhaengFlow.same: [
     (
       role: '연인이라면',
@@ -370,3 +376,19 @@ const ohaengRoleLines = <OhaengFlow, List<CompatRoleLine>>{
     ),
   ],
 };
+
+// ── 지금 언어의 값 ─────────────────────────────────────────────────────────
+
+Map<FortuneTier, List<String>> get compatHeadlines => L.pick(ko: _compatHeadlinesKo, ja: compatHeadlinesJa);
+Map<FortuneTier, List<String>> get compatFreeLines => L.pick(ko: _compatFreeLinesKo, ja: compatFreeLinesJa);
+List<String> get compatAdvicePool => L.pick(ko: _compatAdvicePoolKo, ja: compatAdvicePoolJa);
+Map<OhaengBond, String> get ohaengBondLabel => L.pick(ko: _ohaengBondLabelKo, ja: ohaengBondLabelJa);
+Map<ZhiBond, String> get zhiBondLabel => L.pick(ko: _zhiBondLabelKo, ja: zhiBondLabelJa);
+Map<ZhiBond, String> get zhiBondText => L.pick(ko: _zhiBondTextKo, ja: zhiBondTextJa);
+String get complementTailText => L.pick(ko: _complementTailTextKo, ja: complementTailTextJa);
+String get noComplementText => L.pick(ko: _noComplementTextKo, ja: noComplementTextJa);
+Map<OhaengFlow, List<CompatScene>> get ohaengClashScenes => L.pick(ko: _ohaengClashScenesKo, ja: ohaengClashScenesJa);
+Map<OhaengFlow, CompatScene> get ohaengGoodScene => L.pick(ko: _ohaengGoodSceneKo, ja: ohaengGoodSceneJa);
+Map<ZhiBond, CompatScene> get zhiClashScene => L.pick(ko: _zhiClashSceneKo, ja: zhiClashSceneJa);
+Map<ZhiBond, CompatScene> get zhiGoodScene => L.pick(ko: _zhiGoodSceneKo, ja: zhiGoodSceneJa);
+Map<OhaengFlow, List<CompatRoleLine>> get ohaengRoleLines => L.pick(ko: _ohaengRoleLinesKo, ja: ohaengRoleLinesJa);
