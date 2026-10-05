@@ -1,7 +1,7 @@
 import '../core/lang.dart';
 import '../core/today.dart';
 import 'birth_date.dart';
-import 'saju.dart' show sajuHourAt;
+import 'saju.dart' show BirthCountry, sajuHourAt;
 
 /// 입력한 달력과 원시 생일을 보존하는 프로필.
 class Profile {
@@ -14,6 +14,7 @@ class Profile {
     this.lunar = false,
     this.leapMonth = false,
     this.birthTimeNeedsReview = false,
+    this.birthCountry = BirthCountry.kr,
   }) : birth = BirthDate.fromDateTime(birth);
 
   const Profile.fromBirthDate({
@@ -25,11 +26,15 @@ class Profile {
     this.lunar = false,
     this.leapMonth = false,
     this.birthTimeNeedsReview = false,
+    this.birthCountry = BirthCountry.kr,
   });
 
   final String name;
   final BirthDate birth;
   final Gender gender;
+
+  /// 태어난 나라. 시주 보정 기준이 나라마다 다르다(BirthCountry). 기존 프로필은 한국.
+  final BirthCountry birthCountry;
 
   /// 태어난 시(0~23). 모르는 경우 null — 사주에서 '시 모름'은 흔한 케이스다.
   final int? birthHour;
@@ -44,7 +49,7 @@ class Profile {
       // 잘못된 음력 날짜도 화면에는 보여야 한다. 보정 폭은 입력한 해로 본다.
       date = DateTime(birth.year, birth.month, birth.day);
     }
-    return sajuHourAt(date, birthHour!, birthMinute ?? 0);
+    return sajuHourAt(date, birthHour!, birthMinute ?? 0, birthCountry);
   }
 
   /// 운세 시드 전용: 보정 전 벽시계 시각의 두 시간 칸. 시주 보정을 바꿔도
@@ -132,6 +137,8 @@ class Profile {
     'lunar': lunar,
     'leapMonth': leapMonth,
     'birthTimeNeedsReview': birthTimeNeedsReview,
+    // 한국은 적지 않는다 — 기존 프로필·서버 문서·지문이 그대로 남는다.
+    if (birthCountry != BirthCountry.kr) 'birthCountry': birthCountry.code,
   };
 
   static Profile fromJson(Map<String, dynamic> json) {
@@ -145,7 +152,10 @@ class Profile {
           'lunar',
           'leapMonth',
           'birthTimeNeedsReview',
-        ].any((key) => json.containsKey(key) && json[key] is! bool)) {
+        ].any((key) => json.containsKey(key) && json[key] is! bool) ||
+        (json['birthCountry'] != null &&
+            (json['birthCountry'] is! String ||
+                BirthCountry.byCode(json['birthCountry'] as String) == null))) {
       throw FormatException(tr('프로필 정보 형식이 올바르지 않아요.'));
     }
     return Profile.fromBirthDate(
@@ -158,6 +168,8 @@ class Profile {
       leapMonth: json['leapMonth'] as bool? ?? false,
       birthTimeNeedsReview:
           json['birthTimeNeedsReview'] as bool? ?? (json['birthHour'] != null),
+      birthCountry:
+          BirthCountry.byCode(json['birthCountry'] as String?) ?? BirthCountry.kr,
     );
   }
 }

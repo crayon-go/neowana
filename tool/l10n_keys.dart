@@ -61,15 +61,20 @@ class _Collector extends RecursiveAstVisitor<void> {
   }
 }
 
-/// 언어 묶음 파일(lib/l10n/<lang>.dart)의 열쇠.
+/// 언어 묶음(lib/l10n/<lang>.dart와 나눠 둔 <lang>_*.dart)의 열쇠.
 Set<String> catalogKeys(String lang) {
-  final unit =
-      parseFile(
-    path: File('lib/l10n/$lang.dart').absolute.path,
-    featureSet: FeatureSet.latestLanguageVersion(),
-  ).unit;
   final keys = <String>{};
-  unit.accept(_MapKeys(keys));
+  final files = Directory('lib/l10n').listSync().whereType<File>().where((f) {
+    final name = f.uri.pathSegments.last;
+    return name == '$lang.dart' ||
+        (name.startsWith('${lang}_') && name.endsWith('.dart'));
+  });
+  for (final f in files) {
+    parseFile(
+      path: f.absolute.path,
+      featureSet: FeatureSet.latestLanguageVersion(),
+    ).unit.accept(_MapKeys(keys));
+  }
   return keys;
 }
 

@@ -2,6 +2,9 @@ import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/lang.dart';
+import 'package:neowana/data/birth_date.dart';
+import 'package:neowana/data/profile.dart';
+import 'package:neowana/data/saju.dart';
 import 'package:neowana/l10n/ja.dart';
 
 import '../tool/l10n_keys.dart' show collect;
@@ -52,5 +55,23 @@ void main() {
 
   test('tr()에는 원문을 그대로 넘긴다(\$ 끼워 넣기 금지 — 열쇠가 매번 달라져 번역을 못 찾는다)', () {
     expect(collect().problems, isEmpty);
+  });
+
+  test('태어난 나라: 한국은 저장하지 않고, 일본은 저장·복원된다', () {
+    const kr = Profile.fromBirthDate(
+        name: '하늘', birth: BirthDate(1990, 3, 22), gender: Gender.unspecified);
+    expect(kr.toJson().containsKey('birthCountry'), isFalse);
+    const jp = Profile.fromBirthDate(
+        name: 'ひかり',
+        birth: BirthDate(1990, 3, 22),
+        gender: Gender.unspecified,
+        birthCountry: BirthCountry.jp);
+    expect(jp.toJson()['birthCountry'], 'JP');
+    expect(Profile.fromJson(jp.toJson()).birthCountry, BirthCountry.jp);
+    expect(Profile.fromJson(kr.toJson()).birthCountry, BirthCountry.kr);
+    expect(() => Profile.fromJson({...kr.toJson(), 'birthCountry': 'XX'}),
+        throwsFormatException);
+    expect(() => Profile.fromJson({...kr.toJson(), 'birthCountry': 1}),
+        throwsFormatException);
   });
 }

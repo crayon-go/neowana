@@ -289,6 +289,38 @@ void main() {
     });
   });
 
+  group('일본에서 태어난 사람', () {
+    SajuChart jp(int y, int m, int d, int h, [int? min]) => SajuChart.compute(
+          birth: DateTime(y, m, d),
+          birthHour: h,
+          birthMinute: min,
+          country: BirthCountry.jp,
+        );
+
+    test('일본 표준시 그대로 나눈다: 9시 3분은 사시, 23시는 자시', () {
+      expect(jp(1986, 7, 21, 9, 3).sajuHour, SajuHour.sa);
+      expect(jp(1986, 7, 21, 9, 3).solarShift, 0);
+      expect(jp(2024, 6, 15, 23).hour!.zhi.hanja, '子');
+      expect(jp(2024, 6, 15, 23).lateNightHour, isTrue);
+      expect(sajuHourAt(DateTime(1986, 7, 21), 9, 3, BirthCountry.jp), SajuHour.sa);
+    });
+
+    test('1948~1951 서머타임은 한 시간 되돌린다', () {
+      expect(japanOffsetMinutes(DateTime.utc(1950, 7, 1)), 600);
+      expect(japanOffsetMinutes(DateTime.utc(1952, 7, 1)), 540);
+      // 서머타임 9시 30분 = 표준시 8시 30분 → 진시(7~9시).
+      final dst = jp(1950, 7, 1, 9, 30);
+      expect(dst.solarShift, 60);
+      expect(dst.sajuHour, SajuHour.jin);
+    });
+
+    test('같은 시각도 한국 출생과 시주가 다를 수 있다', () {
+      final kr = chart(1986, 7, 21, 9, 3);
+      expect(kr.sajuHour, SajuHour.jin);
+      expect(jp(1986, 7, 21, 9, 3).sajuHour, isNot(kr.sajuHour));
+    });
+  });
+
   group('한국 표준시 UTC+8:30 시기', () {
     test('1954-03-21 ~ 1961-08-09만 510분이다', () {
       expect(koreaOffsetMinutes(DateTime(1954, 3, 20)), 540);

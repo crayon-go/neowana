@@ -291,6 +291,7 @@ class SajuChart {
     birth: solarBirthOf(profile),
     birthHour: profile.birthHour,
     birthMinute: profile.birthMinute,
+    country: profile.birthCountry,
   );
 
   /// 순수 계산 진입점. 테스트가 Profile 없이 부를 수 있게 분리해 둔다.
@@ -300,6 +301,7 @@ class SajuChart {
     required DateTime birth,
     int? birthHour,
     int? birthMinute,
+    BirthCountry country = BirthCountry.kr,
   }) {
     if (birthHour != null) {
       RangeError.checkValueInInterval(birthHour, 0, 23, 'birthHour');
@@ -324,12 +326,12 @@ class SajuChart {
     );
 
     // 일주·시주 — 동경 127.5도의 해 시각. 시간을 모르면 정오 그대로 둔다.
-    final solar = birthHour == null ? local : solarTimeOf(local);
+    final solar = birthHour == null ? local : solarTimeOf(local, country);
     final localLunar = _lunarOf(solar);
 
     // 연주·월주 — 절기 비교를 위해 베이징 시간으로 옮긴다.
     final beijing = local.subtract(
-      Duration(minutes: koreaOffsetMinutes(local) - 480),
+      Duration(minutes: country.offsetMinutes(local) - 480),
     );
     final beijingLunar = _lunarOf(beijing);
 
@@ -415,17 +417,94 @@ final _koreaOffsets = <(DateTime, int)>[
   (DateTime.utc(1988, 10, 9, 2), 540),
 ];
 
-/// 동경 127.5도(UTC+8:30)의 평균태양시. 지금의 한국 표준시면 30분을 뺀다.
+/// 일본 벽시계의 UTC 오프셋(분). IANA tz(Asia/Tokyo) 전환표, 1948~1951 서머타임 포함.
+int japanOffsetMinutes(DateTime local) {
+  final t = DateTime.utc(
+    local.year,
+    local.month,
+    local.day,
+    local.hour,
+    local.minute,
+  );
+  var offset = 558; // 1888년 이전: 도쿄 평균태양시
+  for (final (start, minutes) in _japanOffsets) {
+    if (t.isBefore(start)) break;
+    offset = minutes;
+  }
+  return offset;
+}
+
+final _japanOffsets = <(DateTime, int)>[
+  (DateTime.utc(1888, 1, 1), 540),
+  (DateTime.utc(1948, 5, 2, 1), 600),
+  (DateTime.utc(1948, 9, 12), 540),
+  (DateTime.utc(1949, 4, 3, 1), 600),
+  (DateTime.utc(1949, 9, 11), 540),
+  (DateTime.utc(1950, 5, 7, 1), 600),
+  (DateTime.utc(1950, 9, 10), 540),
+  (DateTime.utc(1951, 5, 6, 1), 600),
+  (DateTime.utc(1951, 9, 9), 540),
+];
+
+/// 태어난 나라. 시주를 정하는 기준 경선과 그 나라의 표준시 역사가 다르다.
+///
+/// - 한국: 동경 127.5도 기준(지금 한국 표준시에서 30분 뺀다, 국내 만세력 관행).
+/// - 일본: 일본 표준시의 기준 경선(동경 135도, 아카시)이 곧 기준이라 서머타임만 되돌린다.
+enum BirthCountry {
+  kr('KR', 510),
+  jp('JP', 540);
+
+  const BirthCountry(this.code, this.meridianMinutes);
+
+  /// 저장 값(ISO 국가 코드).
+  final String code;
+
+  /// 시주 기준 경선의 UTC 오프셋(분). 동경 127.5도 = 510, 135도 = 540.
+  final int meridianMinutes;
+
+  int offsetMinutes(DateTime local) => switch (this) {
+    BirthCountry.kr => koreaOffsetMinutes(local),
+    BirthCountry.jp => japanOffsetMinutes(local),
+  };
+
+  /// 지금 언어로 된 나라 이름.
+  String get label => switch (this) {
+    BirthCountry.kr => tr('한국'),
+    BirthCountry.jp => tr('일본'),
+  };
+
+  static BirthCountry? byCode(String? code) {
+    for (final c in values) {
+      if (c.code == code) return c;
+    }
+    return null;
+  }
+
+  /// 새 프로필의 기본값. 일본어로 쓰는 사람은 일본에서 태어났을 가능성이 크다.
+  static BirthCountry get forCurrentLang => L.ja ? jp : kr;
+}
+
+/// 시주를 정하는 시각. 한국은 동경 127.5도(UTC+8:30) 평균태양시라 지금의 한국 표준시면
+/// 30분을 빼고, 일본은 표준시 그대로(서머타임만 되돌린다).
 /// 벽시계 값을 UTC 그릇에 담아 돌려준다(시간대 계산이 끼어들지 않게).
-DateTime solarTimeOf(DateTime local) => DateTime.utc(
-  local.year,
-  local.month,
-  local.day,
-  local.hour,
-  local.minute,
-).subtract(Duration(minutes: koreaOffsetMinutes(local) - 510));
+DateTime solarTimeOf(DateTime local, [BirthCountry country = BirthCountry.kr]) =>
+    DateTime.utc(
+      local.year,
+      local.month,
+      local.day,
+      local.hour,
+      local.minute,
+    ).subtract(Duration(
+        minutes: country.offsetMinutes(local) - country.meridianMinutes));
 
 /// 벽시계 시각이 속한 시진(보정 후). [date]는 양력 생일 — 시대마다 보정 폭이 다르다.
-SajuHour sajuHourAt(DateTime date, int hour, [int minute = 0]) => SajuHour.of(
-  solarTimeOf(DateTime.utc(date.year, date.month, date.day, hour, minute)).hour,
-);
+SajuHour sajuHourAt(
+  DateTime date,
+  int hour, [
+  int minute = 0,
+  BirthCountry country = BirthCountry.kr,
+]) =>
+    SajuHour.of(solarTimeOf(
+      DateTime.utc(date.year, date.month, date.day, hour, minute),
+      country,
+    ).hour);

@@ -8,7 +8,7 @@ import '../core/theme.dart';
 import '../core/today.dart';
 import '../data/birth_date.dart';
 import '../data/profile.dart';
-import '../data/saju.dart' show koreaOffsetMinutes, sajuHourAt;
+import '../data/saju.dart' show BirthCountry, koreaOffsetMinutes, sajuHourAt;
 import 'mascot.dart' show keepWords;
 import 'ui.dart';
 
@@ -20,7 +20,8 @@ class BirthInputController extends ChangeNotifier {
       leapMonth = initial?.leapMonth ?? false,
       hour = initial?.birthHour,
       minute = initial?.birthMinute,
-      needsReview = initial?.birthTimeNeedsReview ?? false;
+      needsReview = initial?.birthTimeNeedsReview ?? false,
+      country = initial?.birthCountry ?? BirthCountry.forCurrentLang;
 
   BirthDate? birth;
   bool lunar;
@@ -28,6 +29,9 @@ class BirthInputController extends ChangeNotifier {
   int? hour;
   int? minute;
   bool needsReview;
+
+  /// 태어난 나라. 시주 보정 기준이 나라마다 다르다.
+  BirthCountry country;
 
   Profile? profile({String name = '', Gender gender = Gender.unspecified}) =>
       birth == null
@@ -41,6 +45,7 @@ class BirthInputController extends ChangeNotifier {
           birthHour: hour,
           birthMinute: hour == null ? null : minute,
           birthTimeNeedsReview: needsReview,
+          birthCountry: country,
         );
 
   /// 양력 생일. 아직 없거나 날짜가 잘못됐으면 null.
@@ -55,7 +60,7 @@ class BirthInputController extends ChangeNotifier {
   /// 고른 시각의 시진(보정 후). 생일 전이면 지금의 표준시로 본다.
   SajuHour? get sajuHour => hour == null
       ? null
-      : sajuHourAt(solarDate ?? _standardEra, hour!, minute ?? 0);
+      : sajuHourAt(solarDate ?? _standardEra, hour!, minute ?? 0, country);
 
   void changed() => notifyListeners();
 }
@@ -115,6 +120,7 @@ class BirthInputFields extends StatelessWidget {
             hour: controller.hour,
             minute: controller.minute,
             date: controller.solarDate,
+            country: controller.country,
           ),
     );
     if (!context.mounted || picked == null) return;
@@ -162,6 +168,26 @@ class BirthInputFields extends StatelessWidget {
                 ),
             ],
           ),
+          // 한국어로 쓰는 사람은 거의 한국 출생이라, 일본어이거나 이미 일본으로 고른 때만 묻는다.
+          if (L.ja || c.country != BirthCountry.kr) ...[
+            const SizedBox(height: Sp.md),
+            Wrap(
+              spacing: Sp.sm,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(tr('태어난 나라'), style: Theme.of(context).textTheme.labelMedium),
+                for (final country in BirthCountry.values)
+                  SegmentChip(
+                    label: country.label,
+                    selected: c.country == country,
+                    onTap: () {
+                      c.country = country;
+                      c.changed();
+                    },
+                  ),
+              ],
+            ),
+          ],
           if (b == null)
             Padding(
               padding: const EdgeInsets.only(top: Sp.sm),
@@ -198,11 +224,17 @@ class BirthInputFields extends StatelessWidget {
             ),
             const SizedBox(height: Sp.xs),
           ],
-          Footnote(keepWords(tr(
-            '한국 표준시는 해보다 30분 빨라서 시주는 30분 늦춰 나눠요(9시 30분부터 사시). '
-            '분까지 넣으면 경계 근처나 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. '
-            '모르면 모름을 선택해 주세요.',
-          ))),
+          Footnote(keepWords(c.country == BirthCountry.kr
+              ? tr(
+                  '한국 표준시는 해보다 30분 빨라서 시주는 30분 늦춰 나눠요(9시 30분부터 사시). '
+                  '분까지 넣으면 경계 근처나 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. '
+                  '모르면 모름을 선택해 주세요.',
+                )
+              : tr(
+                  '일본 표준시(동경 135도) 그대로 시주를 나눠요. 서머타임(1948~1951년)에 '
+                  '태어났다면 한 시간을 되돌려 계산해요. 분까지 넣으면 경계 근처나 절기가 '
+                  '바뀌는 날에 태어난 경우도 정확하게 계산해요. 모르면 모름을 선택해 주세요.',
+                ))),
         ],
       );
     },
@@ -211,9 +243,15 @@ class BirthInputFields extends StatelessWidget {
 
 /// 시·분 휠. 닫을 때 (시, 분)을, '모름'이면 (-1, -1)을 돌려준다.
 class _TimeSheet extends StatefulWidget {
-  const _TimeSheet({this.hour, this.minute, this.date});
+  const _TimeSheet({
+    this.hour,
+    this.minute,
+    this.date,
+    this.country = BirthCountry.kr,
+  });
   final int? hour;
   final int? minute;
+  final BirthCountry country;
 
   /// 양력 생일. 시대마다 보정 폭이 달라 시진을 고를 때 쓴다.
   final DateTime? date;
@@ -230,10 +268,13 @@ class _TimeSheetState extends State<_TimeSheet> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final date = widget.date ?? _standardEra;
-    final block = sajuHourAt(date, _hour, _minute);
+    final block = sajuHourAt(date, _hour, _minute, widget.country);
     final at = DateTime(date.year, date.month, date.day, _hour, _minute);
     // 범위 글은 지금 표준시 기준이라, 보정 폭이 다른 시대에는 이름만 보인다.
-    final range = koreaOffsetMinutes(at) == 540 ? '(${block.range})' : '';
+    final range =
+        widget.country == BirthCountry.kr && koreaOffsetMinutes(at) == 540
+        ? '(${block.range})'
+        : '';
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(Sp.page, Sp.xl, Sp.page, Sp.lg),
