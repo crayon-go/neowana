@@ -4,6 +4,7 @@ import '../../core/ad_service.dart';
 import '../../core/auth_service.dart';
 import '../../core/firebase_boot.dart';
 import '../../core/inyeon_theme.dart';
+import '../../core/lang.dart';
 import '../../core/prefs.dart';
 import '../../core/theme.dart';
 import '../../data/compatibility.dart';
@@ -90,11 +91,12 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
     return [
       for (var i = 0; i < lines.length; i++)
         GatePreview(
-            i < _deepTitles.length ? _deepTitles[i] : '두 사람에게', lines[i]),
+            i < _deepTitles.length ? _deepTitles[i] : tr('두 사람에게'), lines[i]),
     ];
   }
 
-  static const _deepTitles = ['일간 오행으로 보면', '띠로 보면', '서로 채워 주는 기운'];
+  static List<String> get _deepTitles =>
+      [tr('일간 오행으로 보면'), tr('띠로 보면'), tr('서로 채워 주는 기운')];
 
   Future<void> _unlock() async {
     if (_showingAd || _managing || _unlocked || !_viewerIsCurrent) return;
@@ -115,7 +117,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
     } catch (_) {
       if (mounted && _viewerIsCurrent) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('상세 해석을 열지 못했어요. 다시 시도해 주세요.')),
+          SnackBar(content: Text(tr('상세 해석을 열지 못했어요. 다시 시도해 주세요.'))),
         );
       }
     } finally {
@@ -146,20 +148,21 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
         builder: (context) => ContactOwnerView(
             uid: uid,
             builder: (_, canWrite) => AlertDialog(
-                  title: const Text('연결을 끊을까요?'),
+                  title: Text(tr('연결을 끊을까요?')),
                   content: Text(
-                    '${node.displayName}님과의 연결이 양쪽 인연 목록에서 사라져요. '
-                    '다시 연결하려면 초대코드가 필요해요.',
+                    tr('{name}님과의 연결이 양쪽 인연 목록에서 사라져요. '
+                        '다시 연결하려면 초대코드가 필요해요.',
+                        {'name': node.displayName}),
                   ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context, false),
-                      child: const Text('취소'),
+                      child: Text(tr('취소')),
                     ),
                     TextButton(
                       onPressed:
                           canWrite ? () => Navigator.pop(context, true) : null,
-                      child: const Text('연결 끊기'),
+                      child: Text(tr('연결 끊기')),
                     ),
                   ],
                 )),
@@ -198,12 +201,12 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
         context,
         expectedUid: uid,
         initial: node.contact!.profile,
-        title: '지인 정보 수정',
+        title: tr('지인 정보 수정'),
         onContactSave: (profile) => saving = () async {
           if (!_viewerIsCurrent ||
               !session.canUseSocial ||
               session.uid != uid) {
-            throw StateError('계정과 프로필을 다시 확인해 주세요.');
+            throw StateError(tr('계정과 프로필을 다시 확인해 주세요.'));
           }
           AuthService.instance.requireUser(uid);
           final result = await ContactRepo.instance.update(
@@ -212,7 +215,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
           if (!_viewerIsCurrent ||
               !session.canUseSocial ||
               session.uid != uid) {
-            throw StateError('계정과 프로필을 다시 확인해 주세요.');
+            throw StateError(tr('계정과 프로필을 다시 확인해 주세요.'));
           }
           return result;
         }(),
@@ -242,18 +245,19 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
         builder: (context) => ContactOwnerView(
             uid: uid,
             builder: (_, canWrite) => AlertDialog(
-                  title: const Text('지인을 삭제할까요?'),
+                  title: Text(tr('지인을 삭제할까요?')),
                   content:
-                      Text('${node.displayName}님의 직접 등록한 정보가 내 목록에서 삭제돼요.'),
+                      Text(tr('{name}님의 직접 등록한 정보가 내 목록에서 삭제돼요.',
+                          {'name': node.displayName})),
                   actions: [
                     TextButton(
                         onPressed: () => Navigator.pop(context, false),
-                        child: const Text('취소')),
+                        child: Text(tr('취소'))),
                     TextButton(
                         onPressed: canWrite
                             ? () => Navigator.pop(context, true)
                             : null,
-                        child: const Text('삭제')),
+                        child: Text(tr('삭제'))),
                   ],
                 )),
       );
@@ -296,11 +300,11 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
     final session = ProfileSessionScope.of(context);
     if (!_viewerIsCurrent) {
       return Scaffold(
-        appBar: AppBar(title: const Text('관계 해석')),
-        body: const SafeArea(
+        appBar: AppBar(title: Text(tr('관계 해석'))),
+        body: SafeArea(
           child: Center(
               child: ProfileNotice(
-            message: '계정이 변경됐어요. 인연 목록에서 다시 열어 주세요.',
+            message: tr('계정이 변경됐어요. 인연 목록에서 다시 열어 주세요.'),
           )),
         ),
       );
@@ -308,7 +312,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
     final busy = _managing || _showingAd;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('관계 해석')),
+      appBar: AppBar(title: Text(tr('관계 해석'))),
       body: SafeArea(
         child: Center(
             child: ConstrainedBox(
@@ -322,18 +326,22 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                           uid: _viewerUid, contactId: node.contact!.id),
                     const SizedBox(height: 6),
                     Text(
-                        '${node.isContact ? '직접 등록' : '친구 연결'} · '
-                        '${widget.date.year}년 ${widget.date.month}월 ${widget.date.day}일',
+                        tr('{kind} · {y}년 {m}월 {d}일', {
+                          'kind': node.isContact ? tr('직접 등록') : tr('친구 연결'),
+                          'y': widget.date.year,
+                          'm': widget.date.month,
+                          'd': widget.date.day,
+                        }),
                         style: t.bodyMedium),
                     const SizedBox(height: 30),
-                    Text('사주로 살펴본 대화의 관점',
+                    Text(tr('사주로 살펴본 대화의 관점'),
                         style: t.labelMedium?.copyWith(color: colors.primary)),
                     const SizedBox(height: 10),
                     Text(relation.sector.readingTitle, style: t.headlineSmall),
                     const SizedBox(height: 14),
                     Text(relation.sector.readingAdvice, style: t.bodyLarge),
                     const SizedBox(height: 10),
-                    Text('두 사람의 고정된 오행 관계를 참고한 대화 제안이에요.',
+                    Text(tr('두 사람의 고정된 오행 관계를 참고한 대화 제안이에요.'),
                         style: t.labelMedium),
                     const SizedBox(height: 28),
                     Container(
@@ -344,7 +352,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('오늘 궁합', style: t.bodyMedium),
+                          Text(tr('오늘 궁합'), style: t.bodyMedium),
                           const SizedBox(height: 8),
                           Text.rich(TextSpan(children: [
                             TextSpan(
@@ -354,7 +362,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                           ])),
                           const SizedBox(height: 10),
                           Text(
-                              '생년 정보와 오늘의 일진을 바탕으로 계산했어요. 실제 관계를 평가하는 점수는 아니에요.',
+                              tr('생년 정보와 오늘의 일진을 바탕으로 계산했어요. 실제 관계를 평가하는 점수는 아니에요.'),
                               style: t.labelMedium),
                         ],
                       ),
@@ -362,8 +370,8 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                     const SizedBox(height: 16),
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      title: Text('점수 계산 기준', style: t.titleMedium),
-                      subtitle: Text('일간 오행 · 띠 관계 · 오행 보완 · 일진',
+                      title: Text(tr('점수 계산 기준'), style: t.titleMedium),
+                      subtitle: Text(tr('일간 오행 · 띠 관계 · 오행 보완 · 일진'),
                           style: t.labelMedium),
                       children: [
                         for (final factor in relation.compat.factors)
@@ -371,12 +379,12 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                       ],
                     ),
                     const SizedBox(height: 24),
-                    Text('두 사람의 상세 해석', style: t.titleMedium),
+                    Text(tr('두 사람의 상세 해석'), style: t.titleMedium),
                     const SizedBox(height: 8),
                     Text(
                         node.isContact
-                            ? '입력한 생년 정보를 바탕으로 오행과 띠의 관계를 자세히 살펴봐요.'
-                            : '공유된 사주 요약으로 두 사람의 고정된 오행과 띠의 관계를 살펴봐요.',
+                            ? tr('입력한 생년 정보를 바탕으로 오행과 띠의 관계를 자세히 살펴봐요.')
+                            : tr('공유된 사주 요약으로 두 사람의 고정된 오행과 띠의 관계를 살펴봐요.'),
                         style: t.bodyMedium),
                     const SizedBox(height: 16),
                     if (_unlocked && _viewerIsCurrent)
@@ -399,7 +407,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                         accent: true,
                         padding: const EdgeInsets.all(Sp.xxl),
                         child: RewardGate(
-                          title: '상세 해석이 준비됐어요',
+                          title: tr('상세 해석이 준비됐어요'),
                           previews: _deepSections.take(3).toList(),
                           benefits: const [],
                           loading: _showingAd,
@@ -412,7 +420,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                     if (!_viewerIsCurrent || session?.canUseSocial != true)
                       ProfileNotice(
                         message:
-                            session?.error ?? '서버 프로필을 확인한 뒤 인연을 이용할 수 있어요.',
+                            session?.error ?? tr('서버 프로필을 확인한 뒤 인연을 이용할 수 있어요.'),
                         session: session,
                       )
                     else if (!node.isContact && node.link != null) ...[
@@ -434,26 +442,26 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
                                     ));
                               },
                         icon: const Icon(Icons.explore_outlined, size: 20),
-                        label: Text('${node.displayName}님의 인연 지도 보기'),
+                        label: Text(tr('{name}님의 인연 지도 보기', {'name': node.displayName})),
                       ),
                       const SizedBox(height: Sp.sm),
-                      Text('인연 관리', style: t.titleMedium),
+                      Text(tr('인연 관리'), style: t.titleMedium),
                       const SizedBox(height: Sp.sm),
                       OutlinedButton(
                           onPressed: busy ? null : _disconnect,
-                          child: const Text('연결 끊기')),
+                          child: Text(tr('연결 끊기'))),
                     ] else if (node.isContact) ...[
-                      Text('인연 관리', style: t.titleMedium),
+                      Text(tr('인연 관리'), style: t.titleMedium),
                       const SizedBox(height: Sp.sm),
                       OutlinedButton.icon(
                         onPressed: busy ? null : _editContact,
                         icon: const Icon(Icons.edit_outlined, size: 20),
-                        label: const Text('정보 수정'),
+                        label: Text(tr('정보 수정')),
                       ),
                       const SizedBox(height: Sp.sm),
                       OutlinedButton(
                           onPressed: busy ? null : _removeContact,
-                          child: const Text('지도에서 삭제')),
+                          child: Text(tr('지도에서 삭제'))),
                     ],
                   ],
                 ))),

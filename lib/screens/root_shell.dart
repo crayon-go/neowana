@@ -7,6 +7,7 @@ import '../core/analytics.dart';
 import '../core/install_invite.dart';
 import '../core/invite_pass.dart';
 import '../core/inyeon_theme.dart';
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/profile_session.dart';
 import '../core/theme.dart';
@@ -152,10 +153,9 @@ class _RootShellState extends State<RootShell> {
               if (widget.notice != null)
                 ProfileNotice(message: widget.notice!, session: widget.session),
               if (_index == 2 && Prefs.instance.activeUid != null)
-                const ProfileNotice(
-                  message:
-                      '기록은 계정별로 구분해요. 이전 버전이나 로그인 없이 남긴 기록은 '
-                      '로그아웃한 상태에서 확인할 수 있어요.',
+                ProfileNotice(
+                  message: tr('기록은 계정별로 구분해요. 이전 버전이나 로그인 없이 남긴 기록은 '
+                      '로그아웃한 상태에서 확인할 수 있어요.'),
                 ),
               Expanded(
                 child: IndexedStack(
@@ -210,33 +210,33 @@ class _RootShellState extends State<RootShell> {
               _index = i;
             }),
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(
+                icon: const Icon(
                   Icons.auto_awesome_outlined,
                   color: AppTheme.textDim,
                 ),
-                selectedIcon: PopIn(
+                selectedIcon: const PopIn(
                   child: Icon(
                     Icons.auto_awesome,
                     color: AppTheme.goldSoft,
                   ),
                 ),
-                label: '오늘',
+                label: tr('오늘'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.people_outline, color: AppTheme.textDim),
-                selectedIcon: PopIn(
+                icon: const Icon(Icons.people_outline, color: AppTheme.textDim),
+                selectedIcon: const PopIn(
                   child: Icon(Icons.people, color: AppTheme.goldSoft),
                 ),
-                label: '인연',
+                label: tr('인연'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.book_outlined, color: AppTheme.textDim),
-                selectedIcon: PopIn(
+                icon: const Icon(Icons.book_outlined, color: AppTheme.textDim),
+                selectedIcon: const PopIn(
                   child: Icon(Icons.book, color: AppTheme.goldSoft),
                 ),
-                label: '기록',
+                label: tr('기록'),
               ),
             ],
           ),

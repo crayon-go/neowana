@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/day_key.dart';
+import '../core/lang.dart';
 import '../core/record_store.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
@@ -73,7 +74,7 @@ class _RecordScreenState extends State<RecordScreen> {
     setState(() => _editing = true);
     try {
       await showDiarySheet(context,
-          title: '${date.month}월 ${date.day}일 한 줄 기록',
+          title: tr('{m}월 {d}일 한 줄 기록', {'m': date.month, 'd': date.day}),
           initial: record?.diary, onSave: (text) async {
         if (record == null && text.trim().isEmpty) return;
         await store.setDiary(key, text, total: total);
@@ -96,7 +97,7 @@ class _RecordScreenState extends State<RecordScreen> {
           initialDate: Today.instance.date,
           firstDate: oldest.isBefore(DateTime(1900)) ? oldest : DateTime(1900),
           lastDate: Today.instance.date,
-          helpText: '기록할 날짜');
+          helpText: tr('기록할 날짜'));
     } finally {
       if (mounted) setState(() => _editing = false);
     }
@@ -113,7 +114,7 @@ class _RecordScreenState extends State<RecordScreen> {
       final result = await showDialog<String>(
           context: context,
           builder: (dialog) => SimpleDialog(
-                title: const Text('운세와 하루가 얼마나 비슷했나요?'),
+                title: Text(tr('운세와 하루가 얼마나 비슷했나요?')),
                 children: [
                   for (final hit in Hit.values)
                     ListTile(
@@ -125,10 +126,10 @@ class _RecordScreenState extends State<RecordScreen> {
                   if (record.hit != null)
                     SimpleDialogOption(
                         onPressed: () => Navigator.pop(dialog, 'clear'),
-                        child: const Text('평가 지우기')),
+                        child: Text(tr('평가 지우기'))),
                   SimpleDialogOption(
                       onPressed: () => Navigator.pop(dialog),
-                      child: const Text('취소')),
+                      child: Text(tr('취소'))),
                 ],
               ));
       if (result == null || !_current || !identical(store, _store)) return;
@@ -137,7 +138,7 @@ class _RecordScreenState extends State<RecordScreen> {
     } catch (_) {
       if (mounted && _current && identical(store, _store)) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('기록을 저장하지 못했습니다. 다시 시도해 주세요.')));
+            SnackBar(content: Text(tr('기록을 저장하지 못했습니다. 다시 시도해 주세요.'))));
       }
     } finally {
       if (mounted) setState(() => _editing = false);
@@ -165,9 +166,9 @@ class _RecordScreenState extends State<RecordScreen> {
             .contains(query))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('내 운세 기록'), actions: [
+      appBar: AppBar(title: Text(tr('내 운세 기록')), actions: [
         IconButton(
-            tooltip: '기록 내보내기',
+            tooltip: tr('기록 내보내기'),
             icon: const Icon(Icons.file_download_outlined),
             onPressed: _store.hasExportData && !_editing && !_exporting
                 ? _export
@@ -185,8 +186,8 @@ class _RecordScreenState extends State<RecordScreen> {
                           children: [
                             Text(
                                 _store.ownerUid == null
-                                    ? '로그인하지 않은 상태의 기기 기록이에요.'
-                                    : '현재 계정의 이 기기에 저장된 기록이에요.',
+                                    ? tr('로그인하지 않은 상태의 기기 기록이에요.')
+                                    : tr('현재 계정의 이 기기에 저장된 기록이에요.'),
                                 style: t.bodySmall),
                             const SizedBox(height: Sp.lg),
                             FilledButton.icon(
@@ -197,8 +198,8 @@ class _RecordScreenState extends State<RecordScreen> {
                                 label: Text(
                                     _store.get(Today.instance.key)?.diary ==
                                             null
-                                        ? '오늘 기록하기'
-                                        : '오늘 기록 수정')),
+                                        ? tr('오늘 기록하기')
+                                        : tr('오늘 기록 수정'))),
                             Align(
                                 alignment: Alignment.centerLeft,
                                 child: TextButton.icon(
@@ -206,23 +207,23 @@ class _RecordScreenState extends State<RecordScreen> {
                                     icon: const Icon(
                                         Icons.calendar_today_outlined,
                                         size: 18),
-                                    label: const Text('다른 날짜 기록'))),
+                                    label: Text(tr('다른 날짜 기록')))),
                             if (_store.hadCorruption)
                               Padding(
                                   padding: const EdgeInsets.symmetric(
                                       vertical: Sp.md),
                                   child: Text(
                                       _store.recoveryNotice
-                                          ? '일부 기록을 읽지 못했습니다. 읽지 못한 원본은 보관되어 있습니다. JSON으로 내보내면 함께 보관할 수 있어요.'
-                                          : '일부 기록을 읽지 못했습니다. 원본을 안전하게 보관하지 못해 저장을 중단했습니다. JSON 내보내기를 시도하거나 문의해 주세요.',
+                                          ? tr('일부 기록을 읽지 못했습니다. 읽지 못한 원본은 보관되어 있습니다. JSON으로 내보내면 함께 보관할 수 있어요.')
+                                          : tr('일부 기록을 읽지 못했습니다. 원본을 안전하게 보관하지 못해 저장을 중단했습니다. JSON 내보내기를 시도하거나 문의해 주세요.'),
                                       style: t.bodySmall)),
                             const SizedBox(height: Sp.lg),
                             if (records.isEmpty) ...[
-                              const MascotState(
+                              MascotState(
                                 pose: MascotPose.chorongSleepy,
-                                title: '아직 남긴 기록이 없어요',
-                                body: '오늘의 한 줄을 적거나, 기록할 날짜를 선택해 보세요.\n'
-                                    '쌓일수록 운세가 얼마나 맞았는지 보여 드릴게요.',
+                                title: tr('아직 남긴 기록이 없어요'),
+                                body: tr('오늘의 한 줄을 적거나, 기록할 날짜를 선택해 보세요.\n'
+                                    '쌓일수록 운세가 얼마나 맞았는지 보여 드릴게요.'),
                                 center: false,
                                 height: 112,
                               ),
@@ -230,15 +231,15 @@ class _RecordScreenState extends State<RecordScreen> {
                               TextField(
                                   controller: _search,
                                   onChanged: (_) => setState(() {}),
-                                  decoration: const InputDecoration(
-                                      labelText: '기록 검색',
-                                      hintText: '일기 내용 또는 평가',
-                                      prefixIcon: Icon(Icons.search))),
+                                  decoration: InputDecoration(
+                                      labelText: tr('기록 검색'),
+                                      hintText: tr('일기 내용 또는 평가'),
+                                      prefixIcon: const Icon(Icons.search))),
                               const SizedBox(height: Sp.xl),
-                              SectionHeader('남긴 기록',
-                                  subtitle: '${visible.length}일'),
+                              SectionHeader(tr('남긴 기록'),
+                                  subtitle: tr('{n}일', {'n': visible.length})),
                               if (visible.isEmpty)
-                                Text('검색 결과가 없어요.', style: t.bodyMedium),
+                                Text(tr('검색 결과가 없어요.'), style: t.bodyMedium),
                               for (final record in visible)
                                 _DayRow(
                                     record: record,
@@ -271,23 +272,23 @@ class _StatsHeader extends StatelessWidget {
     return AppCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Expanded(child: Text('기록 통계', style: t.titleMedium)),
+        Expanded(child: Text(tr('기록 통계'), style: t.titleMedium)),
         IconButton(
-            tooltip: '통계 계산 방식',
+            tooltip: tr('통계 계산 방식'),
             icon: const Icon(Icons.info_outline),
             onPressed: () => showDialog<void>(
                 context: context,
                 builder: (dialog) => AlertDialog(
                       scrollable: true,
-                      title: const Text('통계 계산 방식'),
-                      content: const Text('기록한 날: 일기·평가·작은 미션 중 하나라도 남긴 날짜 수예요.\n\n'
+                      title: Text(tr('통계 계산 방식')),
+                      content: Text(tr('기록한 날: 일기·평가·작은 미션 중 하나라도 남긴 날짜 수예요.\n\n'
                           '내 평가 일치도: 맞았어요 1점, 비슷했어요 0.5점, 아니에요 0점의 평균을 백분율로 표시해요. 3일 이상 평가하면 보여요.\n\n'
                           '평균 점수: 남긴 기록 중 저장된 총운 점수가 있는 날만 평균을 내요. 없는 과거 점수는 다시 만들지 않아요.\n\n'
-                          '검색과 관계없이 전체 기록을 기준으로 하며, 운세의 예측 정확도를 검증한 통계는 아니에요.'),
+                          '검색과 관계없이 전체 기록을 기준으로 하며, 운세의 예측 정확도를 검증한 통계는 아니에요.')),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(dialog),
-                            child: const Text('확인'))
+                            child: Text(tr('확인')))
                       ],
                     ))),
       ]),
@@ -297,16 +298,18 @@ class _StatsHeader extends StatelessWidget {
             MediaQuery.textScalerOf(context).scale(16) > 22;
         return Wrap(spacing: 12, runSpacing: 16, children: [
           for (final entry in [
-            ('기록한 날', '${stats.recordedDays}일'),
+            (tr('기록한 날'), tr('{n}일', {'n': stats.recordedDays})),
             (
-              '내 평가 일치도',
-              stats.hitPercent == null ? '아직 없음' : '${stats.hitPercent}%'
+              tr('내 평가 일치도'),
+              stats.hitPercent == null
+                  ? tr('아직 없음')
+                  : tr('{n}%', {'n': stats.hitPercent})
             ),
             (
-              '평균 점수',
+              tr('평균 점수'),
               stats.averageTotal == null
-                  ? '아직 없음'
-                  : '${stats.averageTotal!.round()}점'
+                  ? tr('아직 없음')
+                  : tr('{n}점', {'n': stats.averageTotal!.round()})
             ),
           ])
             SizedBox(
@@ -323,10 +326,11 @@ class _StatsHeader extends StatelessWidget {
         ]);
       }),
       const SizedBox(height: Sp.md),
-      Text('${stats.ratedDays}일 평가 · 직접 남긴 평가를 기준으로 해요.', style: t.bodySmall),
+      Text(tr('{n}일 평가 · 직접 남긴 평가를 기준으로 해요.', {'n': stats.ratedDays}), style: t.bodySmall),
       if (stats.ratedDays < RecordStats.minRatedDays)
         Text(
-            '${RecordStats.minRatedDays - stats.ratedDays}일 더 평가하면 일치도를 볼 수 있어요.',
+            tr('{n}일 더 평가하면 일치도를 볼 수 있어요.',
+                {'n': RecordStats.minRatedDays - stats.ratedDays}),
             style: t.bodySmall),
     ]));
   }
@@ -353,14 +357,20 @@ class _DayRow extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(
-                      '${date.year == Today.instance.date.year ? '' : '${date.year}년 '}${date.month}월 ${date.day}일',
+                      date.year == Today.instance.date.year
+                          ? tr('{m}월 {d}일', {'m': date.month, 'd': date.day})
+                          : tr('{y}년 {m}월 {d}일',
+                              {'y': date.year, 'm': date.month, 'd': date.day}),
                       style: t.titleSmall),
-                  if (record.key == Today.instance.key) const Pill('오늘'),
-                  Text(total == null ? '저장된 점수 없음' : '저장된 총운 $total점',
+                  if (record.key == Today.instance.key) Pill(tr('오늘')),
+                  Text(total == null ? tr('저장된 점수 없음') : tr('저장된 총운 {n}점', {'n': total}),
                       style: t.labelMedium),
                   if (record.missions.isNotEmpty)
                     Pill(
-                        '미션 ${record.missions.length}/${DayRecord.missionCount}',
+                        tr('미션 {done}/{total}', {
+                          'done': record.missions.length,
+                          'total': DayRecord.missionCount
+                        }),
                         color: AppTheme.goldSoft),
                 ]),
             const SizedBox(height: Sp.md),
@@ -370,7 +380,7 @@ class _DayRow extends StatelessWidget {
                     onTap: onDiary,
                     child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(record.diary ?? '일기는 남기지 않았어요.',
+                        child: Text(record.diary ?? tr('일기는 남기지 않았어요.'),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
                             style: t.bodyLarge)))),
@@ -378,12 +388,12 @@ class _DayRow extends StatelessWidget {
               TextButton.icon(
                   onPressed: onDiary,
                   icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('기록 수정')),
+                  label: Text(tr('기록 수정'))),
               TextButton(
                   onPressed: onHit,
                   child: Text(record.hit == null
-                      ? '평가하기'
-                      : '${record.hit!.label} · 평가 수정')),
+                      ? tr('평가하기')
+                      : tr('{hit} · 평가 수정', {'hit': record.hit!.label}))),
             ]),
           ],
         )));

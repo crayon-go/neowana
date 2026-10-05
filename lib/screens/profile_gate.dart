@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/firebase_boot.dart';
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/profile_session.dart';
 import '../core/theme.dart';
@@ -42,13 +43,13 @@ Future<void> Function(Profile) profileSaveFor(BuildContext context) {
           : null);
   return (profile) async {
     if (prefs.activeUid != uid || (session != null && session.uid != uid)) {
-      throw StateError('로그인 계정이 변경됐어요.');
+      throw StateError(tr('로그인 계정이 변경됐어요.'));
     }
     if (FirebaseBoot.ready && uid != null) {
       AuthService.instance.requireUser(uid);
     }
     if (session != null) {
-      if (!session.initialized) throw StateError('계정을 확인 중이에요.');
+      if (!session.initialized) throw StateError(tr('계정을 확인 중이에요.'));
       await session.save(profile, baseline: baseline);
     } else {
       await prefs.saveProfile(profile, needsSync: false);
@@ -118,10 +119,10 @@ class _ProfileGateState extends State<ProfileGate> {
             if (invalid || session?.uid != null)
               ProfileNotice(
                 message: invalid
-                    ? '기존 데이터를 지우지 않고 생일 정보를 확인해 수정해 주세요.'
+                    ? tr('기존 데이터를 지우지 않고 생일 정보를 확인해 수정해 주세요.')
                     : _editingMissing
-                        ? '이 계정의 미완료 프로필을 확인하고 저장하면 등록을 다시 시도합니다.'
-                        : '이 계정에서 사용할 새 프로필을 직접 입력해 주세요.',
+                        ? tr('이 계정의 미완료 프로필을 확인하고 저장하면 등록을 다시 시도합니다.')
+                        : tr('이 계정에서 사용할 새 프로필을 직접 입력해 주세요.'),
                 session: session,
                 signOut: session?.uid != null,
               ),
@@ -162,13 +163,13 @@ class _ProfileGateState extends State<ProfileGate> {
                     padding: const EdgeInsets.all(Sp.page),
                     child: ProfileNotice(
                       message:
-                          session?.error ?? '프로필을 확인하지 못했어요. 다시 시도해 주세요.',
+                          session?.error ?? tr('프로필을 확인하지 못했어요. 다시 시도해 주세요.'),
                       session: session,
                       signOut: session?.uid != null,
                       mascot: checking
                           ? MascotPose.chorongWait
                           : MascotPose.chorongSorry,
-                      title: checking ? '프로필을 확인하고 있어요' : '프로필을 열지 못했어요',
+                      title: checking ? tr('프로필을 확인하고 있어요') : tr('프로필을 열지 못했어요'),
                     )))));
   }
 
@@ -176,8 +177,11 @@ class _ProfileGateState extends State<ProfileGate> {
     final local = session.cachedProfile?.toJson();
     final remote = session.remoteProfile;
     String summary(Map<String, dynamic>? raw) => raw == null
-        ? '정보 없음'
-        : '${raw['name'] ?? ''}\n생일: ${raw['birth'] ?? '확인 필요'}';
+        ? tr('정보 없음')
+        : tr('{name}\n생일: {birth}', {
+            'name': raw['name'] ?? '',
+            'birth': raw['birth'] ?? tr('확인 필요'),
+          });
     // 충돌·복구도 초롱이 안내한다. 고를 거리(두 요약과 버튼)는 그 아래 행동 자리에 둔다.
     return Scaffold(
         body: SafeArea(
@@ -188,16 +192,16 @@ class _ProfileGateState extends State<ProfileGate> {
           pose: unsupported
               ? MascotPose.chorongSorry
               : MascotPose.chorongSurprised,
-          title: unsupported ? '프로필 복구 지원이 필요해요' : '사용할 프로필을 선택해 주세요',
+          title: unsupported ? tr('프로필 복구 지원이 필요해요') : tr('사용할 프로필을 선택해 주세요'),
           body: unsupported ? _unsupportedText : null,
           center: false,
           height: 112,
           action: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('이 기기\n${summary(local)}'),
+              Text(tr('이 기기\n{summary}', {'summary': summary(local)})),
               const SizedBox(height: Sp.xxl),
-              Text('서버\n${summary(remote?.raw)}'),
+              Text(tr('서버\n{summary}', {'summary': summary(remote?.raw)})),
               if (!unsupported) ...[
                 const SizedBox(height: Sp.xxl),
                 ..._recoveryChoices(session),
@@ -207,7 +211,7 @@ class _ProfileGateState extends State<ProfileGate> {
         ),
         const SizedBox(height: Sp.lg),
         ProfileNotice(
-          message: session.error ?? '기존 데이터를 지우지 않고 선택한 정보를 적용합니다.',
+          message: session.error ?? tr('기존 데이터를 지우지 않고 선택한 정보를 적용합니다.'),
           session: session,
           signOut: true,
         ),
@@ -215,8 +219,8 @@ class _ProfileGateState extends State<ProfileGate> {
     )));
   }
 
-  static const _unsupportedText = '서버 정보의 버전을 확인할 수 없어 안전하게 저장할 수 없어요. '
-      '다시 시도해도 같다면 고객 지원에 문의해 주세요. 기존 데이터는 삭제하지 않습니다.';
+  static String get _unsupportedText => tr('서버 정보의 버전을 확인할 수 없어 안전하게 저장할 수 없어요. '
+      '다시 시도해도 같다면 고객 지원에 문의해 주세요. 기존 데이터는 삭제하지 않습니다.');
 
   /// 충돌 때 고르는 버튼들. 순서·조건은 예전 그대로, 사이만 띄운다.
   List<Widget> _recoveryChoices(ProfileSession session) {
@@ -232,7 +236,7 @@ class _ProfileGateState extends State<ProfileGate> {
                     _editing = true;
                     _editingMissing = true;
                   }),
-          child: const Text('프로필 확인하고 등록'),
+          child: Text(tr('프로필 확인하고 등록')),
         ),
         const SizedBox(height: Sp.sm),
       ],
@@ -240,7 +244,7 @@ class _ProfileGateState extends State<ProfileGate> {
         onPressed: session.loading || remote?.exists != true
             ? null
             : () => _choose(session.useServerProfile),
-        child: const Text('서버 정보 사용'),
+        child: Text(tr('서버 정보 사용')),
       ),
       const SizedBox(height: Sp.sm),
       OutlinedButton(
@@ -249,7 +253,7 @@ class _ProfileGateState extends State<ProfileGate> {
                 remote?.exists != true
             ? null
             : () => _choose(session.keepLocalProfile),
-        child: const Text('이 기기 수정본 저장'),
+        child: Text(tr('이 기기 수정본 저장')),
       ),
     ];
   }
@@ -303,7 +307,7 @@ class _ProfileNoticeState extends State<ProfileNotice> {
     try {
       await action();
     } catch (_) {
-      if (mounted) setState(() => _error = '요청을 완료하지 못했어요. 다시 시도해 주세요.');
+      if (mounted) setState(() => _error = tr('요청을 완료하지 못했어요. 다시 시도해 주세요.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -317,7 +321,7 @@ class _ProfileNoticeState extends State<ProfileNotice> {
         : Wrap(alignment: WrapAlignment.center, spacing: 16, children: [
             TextButton(
               onPressed: busy ? null : () => _run(widget.session!.refresh),
-              child: const Text('다시 시도'),
+              child: Text(tr('다시 시도')),
             ),
             if (widget.signOut)
               TextButton(
@@ -325,7 +329,7 @@ class _ProfileNoticeState extends State<ProfileNotice> {
                     ? null
                     : () => _run(() => AuthService.instance
                         .signOut(expectedUid: widget.session!.uid)),
-                child: const Text('로그아웃'),
+                child: Text(tr('로그아웃')),
               ),
           ]);
     final mascot = widget.mascot;

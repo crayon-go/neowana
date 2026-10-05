@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../data/content/legal_text.dart';
 
@@ -14,15 +15,15 @@ class LegalScreen extends StatelessWidget {
   final List<LegalSection> sections;
 
   static Route<void> privacy() => MaterialPageRoute(
-        builder: (_) => const LegalScreen(
-          title: '개인정보처리방침',
+        builder: (_) => LegalScreen(
+          title: tr('개인정보처리방침'),
           sections: privacySections,
         ),
       );
 
   static Route<void> terms() => MaterialPageRoute(
-        builder: (_) => const LegalScreen(
-          title: '이용약관',
+        builder: (_) => LegalScreen(
+          title: tr('이용약관'),
           sections: termsSections,
         ),
       );

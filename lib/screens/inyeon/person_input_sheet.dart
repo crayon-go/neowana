@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/inyeon_theme.dart';
+import '../../core/lang.dart';
 import '../../core/theme.dart';
 import '../../data/profile.dart';
 import '../../data/remote/contact_repo.dart';
@@ -16,7 +17,7 @@ Future<Profile?> showPersonInputSheet(
   Profile? initial,
   String? initialName,
   String? expectedUid,
-  String title = '지인 등록',
+  String? title,
   Future<void> Function(Profile)? onSave,
   Future<ContactWriteResult> Function(Profile)? onContactSave,
 }) {
@@ -33,7 +34,7 @@ Future<Profile?> showPersonInputSheet(
         initial: initial,
         initialName: initialName,
         expectedUid: expectedUid,
-        title: title,
+        title: title ?? tr('지인 등록'),
         onSave: onSave,
         onContactSave: onContactSave)),
   );
@@ -113,7 +114,7 @@ class _PersonSheetState extends State<_PersonSheet> {
             _pending = null;
             _terminal = true;
             _conflict = false;
-            _saveError = '이전 요청의 확인이 끝났어요. 목록에서 최신 저장 상태를 확인해 주세요.';
+            _saveError = tr('이전 요청의 확인이 끝났어요. 목록에서 최신 저장 상태를 확인해 주세요.');
           });
           return;
         }
@@ -133,7 +134,7 @@ class _PersonSheetState extends State<_PersonSheet> {
           _pending = null;
           _saveError = result?.status == ContactWriteStatus.superseded
               ? contactSupersededNotice
-              : '이전 요청의 결과를 확인했어요. 지금 입력한 내용은 저장하지 않았어요. 목록에서 최신 정보를 다시 열어 주세요.';
+              : tr('이전 요청의 결과를 확인했어요. 지금 입력한 내용은 저장하지 않았어요. 목록에서 최신 정보를 다시 열어 주세요.');
         });
         return;
       }
@@ -173,7 +174,7 @@ class _PersonSheetState extends State<_PersonSheet> {
         _conflict = false;
         _saveError = result.status == ContactWriteStatus.superseded
             ? contactSupersededNotice
-            : '서버 정보를 유지했어요. 목록에서 최신 정보를 다시 확인해 주세요.';
+            : tr('서버 정보를 유지했어요. 목록에서 최신 정보를 다시 확인해 주세요.');
       });
     } catch (error) {
       if (mounted && _canWrite) {
@@ -218,11 +219,11 @@ class _PersonSheetState extends State<_PersonSheet> {
                 Text(widget.title, style: t.titleMedium),
                 const SizedBox(height: Sp.xs),
                 Text(
-                  '상대방의 동의를 받아 입력해 주세요. 입력한 정보는 본인 계정의 서버에 비공개로 저장되며, 다른 사람에게 공유되지 않아요.',
+                  tr('상대방의 동의를 받아 입력해 주세요. 입력한 정보는 본인 계정의 서버에 비공개로 저장되며, 다른 사람에게 공유되지 않아요.'),
                   style: t.bodySmall,
                 ),
                 const SizedBox(height: Sp.xxl),
-                Text('이름 또는 별명 (필수)', style: t.titleSmall),
+                Text(tr('이름 또는 별명 (필수)'), style: t.titleSmall),
                 const SizedBox(height: Sp.sm),
                 TextField(
                   enabled:
@@ -231,8 +232,8 @@ class _PersonSheetState extends State<_PersonSheet> {
                   onChanged: (_) => _changed(),
                   maxLength: 12,
                   style: t.titleSmall,
-                  decoration: const InputDecoration(
-                    hintText: '목록에 표시할 이름',
+                  decoration: InputDecoration(
+                    hintText: tr('목록에 표시할 이름'),
                     counterText: '',
                   ),
                 ),
@@ -248,28 +249,28 @@ class _PersonSheetState extends State<_PersonSheet> {
                 FilledButton(
                   onPressed: canSave ? _save : null,
                   child: Text(_saving
-                      ? '저장 결과 확인 중'
+                      ? tr('저장 결과 확인 중')
                       : _pending != null
-                          ? '저장 결과 다시 확인'
-                          : '저장'),
+                          ? tr('저장 결과 다시 확인')
+                          : tr('저장')),
                 ),
-                if (!canWrite) const Text('계정과 서버 프로필을 확인한 뒤 저장 결과를 확인해 주세요.'),
+                if (!canWrite) Text(tr('계정과 서버 프로필을 확인한 뒤 저장 결과를 확인해 주세요.')),
                 if (_conflict && _pending != null) ...[
-                  const Text(
-                      '서버 내용을 유지해요. 취소가 아니며 이전 요청이 더는 적용되지 않음이 확인될 때만 대기 기록을 정리해요.'),
+                  Text(tr(
+                      '서버 내용을 유지해요. 취소가 아니며 이전 요청이 더는 적용되지 않음이 확인될 때만 대기 기록을 정리해요.')),
                   TextButton(
                       onPressed: canWrite ? _keepServer : null,
-                      child: const Text('서버 정보 유지')),
+                      child: Text(tr('서버 정보 유지'))),
                 ],
                 if (_pending != null || _terminal) ...[
-                  const Text('닫아도 요청이 취소되지 않아요. 인연 목록에서 저장 상태를 다시 확인할 수 있어요.'),
+                  Text(tr('닫아도 요청이 취소되지 않아요. 인연 목록에서 저장 상태를 다시 확인할 수 있어요.')),
                   TextButton(
                       onPressed: () {
                         if (ModalRoute.of(context)?.isCurrent == true) {
                           Navigator.pop(context);
                         }
                       },
-                      child: const Text('목록에서 저장 상태 확인')),
+                      child: Text(tr('목록에서 저장 상태 확인'))),
                 ],
               ],
             ),

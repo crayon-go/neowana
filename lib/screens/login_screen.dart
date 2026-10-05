@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/analytics.dart';
 import '../core/auth_service.dart';
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
 
@@ -60,7 +61,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final email = _email.text.trim();
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
-      _toast('이메일과 비밀번호를 입력해 주세요.');
+      _toast(tr('이메일과 비밀번호를 입력해 주세요.'));
       return;
     }
     await _run(register ? 'email_register' : 'email', () async {
@@ -73,28 +74,28 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _resetPassword() async {
     final email = _email.text.trim();
     if (email.isEmpty) {
-      _toast('비밀번호를 재설정할 이메일을 먼저 입력해 주세요.');
+      _toast(tr('비밀번호를 재설정할 이메일을 먼저 입력해 주세요.'));
       return;
     }
     try {
       await AuthService.instance.sendPasswordReset(email);
-      _toast('재설정 메일을 보냈어요. 받은편지함을 확인해 주세요.');
+      _toast(tr('재설정 메일을 보냈어요. 받은편지함을 확인해 주세요.'));
     } on FirebaseAuthException catch (e) {
       _toast(_authMessage(e));
     }
   }
 
   static String _authMessage(FirebaseAuthException e) => switch (e.code) {
-        'invalid-email' => '이메일 형식이 올바르지 않습니다.',
+        'invalid-email' => tr('이메일 형식이 올바르지 않습니다.'),
         'user-not-found' ||
         'wrong-password' ||
         'invalid-credential' =>
-          '이메일 또는 비밀번호가 맞지 않습니다.',
-        'email-already-in-use' => '이미 가입된 이메일입니다. 로그인해 주세요.',
-        'weak-password' => '비밀번호는 6자 이상이어야 합니다.',
-        'network-request-failed' => '네트워크 연결을 확인해 주세요.',
-        'too-many-requests' => '시도가 많았어요. 잠시 후 다시 해주세요.',
-        _ => '로그인에 실패했어요. 잠시 후 다시 시도해 주세요.',
+          tr('이메일 또는 비밀번호가 맞지 않습니다.'),
+        'email-already-in-use' => tr('이미 가입된 이메일입니다. 로그인해 주세요.'),
+        'weak-password' => tr('비밀번호는 6자 이상이어야 합니다.'),
+        'network-request-failed' => tr('네트워크 연결을 확인해 주세요.'),
+        'too-many-requests' => tr('시도가 많았어요. 잠시 후 다시 해주세요.'),
+        _ => tr('로그인에 실패했어요. 잠시 후 다시 시도해 주세요.'),
       };
 
   @override
@@ -103,20 +104,20 @@ class _LoginScreenState extends State<LoginScreen> {
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('로그인')),
+      appBar: AppBar(title: Text(tr('로그인'))),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(Sp.page, Sp.lg, Sp.page, 40),
           children: [
-            Text('인연을 계정에\n보관해요', style: t.displaySmall),
+            Text(tr('인연을 계정에\n보관해요'), style: t.displaySmall),
             const SizedBox(height: Sp.md),
             Text(
-              '로그인하면 등록한 인연을 불러오고, 초대코드로 친구와 연결할 수 있어요.',
+              tr('로그인하면 등록한 인연을 불러오고, 초대코드로 친구와 연결할 수 있어요.'),
               style: t.bodyMedium,
             ),
             const SizedBox(height: Sp.section),
             _ProviderButton(
-              label: 'Google로 계속하기',
+              label: tr('Google로 계속하기'),
               icon: Icons.g_mobiledata_rounded,
               onPressed: _busy
                   ? null
@@ -125,7 +126,7 @@ class _LoginScreenState extends State<LoginScreen> {
             if (Platform.isIOS) ...[
               const SizedBox(height: Sp.md),
               _ProviderButton(
-                label: 'Apple로 계속하기',
+                label: tr('Apple로 계속하기'),
                 icon: Icons.apple_rounded,
                 onPressed: _busy
                     ? null
@@ -135,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
             if (AuthService.kakaoEnabled) ...[
               const SizedBox(height: Sp.md),
               _ProviderButton(
-                label: '카카오로 계속하기',
+                label: tr('카카오로 계속하기'),
                 icon: Icons.chat_bubble_rounded,
                 onPressed: _busy
                     ? null
@@ -147,7 +148,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const Expanded(child: Divider()),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Sp.md),
-                child: Text('또는', style: t.labelMedium),
+                child: Text(tr('또는'), style: t.labelMedium),
               ),
               const Expanded(child: Divider()),
             ]),
@@ -156,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
               TextButton(
                 onPressed: () => setState(() => _showEmailForm = true),
                 child: Text(
-                  '이메일로 계속하기',
+                  tr('이메일로 계속하기'),
                   style: TextStyle(color: colors.primary, fontSize: 16),
                 ),
               )
@@ -166,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
                 style: t.bodyLarge,
-                decoration: const InputDecoration(labelText: '이메일'),
+                decoration: InputDecoration(labelText: tr('이메일')),
               ),
               const SizedBox(height: Sp.md),
               TextField(
@@ -175,13 +176,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 autocorrect: false,
                 enableSuggestions: false,
                 style: t.bodyLarge,
-                decoration: const InputDecoration(
-                    labelText: '비밀번호', helperText: '6자 이상'),
+                decoration: InputDecoration(
+                    labelText: tr('비밀번호'), helperText: tr('6자 이상')),
               ),
               const SizedBox(height: Sp.lg),
               FilledButton(
                 onPressed: _busy ? null : () => _emailFlow(register: false),
-                child: const Text('이메일로 로그인'),
+                child: Text(tr('이메일로 로그인')),
               ),
               const SizedBox(height: Sp.sm),
               Wrap(
@@ -192,12 +193,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   TextButton(
                     onPressed: _busy ? null : () => _emailFlow(register: true),
                     child:
-                        Text('가입하기', style: TextStyle(color: colors.primary)),
+                        Text(tr('가입하기'), style: TextStyle(color: colors.primary)),
                   ),
                   Text('·', style: t.labelMedium),
                   TextButton(
                     onPressed: _busy ? null : _resetPassword,
-                    child: const Text('비밀번호 재설정'),
+                    child: Text(tr('비밀번호 재설정')),
                   ),
                 ],
               ),
@@ -213,10 +214,10 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
             const SizedBox(height: Sp.section),
-            const Footnote(
-              '친구와 연결하면 이름과 사주 요약(일간·띠·오행)이 공유됩니다. '
-              '친구의 친구도 지도에서 요약을 볼 수 있습니다. '
-              '생년월일 원본은 다른 이용자에게 공개되지 않습니다.',
+            Footnote(
+              tr('친구와 연결하면 이름과 사주 요약(일간·띠·오행)이 공유됩니다. '
+                  '친구의 친구도 지도에서 요약을 볼 수 있습니다. '
+                  '생년월일 원본은 다른 이용자에게 공개되지 않습니다.'),
             ),
           ],
         ),

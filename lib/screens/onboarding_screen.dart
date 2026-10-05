@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
@@ -87,7 +88,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (mounted) widget.onDone();
     } catch (_) {
       if (mounted) {
-        setState(() => _saveError = '저장에 실패했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.');
+        setState(() => _saveError = tr('저장에 실패했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.'));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -102,7 +103,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final named = _name.text.trim().isNotEmpty;
 
     return Scaffold(
-      appBar: _isEditing ? AppBar(title: const Text('내 정보 수정')) : null,
+      appBar: _isEditing ? AppBar(title: Text(tr('내 정보 수정'))) : null,
       body: SafeArea(
         child: AbsorbPointer(
           absorbing: _saving,
@@ -114,17 +115,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 // 달이 떠오르고 다섯 기운의 캐릭터가 차례로 인사한다.
                 const OnboardingSky(),
                 const SizedBox(height: Sp.xl),
-                Text('오늘의 운세를\n확인해볼까요?', style: t.displaySmall),
+                Text(tr('오늘의 운세를\n확인해볼까요?'), style: t.displaySmall),
                 const SizedBox(height: Sp.md),
                 Text(
-                  '생년월일과 이름을 입력해 주세요.\n로그인 없이 쓰는 정보는 기기에 저장해요. '
-                  '로그인하면 서버 정보를 먼저 확인하고, 새 계정의 정보는 직접 입력해 등록해요.',
+                  tr('생년월일과 이름을 입력해 주세요.\n로그인 없이 쓰는 정보는 기기에 저장해요. '
+                      '로그인하면 서버 정보를 먼저 확인하고, 새 계정의 정보는 직접 입력해 등록해요.'),
                   style: t.bodyMedium,
                 ),
                 const SizedBox(height: Sp.xxl),
-                const MascotSays(
+                MascotSays(
                   pose: MascotPose.chorongPoint,
-                  text: '태어난 시간은 몰라도 괜찮아요. 아는 만큼만 알려 주시면 바로 펼쳐 드릴게요!',
+                  text: tr('태어난 시간은 몰라도 괜찮아요. 아는 만큼만 알려 주시면 바로 펼쳐 드릴게요!'),
                 ),
                 const SizedBox(height: Sp.xxl),
               ],
@@ -132,25 +133,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(height: Sp.xl),
               SajuLivePreview(profile: profile),
               const SizedBox(height: Sp.section),
-              const FieldLabel('이름 또는 닉네임', required: true),
+              FieldLabel(tr('이름 또는 닉네임'), required: true),
               TextField(
                 controller: _name,
                 onChanged: (_) => _changed(),
                 maxLength: 12,
                 textInputAction: TextInputAction.done,
                 style: t.titleSmall,
-                decoration: const InputDecoration(
-                  hintText: '예: 하늘, 김하늘',
+                decoration: InputDecoration(
+                  hintText: tr('예: 하늘, 김하늘'),
                   counterText: '',
                 ),
               ),
               if (!named)
-                const Padding(
-                  padding: EdgeInsets.only(top: Sp.sm),
-                  child: Footnote('운세와 인연에서 부를 이름이에요. 적어야 저장할 수 있어요.'),
+                Padding(
+                  padding: const EdgeInsets.only(top: Sp.sm),
+                  child: Footnote(tr('운세와 인연에서 부를 이름이에요. 적어야 저장할 수 있어요.')),
                 ),
               const SizedBox(height: Sp.xxl),
-              const FieldLabel('성별'),
+              FieldLabel(tr('성별')),
               Row(
                 children: [
                   for (final g in Gender.values) ...[
@@ -173,14 +174,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPressed:
                     !_saving && named && profile?.isValid == true ? _save : null,
                 child: Text(_saving
-                    ? '저장 중'
+                    ? tr('저장 중')
                     : _isEditing
-                        ? '저장하기'
-                        : '내 운세 보기'),
+                        ? tr('저장하기')
+                        : tr('내 운세 보기')),
               ),
               const SizedBox(height: Sp.lg),
-              const Footnote(
-                '본 서비스는 엔터테인먼트 목적으로 제공되며, 결과는 어떠한 사실도 보장하지 않습니다.',
+              Footnote(
+                tr('본 서비스는 엔터테인먼트 목적으로 제공되며, 결과는 어떠한 사실도 보장하지 않습니다.'),
                 center: true,
               ),
             ],

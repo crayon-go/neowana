@@ -7,6 +7,7 @@ import '../../core/analytics.dart';
 import '../../core/auth_service.dart';
 import '../../core/install_invite.dart';
 import '../../core/kakao_share.dart';
+import '../../core/lang.dart';
 import '../../core/invite_pass.dart';
 import '../../core/notifications.dart';
 import '../../core/inyeon_theme.dart';
@@ -23,13 +24,19 @@ import '../../widgets/ui.dart';
 import '../profile_gate.dart';
 
 /// 링크로 설치하면 코드가 자동으로 들어가고, 이미 앱이 있으면 코드를 직접 입력한다.
-String inviteShareText(String name, String code) =>
-    '$name님이 \'너와 나의 운세\'에 초대했어요.\n'
-    '아래 링크로 설치하면 초대코드가 자동으로 들어가서 '
-    '우리 둘의 궁합과 인연 지도를 바로 볼 수 있어요.\n'
-    '연결되면 우리 둘 다 ${Prefs.passDaysPerLink}일 동안 광고 없이 해설을 볼 수 있어요 🎟\n'
-    '${InstallInvite.storeLink(source: 'invite', invite: code)}\n'
-    '이미 앱이 있다면 인연 탭에서 초대코드 [$code]를 입력해 주세요.';
+String inviteShareText(String name, String code) => tr(
+        '{name}님이 \'너와 나의 운세\'에 초대했어요.\n'
+        '아래 링크로 설치하면 초대코드가 자동으로 들어가서 '
+        '우리 둘의 궁합과 인연 지도를 바로 볼 수 있어요.\n'
+        '연결되면 우리 둘 다 {days}일 동안 광고 없이 해설을 볼 수 있어요 🎟\n'
+        '{link}\n'
+        '이미 앱이 있다면 인연 탭에서 초대코드 [{code}]를 입력해 주세요.',
+        {
+          'name': name,
+          'days': Prefs.passDaysPerLink,
+          'link': InstallInvite.storeLink(source: 'invite', invite: code),
+          'code': code,
+        });
 
 /// 코드로 연결하고, QR은 선택적으로 표시한다. 앱 내 스캔 기능은 없다.
 class InviteScreen extends StatelessWidget {
@@ -124,7 +131,7 @@ class _InviteScreenState extends State<_InviteContent> {
       if (_canUseInvite) setState(() => _codeError = contactUserError(error));
     } catch (_) {
       if (_canUseInvite) {
-        setState(() => _codeError = '초대코드를 불러오지 못했어요. 계정과 네트워크 상태를 확인해 주세요.');
+        setState(() => _codeError = tr('초대코드를 불러오지 못했어요. 계정과 네트워크 상태를 확인해 주세요.'));
       }
     } finally {
       if (mounted) setState(() => _loadingCode = false);
@@ -150,9 +157,9 @@ class _InviteScreenState extends State<_InviteContent> {
     try {
       await Clipboard.setData(ClipboardData(text: code));
       if (!_canUseInvite) return;
-      _toast('초대코드를 복사했어요');
+      _toast(tr('초대코드를 복사했어요'));
     } catch (_) {
-      _toast('복사하지 못했어요. 다시 시도해 주세요.');
+      _toast(tr('복사하지 못했어요. 다시 시도해 주세요.'));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -162,7 +169,7 @@ class _InviteScreenState extends State<_InviteContent> {
   Future<void> _shareKakao() async {
     final code = _myCode;
     if (code == null || _sending || !_canUseInvite) return;
-    final name = widget.profile.name.isEmpty ? '친구' : widget.profile.name;
+    final name = widget.profile.name.isEmpty ? tr('친구') : widget.profile.name;
     final message = KakaoMessage.fromShareText(
       inviteShareText(name, code),
       imageUrl: KakaoShare.inviteImage,
@@ -178,7 +185,7 @@ class _InviteScreenState extends State<_InviteContent> {
           .requestPermission()
           .then<void>((_) {}, onError: (Object _) {});
     } catch (_) {
-      _toast('카카오톡으로 보내지 못했어요. 다른 앱으로 보내 주세요.');
+      _toast(tr('카카오톡으로 보내지 못했어요. 다른 앱으로 보내 주세요.'));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -187,7 +194,7 @@ class _InviteScreenState extends State<_InviteContent> {
   Future<void> _share() async {
     final code = _myCode;
     if (code == null || _sending || !_canUseInvite) return;
-    final name = widget.profile.name.isEmpty ? '친구' : widget.profile.name;
+    final name = widget.profile.name.isEmpty ? tr('친구') : widget.profile.name;
     final box = _shareKey.currentContext?.findRenderObject() as RenderBox?;
     final origin = box != null && box.hasSize
         ? box.localToGlobal(Offset.zero) & box.size
@@ -201,14 +208,14 @@ class _InviteScreenState extends State<_InviteContent> {
       if (!_canUseInvite) return;
       if (result.status == ShareResultStatus.success) {
         Analytics.share('invite');
-        _toast('초대코드를 공유했어요');
+        _toast(tr('초대코드를 공유했어요'));
         // Ask now so the "friend connected" push can actually be shown.
         Notifications.instance
             .requestPermission()
             .then<void>((_) {}, onError: (Object _) {});
       }
     } catch (_) {
-      _toast('초대코드를 보내지 못했어요. 다시 시도해 주세요.');
+      _toast(tr('초대코드를 보내지 못했어요. 다시 시도해 주세요.'));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -262,7 +269,7 @@ class _InviteScreenState extends State<_InviteContent> {
       }
     } catch (_) {
       if (_canUseInvite) {
-        _notify('연결 결과를 아직 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.',
+        _notify(tr('연결 결과를 아직 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.'),
             MascotPose.chorongSorry);
       }
     } finally {
@@ -289,18 +296,19 @@ class _InviteScreenState extends State<_InviteContent> {
           builder: (dialog) => ContactOwnerView(
               uid: uid,
               builder: (context, canWrite) => AlertDialog(
-                    title: const Text('연결 정보를 정리할까요?'),
-                    content: Text(
-                        '현재 서버에서 다시 확인한 ${issue.safePeerName ?? '상대방'}님과의 연결을 정리해요. 연결 원본과 양쪽 목록의 연결 정보를 모두 삭제해요. 입력한 코드는 유지되며, 정리 후 직접 연결 버튼을 눌러야 다시 연결돼요.'),
+                    title: Text(tr('연결 정보를 정리할까요?')),
+                    content: Text(tr(
+                        '현재 서버에서 다시 확인한 {name}님과의 연결을 정리해요. 연결 원본과 양쪽 목록의 연결 정보를 모두 삭제해요. 입력한 코드는 유지되며, 정리 후 직접 연결 버튼을 눌러야 다시 연결돼요.',
+                        {'name': issue.safePeerName ?? tr('상대방')})),
                     actions: [
                       TextButton(
                           onPressed: () => Navigator.pop(dialog, false),
-                          child: const Text('돌아가기')),
+                          child: Text(tr('돌아가기'))),
                       TextButton(
                           onPressed: canWrite
                               ? () => Navigator.pop(dialog, true)
                               : null,
-                          child: const Text('연결 정보 정리')),
+                          child: Text(tr('연결 정보 정리'))),
                     ],
                   )));
       if (confirmed != true || !_canUseInvite) return;
@@ -308,7 +316,7 @@ class _InviteScreenState extends State<_InviteContent> {
           baseline: baseline, expectedUid: uid);
       if (!_canUseInvite) return;
       _incomplete = null;
-      _notify('연결 정보를 정리했어요. 코드를 확인하고 연결 버튼을 다시 눌러 주세요.',
+      _notify(tr('연결 정보를 정리했어요. 코드를 확인하고 연결 버튼을 다시 눌러 주세요.'),
           MascotPose.chorongOk);
     } catch (error) {
       if (_canUseInvite) {
@@ -330,7 +338,7 @@ class _InviteScreenState extends State<_InviteContent> {
     const noticeHeight = 80.0;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('인연 초대')),
+      appBar: AppBar(title: Text(tr('인연 초대'))),
       body: ContactOwnerView(
           uid: _viewerUid ?? '',
           builder: (context, _) => SafeArea(
@@ -340,15 +348,15 @@ class _InviteScreenState extends State<_InviteContent> {
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
                       children: [
-                        Text('코드로 인연을 연결해요', style: t.headlineSmall),
+                        Text(tr('코드로 인연을 연결해요'), style: t.headlineSmall),
                         const SizedBox(height: 10),
-                        Text('내 코드를 보내거나, 상대방에게 받은 코드를 입력해 주세요.',
+                        Text(tr('내 코드를 보내거나, 상대방에게 받은 코드를 입력해 주세요.'),
                             style: t.bodyLarge),
                         const SizedBox(height: 28),
                         if (!canUse)
                           ProfileNotice(
                             message: session?.error ??
-                                '계정과 서버 프로필을 확인한 뒤 초대 화면을 다시 열어 주세요.',
+                                tr('계정과 서버 프로필을 확인한 뒤 초대 화면을 다시 열어 주세요.'),
                             session: session,
                           )
                         else ...[
@@ -361,7 +369,7 @@ class _InviteScreenState extends State<_InviteContent> {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Text('내 초대코드', style: t.titleMedium),
+                                    Text(tr('내 초대코드'), style: t.titleMedium),
                                     const SizedBox(height: 16),
                                     if (_codeError != null) ...[
                                       MascotSays(
@@ -371,17 +379,17 @@ class _InviteScreenState extends State<_InviteContent> {
                                       const SizedBox(height: 12),
                                       OutlinedButton(
                                           onPressed: _loadCode,
-                                          child: const Text('다시 시도')),
+                                          child: Text(tr('다시 시도'))),
                                     ] else if (_loadingCode)
                                       const Center(
                                           child: CircularProgressIndicator())
                                     else if (code == null)
                                       OutlinedButton(
                                           onPressed: _loadCode,
-                                          child: const Text('내 초대코드 확인'))
+                                          child: Text(tr('내 초대코드 확인')))
                                     else ...[
                                       Semantics(
-                                        label: '내 초대코드 $code',
+                                        label: tr('내 초대코드 {code}', {'code': code}),
                                         excludeSemantics: true,
                                         child: Wrap(
                                           spacing: 8,
@@ -400,7 +408,7 @@ class _InviteScreenState extends State<_InviteContent> {
                                       const SizedBox(height: 20),
                                       OutlinedButton(
                                         onPressed: _sending ? null : _copy,
-                                        child: const Text('초대코드 복사'),
+                                        child: Text(tr('초대코드 복사')),
                                       ),
                                       const SizedBox(height: 8),
                                       if (_kakao) ...[
@@ -411,26 +419,26 @@ class _InviteScreenState extends State<_InviteContent> {
                                           icon: const Icon(
                                               Icons.chat_bubble_rounded,
                                               size: 20),
-                                          label: const Text('카카오톡으로 초대하기'),
+                                          label: Text(tr('카카오톡으로 초대하기')),
                                         ),
                                         const SizedBox(height: 8),
                                         OutlinedButton(
                                           key: _shareKey,
                                           onPressed: _sending ? null : _share,
-                                          child: const Text('다른 앱으로 보내기'),
+                                          child: Text(tr('다른 앱으로 보내기')),
                                         ),
                                       ] else
                                         FilledButton(
                                           key: _shareKey,
                                           onPressed: _sending ? null : _share,
-                                          child: const Text('초대코드 보내기'),
+                                          child: Text(tr('초대코드 보내기')),
                                         ),
                                       const SizedBox(height: Sp.sm),
                                       const InvitePassNote(),
                                       const SizedBox(height: 8),
                                       ExpansionTile(
                                         tilePadding: EdgeInsets.zero,
-                                        title: Text('QR 코드 보기',
+                                        title: Text(tr('QR 코드 보기'),
                                             style: t.bodyLarge),
                                         children: [
                                           QrImageView(
@@ -439,7 +447,7 @@ class _InviteScreenState extends State<_InviteContent> {
                                               backgroundColor: Colors.white),
                                           const SizedBox(height: 8),
                                           Text(
-                                              '초대코드를 표시하는 QR이에요. 앱 내 스캔 기능은 없어요.',
+                                              tr('초대코드를 표시하는 QR이에요. 앱 내 스캔 기능은 없어요.'),
                                               style: t.bodySmall),
                                         ],
                                       ),
@@ -448,7 +456,7 @@ class _InviteScreenState extends State<_InviteContent> {
                                 )),
                           ),
                           const SizedBox(height: 28),
-                          Text('받은 초대코드가 있나요?', style: t.titleMedium),
+                          Text(tr('받은 초대코드가 있나요?'), style: t.titleMedium),
                           const SizedBox(height: 16),
                           TextField(
                             enabled: !_redeeming,
@@ -457,8 +465,8 @@ class _InviteScreenState extends State<_InviteContent> {
                             maxLength: InviteRepo.codeLength,
                             autocorrect: false,
                             style: t.titleMedium,
-                            decoration: const InputDecoration(
-                              labelText: '초대코드',
+                            decoration: InputDecoration(
+                              labelText: tr('초대코드'),
                               floatingLabelBehavior:
                                   FloatingLabelBehavior.always,
                               hintText: 'ABCDEF',
@@ -467,12 +475,12 @@ class _InviteScreenState extends State<_InviteContent> {
                           ),
                           if (_fromInstall) ...[
                             const SizedBox(height: Sp.xs),
-                            const Footnote('초대 링크로 설치해서 받은 코드를 넣어 뒀어요. 연결만 누르면 돼요.'),
+                            Footnote(tr('초대 링크로 설치해서 받은 코드를 넣어 뒀어요. 연결만 누르면 돼요.')),
                           ],
                           const SizedBox(height: 12),
                           FilledButton(
                             onPressed: _redeeming ? null : _redeem,
-                            child: Text(_redeeming ? '연결 중' : '초대코드로 연결'),
+                            child: Text(_redeeming ? tr('연결 중') : tr('초대코드로 연결')),
                           ),
                           // 연결 버튼 바로 아래에서 초롱이 결과를 말한다. 그림을 작게 둬서
                           // 알림이 생겨도 아래 안내가 크게 밀리지 않고, 정리 버튼까지
@@ -493,16 +501,16 @@ class _InviteScreenState extends State<_InviteContent> {
                                 OutlinedButton(
                                     onPressed:
                                         _redeeming ? null : _cleanConnection,
-                                    child: const Text('연결 정보 정리')),
+                                    child: Text(tr('연결 정보 정리'))),
                               ],
                             ],
                           ),
                         ],
                         const SizedBox(height: 24),
                         Text(
-                          '연결하면 이름과 사주 요약(일간·띠·오행)이 상대에게 공유돼요. '
-                          '상대의 연결된 친구도 지도에서 내 이름과 요약을 볼 수 있어요. '
-                          '생년월일 원본은 공개되지 않아요.',
+                          tr('연결하면 이름과 사주 요약(일간·띠·오행)이 상대에게 공유돼요. '
+                              '상대의 연결된 친구도 지도에서 내 이름과 요약을 볼 수 있어요. '
+                              '생년월일 원본은 공개되지 않아요.'),
                           style: t.bodySmall,
                         ),
                       ],
@@ -529,9 +537,11 @@ class InvitePassNote extends StatelessWidget {
           const days = Prefs.passDaysPerLink;
           return Footnote(
             last == null
-                ? '🎟 연결되면 둘 다 $days일 동안 광고 없이 해설을 봐요'
-                : '🎟 ${passUntilLabel(last)}까지 광고 없이 열려요\n'
-                    '또 연결되면 둘 다 $days일씩 늘어나요',
+                ? tr('🎟 연결되면 둘 다 {days}일 동안 광고 없이 해설을 봐요',
+                    {'days': days})
+                : tr('🎟 {until}까지 광고 없이 열려요\n'
+                    '또 연결되면 둘 다 {days}일씩 늘어나요',
+                    {'until': passUntilLabel(last), 'days': days}),
             center: true,
           );
         },

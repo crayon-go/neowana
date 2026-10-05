@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/firebase_boot.dart';
 import '../../core/inyeon_theme.dart';
+import '../../core/lang.dart';
 import '../../core/prefs.dart';
 import '../../core/profile_session.dart';
 import '../../core/today.dart';
@@ -64,9 +65,9 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
         session?.canUseSocial == true;
   }
 
-  Widget _closed() => const SingleChildScrollView(
-        padding: EdgeInsets.all(24),
-        child: Text('계정과 프로필을 확인한 뒤 친구의 인연을 다시 열어 주세요.'),
+  Widget _closed() => SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Text(tr('계정과 프로필을 확인한 뒤 친구의 인연을 다시 열어 주세요.')),
       );
 
   @override
@@ -74,7 +75,7 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
     final session = ProfileSessionScope.of(context);
     return InyeonTheme.wrap(Builder(builder: (context) {
       return Scaffold(
-        appBar: AppBar(title: const Text('친구의 인연 지도')),
+        appBar: AppBar(title: Text(tr('친구의 인연 지도'))),
         body: StreamBuilder<User?>(
           stream: _authChanges,
           builder: (context, authSnapshot) {
@@ -112,10 +113,10 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                             child: MascotImage(MascotPose.chorongSorry,
                                 height: 112)),
                         const SizedBox(height: 16),
-                        Text('인연을 불러오지 못했어요.',
+                        Text(tr('인연을 불러오지 못했어요.'),
                             style: Theme.of(context).textTheme.titleMedium),
                         const SizedBox(height: 8),
-                        const Text('연결 상태와 친구 연결 여부를 확인한 뒤 다시 시도해 주세요.'),
+                        Text(tr('연결 상태와 친구 연결 여부를 확인한 뒤 다시 시도해 주세요.')),
                         const SizedBox(height: 16),
                         OutlinedButton(
                           onPressed: () {
@@ -125,14 +126,14 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                               _attempt++;
                             });
                           },
-                          child: const Text('다시 시도'),
+                          child: Text(tr('다시 시도')),
                         ),
                       ],
                     ),
                   );
                 }
                 if (!snapshot.hasData) {
-                  return const MascotLoading(text: '인연을 불러오는 중이에요.');
+                  return MascotLoading(text: tr('인연을 불러오는 중이에요.'));
                 }
                 final friend = widget.friend;
                 final nodes = [
@@ -165,16 +166,16 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               if (report.fromCache)
-                                const Text('기기에 저장된 목록을 표시하고 있어요. 서버 확인 중이에요.'),
+                                Text(tr('기기에 저장된 목록을 표시하고 있어요. 서버 확인 중이에요.')),
                               if (report.hasPendingWrites)
-                                const Text(
-                                    '서버에서 확인되지 않은 변경이 있어요. 저장 완료를 뜻하지 않아요.'),
+                                Text(tr(
+                                    '서버에서 확인되지 않은 변경이 있어요. 저장 완료를 뜻하지 않아요.')),
                               if (report.issues.isNotEmpty) ...[
-                                Text('정보 확인이 필요한 인연 ${report.issues.length}명'),
+                                Text(tr('정보 확인이 필요한 인연 {n}명', {'n': report.issues.length})),
                                 for (final issue in report.issues)
                                   Text('${issue.safeName} · ${issue.label}'),
-                                const Text(
-                                    '친구에게 해당 인연의 프로필 확인을 요청한 뒤 다시 시도해 주세요.'),
+                                Text(tr(
+                                    '친구에게 해당 인연의 프로필 확인을 요청한 뒤 다시 시도해 주세요.')),
                                 TextButton(
                                     onPressed: () {
                                       if (!_canRead(session)) return;
@@ -183,7 +184,7 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                                         _attempt++;
                                       });
                                     },
-                                    child: const Text('목록 다시 확인')),
+                                    child: Text(tr('목록 다시 확인'))),
                               ],
                             ]),
                       ),
@@ -193,7 +194,8 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                     centerLabel: friend.displayName,
                     centerCard: friend.card,
                     centerCaption:
-                        '방향과 대화 제안은 ${friend.displayName}님 기준이에요. 이름을 누르면 기본 정보만 볼 수 있어요.',
+                        tr('방향과 대화 제안은 {name}님 기준이에요. 이름을 누르면 기본 정보만 볼 수 있어요.',
+                            {'name': friend.displayName}),
                     nodes: nodes,
                     personSheet: false,
                     onTapNode: (node) {
@@ -239,15 +241,22 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('${node.displayName}${node.isMe ? ' (나)' : ''}',
+                        Text(
+                            node.isMe
+                                ? tr('{name} (나)', {'name': node.displayName})
+                                : node.displayName,
                             style: text.titleLarge),
                         const SizedBox(height: 8),
                         Text(
-                          '${node.card.gan.label}${node.card.gan.ohaeng.label} 일간 · ${node.card.animal}띠',
+                          tr('{gan}{element} 일간 · {animal}띠', {
+                            'gan': node.card.gan.label,
+                            'element': node.card.gan.ohaeng.label,
+                            'animal': node.card.animal,
+                          }),
                           style: text.bodyMedium,
                         ),
                         const SizedBox(height: 24),
-                        Text('${friend.displayName}님 기준의 대화 제안',
+                        Text(tr('{name}님 기준의 대화 제안', {'name': friend.displayName}),
                             style: text.bodyMedium),
                         const SizedBox(height: 8),
                         Text(node.relation.sector.readingTitle,
@@ -256,7 +265,7 @@ class _FriendMapScreenState extends State<FriendMapScreen> {
                         Text(node.relation.sector.readingAdvice,
                             style: text.bodyLarge),
                         const SizedBox(height: 24),
-                        Text('기본 정보만 볼 수 있어요. 이 화면에서는 다른 사람의 인연 지도로 이동하지 않아요.',
+                        Text(tr('기본 정보만 볼 수 있어요. 이 화면에서는 다른 사람의 인연 지도로 이동하지 않아요.'),
                             style: text.bodySmall),
                       ],
                     ),
