@@ -7,6 +7,8 @@
 ///
 /// 이 파일과 `docs/privacy.html`, `docs/terms.html`의 내용은 같아야 한다.
 /// 수정할 때 양쪽을 함께 고칠 것(tool/make_legal_html.py로 재생성).
+/// 일본어판은 `ja/legal_text_ja.dart` → `docs/ja/*.html`. 한국어를 고치면
+/// 일본어판도 같은 조항을 고치고 [legalRevisedAtJa]도 함께 올린다.
 ///
 /// ## 인연 지도 도입 후 달라진 것
 ///
@@ -15,6 +17,9 @@
 /// 다만 로그인 없이 쓰는 운세·타로·사주·기록은 여전히 기기에만 저장되므로
 /// 두 층을 명확히 구분해서 알린다 — 이 구분이 이 방침의 뼈대다.
 library;
+
+import '../../core/lang.dart';
+import 'ja/legal_text_ja.dart';
 
 /// 최종 개정일. 내용을 고치면 이 날짜도 올려야 한다.
 const legalRevisedAt = '2026년 10월 4일';
@@ -30,8 +35,12 @@ class LegalSection {
   final String body;
 }
 
+/// 개인정보처리방침. 일본어판은 `ja/legal_text_ja.dart`(조항 수·순서 동일).
+List<LegalSection> get privacySections =>
+    L.pick(ko: _privacySectionsKo, ja: privacySectionsJa);
+
 /// 개인정보처리방침
-const privacySections = <LegalSection>[
+const _privacySectionsKo = <LegalSection>[
   LegalSection(
     '1. 총칙',
     '$appDisplayName(이하 "본 앱")은 이용자의 개인정보를 소중히 다루며, '
@@ -239,7 +248,10 @@ const privacySections = <LegalSection>[
 ];
 
 /// 공개 계정 삭제 안내의 신청 절차. 보존 범위는 방침 본문을 재사용한다.
-const accountDeletionSections = <LegalSection>[
+List<LegalSection> get accountDeletionSections =>
+    L.pick(ko: _accountDeletionSectionsKo, ja: accountDeletionSectionsJa);
+
+const _accountDeletionSectionsKo = <LegalSection>[
   LegalSection(
     '앱에서 계정 삭제 요청하기',
     '$appDisplayName 앱의 [설정] > [계정 삭제]에서 본인 확인 후 요청할 수 있습니다. '
@@ -264,7 +276,10 @@ const accountDeletionSections = <LegalSection>[
 /// 운세 앱에서 가장 중요한 조항은 "면책"이다. 결과를 근거로 한 의사결정에
 /// 책임을 지지 않는다는 점을 분명히 해두어야 한다. 인연 지도가 생기면서
 /// 타인 정보 입력·관계 콘텐츠에 대한 조항(제4조)이 추가됐다.
-const termsSections = <LegalSection>[
+List<LegalSection> get termsSections =>
+    L.pick(ko: _termsSectionsKo, ja: termsSectionsJa);
+
+const _termsSectionsKo = <LegalSection>[
   LegalSection(
     '제1조 (목적)',
     '본 약관은 $appDisplayName(이하 "본 앱")이 제공하는 서비스의 이용 조건과 '
