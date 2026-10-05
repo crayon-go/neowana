@@ -111,7 +111,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
       setState(() => _unlocked = true);
       if (!earned) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text(RewardGate.loadFailMessage)),
+          SnackBar(content: Text(RewardGate.loadFailText)),
         );
       }
     } catch (_) {
@@ -277,7 +277,7 @@ class _RelationDetailScreenState extends State<_RelationDetailContent> {
           ModalRoute.of(context)?.isCurrent == true) {
         if (result.status == ContactWriteStatus.superseded) {
           ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text(contactSupersededNotice)));
+              SnackBar(content: Text(contactSupersededMessage)));
         }
         Navigator.pop(context);
       }

@@ -130,7 +130,7 @@ class _TarotScreenState extends State<TarotScreen> {
       setState(() => _interpretUnlocked = true);
       if (!earned) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text(RewardGate.loadFailMessage)),
+          SnackBar(content: Text(RewardGate.loadFailText)),
         );
       }
     } catch (_) {

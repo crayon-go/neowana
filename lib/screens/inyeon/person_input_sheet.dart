@@ -133,7 +133,7 @@ class _PersonSheetState extends State<_PersonSheet> {
           _terminal = true;
           _pending = null;
           _saveError = result?.status == ContactWriteStatus.superseded
-              ? contactSupersededNotice
+              ? contactSupersededMessage
               : tr('이전 요청의 결과를 확인했어요. 지금 입력한 내용은 저장하지 않았어요. 목록에서 최신 정보를 다시 열어 주세요.');
         });
         return;
@@ -173,7 +173,7 @@ class _PersonSheetState extends State<_PersonSheet> {
         _pending = null;
         _conflict = false;
         _saveError = result.status == ContactWriteStatus.superseded
-            ? contactSupersededNotice
+            ? contactSupersededMessage
             : tr('서버 정보를 유지했어요. 목록에서 최신 정보를 다시 확인해 주세요.');
       });
     } catch (error) {

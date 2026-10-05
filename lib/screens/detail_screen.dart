@@ -87,7 +87,7 @@ class _DetailScreenState extends State<DetailScreen> {
       setState(() => _unlocked = true);
       if (!earned) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text(RewardGate.loadFailMessage)),
+          SnackBar(content: Text(RewardGate.loadFailText)),
         );
       }
     } catch (_) {
