@@ -1,11 +1,39 @@
+import '../../core/lang.dart';
 import '../../core/seed.dart';
 import '../compatibility.dart';
 import '../fortune.dart';
 import '../new_year.dart';
+import 'ja/new_year_text_ja.dart';
+
+// 바깥 코드는 아래 이름을 그대로 쓴다. 지금 언어에 맞는 묶음을 고른다.
+Map<TenGod, ({String title, String short, String body})> get tenGodText =>
+    L.pick(ko: _tenGodTextKo, ja: tenGodTextJa);
+String get yearSameAnimalText =>
+    L.pick(ko: _yearSameAnimalTextKo, ja: yearSameAnimalTextJa);
+Map<ZhiBond, String> get yearBondText =>
+    L.pick(ko: _yearBondTextKo, ja: yearBondTextJa);
+Map<Samjae, String> get samjaeText =>
+    L.pick(ko: _samjaeTextKo, ja: samjaeTextJa);
+Map<FortuneTier, List<String>> get yearClosings =>
+    L.pick(ko: _yearClosingsKo, ja: yearClosingsJa);
+Map<CategoryKind, Map<FortuneTier, List<String>>> get yearCategoryCopy =>
+    L.pick(ko: _yearCategoryCopyKo, ja: yearCategoryCopyJa);
+Map<TenGodGroup, String> get monthThemes =>
+    L.pick(ko: _monthThemesKo, ja: monthThemesJa);
+Map<TenGod, List<String>> get tenGodScenes =>
+    L.pick(ko: _tenGodScenesKo, ja: tenGodScenesJa);
+Map<CategoryKind, (String, String)> get yearSceneCases =>
+    L.pick(ko: _yearSceneCasesKo, ja: yearSceneCasesJa);
+Map<CategoryKind, Map<FortuneTier, List<YearScene>>> get yearCategoryScenes =>
+    L.pick(ko: _yearCategoryScenesKo, ja: yearCategoryScenesJa);
+Map<TenGod, List<String>> get monthScenes =>
+    L.pick(ko: _monthScenesKo, ja: monthScenesJa);
+Map<TenGod, List<String>> get cautionMonthScenes =>
+    L.pick(ko: _cautionMonthScenesKo, ja: cautionMonthScenesJa);
 
 /// 십신마다 한 해의 주제. [title]은 신년운세의 제목, [short]는 근거 한 줄,
 /// [body]는 올해의 흐름 해설 첫머리.
-const tenGodText = <TenGod, ({String title, String short, String body})>{
+const _tenGodTextKo = <TenGod, ({String title, String short, String body})>{
   TenGod.bigyeon: (
     title: '내 편이 늘어나는 해',
     short: '나와 같은 기운이라 동료·친구가 힘이 돼요.',
@@ -88,9 +116,10 @@ const tenGodText = <TenGod, ({String title, String short, String body})>{
   ),
 };
 
-const yearSameAnimalText = '내 기운이 겹쳐 힘이 세지지만 고집도 세지는 해라, 나를 돌아보고 기반을 다지기 좋아요.';
+const _yearSameAnimalTextKo =
+    '내 기운이 겹쳐 힘이 세지지만 고집도 세지는 해라, 나를 돌아보고 기반을 다지기 좋아요.';
 
-const yearBondText = <ZhiBond, String>{
+const _yearBondTextKo = <ZhiBond, String>{
   ZhiBond.samhap: '힘을 모아 주는 조합이라 함께하는 일이 잘 풀려요.',
   ZhiBond.yukhap: '짝을 만난 듯 손발이 맞는 조합이라 좋은 인연과 제안이 들어와요.',
   ZhiBond.chung: '정면으로 부딪치는 조합이라 이사·이직처럼 자리가 바뀌기 쉬워요. 미리 준비하면 기회가 돼요.',
@@ -98,13 +127,13 @@ const yearBondText = <ZhiBond, String>{
   ZhiBond.none: '특별한 합이나 충이 없어 큰 파도 없이 내 속도로 갈 수 있어요.',
 };
 
-const samjaeText = <Samjae, String>{
+const _samjaeTextKo = <Samjae, String>{
   Samjae.enter: '삼재가 들어오는 첫해예요. 새로 벌이는 일은 한 번 더 따져 보세요. 삼재는 민속이라 가볍게 참고하세요.',
   Samjae.stay: '삼재가 머무는 둘째 해예요. 크게 움직이기보다 지키는 쪽이 편해요. 삼재는 민속이라 가볍게 참고하세요.',
   Samjae.leave: '삼재가 나가는 마지막 해예요. 마무리만 잘하면 내년부터 가벼워져요. 삼재는 민속이라 가볍게 참고하세요.',
 };
 
-const yearClosings = <FortuneTier, List<String>>{
+const _yearClosingsKo = <FortuneTier, List<String>>{
   FortuneTier.great: [
     '올해는 망설이던 일을 꺼내도 좋은 해입니다.',
     '먼저 움직이는 만큼 한 해의 몫이 커집니다.',
@@ -127,7 +156,7 @@ const yearClosings = <FortuneTier, List<String>>{
   ],
 };
 
-const yearCategoryCopy = <CategoryKind, Map<FortuneTier, List<String>>>{
+const _yearCategoryCopyKo = <CategoryKind, Map<FortuneTier, List<String>>>{
   CategoryKind.love: {
     FortuneTier.great: [
       '마음이 통하는 인연이 가까이 옵니다. 먼저 연락하는 쪽이 올해의 주인공이에요.',
@@ -204,7 +233,7 @@ const yearCategoryCopy = <CategoryKind, Map<FortuneTier, List<String>>>{
 
 /// 달의 주제. 그달 월간이 내 일간에게 어떤 십신인지로 고른다. 월별 줄의 둘째
 /// 줄에 들어가므로 짧게 쓴다.
-const monthThemes = <TenGodGroup, String>{
+const _monthThemesKo = <TenGodGroup, String>{
   TenGodGroup.bigeop: '사람·경쟁',
   TenGodGroup.siksang: '표현·창작',
   TenGodGroup.jaeseong: '돈·기회',
@@ -214,7 +243,7 @@ const monthThemes = <TenGodGroup, String>{
 
 /// 올해의 흐름 아래 "예를 들면" 장면. 십신에 1:1로 고정한다 — 같은 해 주제에
 /// 다른 예시가 나오면 근거가 흐려진다.
-const tenGodScenes = <TenGod, List<String>>{
+const _tenGodScenesKo = <TenGod, List<String>>{
   TenGod.bigyeon: [
     '오랜만에 연락한 친구와 함께 무언가를 시작하게 돼요.',
     '혼자 끙끙대던 일을 털어놓았더니 "나도 그래"라는 사람이 나타나요.',
@@ -269,7 +298,7 @@ const tenGodScenes = <TenGod, List<String>>{
 
 /// 분야별로 나누는 두 갈래. 한 가지 처지를 단정하지 않고, 읽는 사람이 자기
 /// 경우를 고르게 한다.
-const yearSceneCases = <CategoryKind, (String, String)>{
+const _yearSceneCasesKo = <CategoryKind, (String, String)>{
   CategoryKind.love: ('혼자라면', '만나는 사람이 있다면'),
   CategoryKind.money: ('모으는 중이라면', '나갈 돈이 많다면'),
   CategoryKind.work: ('일하고 있다면', '공부·준비 중이라면'),
@@ -280,7 +309,7 @@ const yearSceneCases = <CategoryKind, (String, String)>{
 typedef YearScene = ({String scene, String a, String b});
 
 /// 분야·등급마다 장면 둘. 분야 점수의 등급으로 고르고 시드로 하나를 뽑는다.
-const yearCategoryScenes = <CategoryKind, Map<FortuneTier, List<YearScene>>>{
+const _yearCategoryScenesKo = <CategoryKind, Map<FortuneTier, List<YearScene>>>{
   CategoryKind.love: {
     FortuneTier.great: [
       (
@@ -485,7 +514,7 @@ const yearCategoryScenes = <CategoryKind, Map<FortuneTier, List<YearScene>>>{
 
 /// 달마다 한 줄 장면. 월간의 십신으로 고른다. 한 해에 같은 십신이 두 번 오면
 /// 둘째 줄을 써서 같은 문장이 두 달에 나오지 않게 한다.
-const monthScenes = <TenGod, List<String>>{
+const _monthScenesKo = <TenGod, List<String>>{
   TenGod.bigyeon: ['오랜 친구와 다시 자주 만나게 돼요.', '함께 시작하자는 제안에 힘이 실려요.'],
   TenGod.geopjae: [
     '같은 걸 노리는 사람이 보여요. 내 몫부터 챙기세요.',
@@ -502,7 +531,7 @@ const monthScenes = <TenGod, List<String>>{
 };
 
 /// 조심할 달에 짚는 구체적인 장면. 그달 월간의 십신에 고정한다.
-const cautionMonthScenes = <TenGod, List<String>>{
+const _cautionMonthScenesKo = <TenGod, List<String>>{
   TenGod.bigyeon: ['친구와 돈을 섞는 약속', '"우리끼리니까" 하고 대충 넘긴 역할 나누기'],
   TenGod.geopjae: ['분위기에 휩쓸린 한턱내기와 보증', '경쟁자를 의식해 무리하게 잡은 목표'],
   TenGod.siksin: ['노는 재미에 밀린 마감', '기분 따라 늘린 약속과 지출'],
