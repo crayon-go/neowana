@@ -4,7 +4,6 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:intl/intl.dart';
 
 import 'core/ad_service.dart';
 import 'core/analytics.dart';
@@ -12,6 +11,7 @@ import 'core/consent.dart';
 import 'core/firebase_boot.dart';
 import 'core/install_invite.dart';
 import 'core/kakao_share.dart';
+import 'core/lang.dart';
 import 'core/daily_notice.dart';
 import 'core/notice_people.dart';
 import 'core/notifications.dart';
@@ -26,9 +26,6 @@ import 'screens/profile_gate.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 기기 언어가 무엇이든 한국어로 고정한다. 한국어 콘텐츠뿐인 앱이라
-  // 기기 설정을 따라가면 날짜 표기만 영어로 섞여 나온다.
-  Intl.defaultLocale = 'ko_KR';
 
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
@@ -38,6 +35,10 @@ Future<void> main() async {
 
   // 저장소는 첫 프레임 전에 준비돼야 한다 (온보딩 여부를 즉시 판단해야 함).
   await Prefs.init();
+  // 설정에서 고른 언어, 없으면 기기 언어(일본어가 아니면 한국어).
+  // 지원하지 않는 기기 언어를 따라가면 날짜 표기만 그 언어로 섞여 나오므로
+  // 날짜 형식도 앱 언어에 맞춘다.
+  applyLang(L.resolve(Prefs.instance.appLang));
   await RecordStore.init();
   unawaited(InstallInvite.instance.capture());
   // 카카오톡 링크로 켜졌으면 초대코드·도전장을 받는다. 설치 기록 확인과 별개다.
@@ -95,6 +96,7 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     Today.instance.addListener(_refresh);
     Today.instance.scheduleMidnightTick();
     Prefs.instance.profileChanges.addListener(_refresh);
+    L.changes.addListener(_refresh);
     _session?.addListener(_sessionChanged);
     _uid = _session?.uid;
     if (_session != null) unawaited(_session.start());
@@ -109,6 +111,7 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     Today.instance.removeListener(_refresh);
     Today.instance.cancelMidnightTick();
     Prefs.instance.profileChanges.removeListener(_refresh);
+    L.changes.removeListener(_refresh);
     _session?.removeListener(_sessionChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -185,15 +188,16 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
       title: '너와 나의 운세',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
-      locale: const Locale('ko', 'KR'),
-      supportedLocales: const [Locale('ko', 'KR')],
+      locale: L.current.locale,
+      supportedLocales: [for (final lang in AppLang.values) lang.locale],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
       home: ProfileGate(
-        key: ValueKey((_uid, Today.instance.date)),
+        // 언어가 바뀌면 열려 있던 화면의 문구까지 새로 만든다.
+        key: ValueKey((_uid, Today.instance.date, L.current)),
         session: _session,
         onProfileChanged: _refresh,
       ),

@@ -9,6 +9,7 @@ import '../core/auth_service.dart';
 import '../core/consent.dart';
 import '../core/firebase_boot.dart';
 import '../core/notifications.dart';
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/record_store.dart';
 import '../core/theme.dart';
@@ -309,6 +310,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// 언어를 바꾸면 앱이 첫 화면부터 그 언어로 다시 그려진다.
+  Future<void> _pickLang() async {
+    final saved = Prefs.instance.appLang;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (code, label) in [
+              ('', tr('기기 언어 따르기')),
+              for (final lang in AppLang.values) (lang.code, lang.nativeName),
+            ])
+              ListTile(
+                title: Text(label),
+                trailing: (saved ?? '') == code
+                    ? const Icon(Icons.check_rounded, color: AppTheme.gold)
+                    : null,
+                onTap: () => Navigator.pop(sheet, code),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted || picked == (saved ?? '')) return;
+    final code = picked.isEmpty ? null : picked;
+    await Prefs.instance.setAppLang(code);
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    applyLang(L.resolve(code));
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = Prefs.instance.profile;
@@ -349,6 +382,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               );
               if (mounted) setState(() {});
             },
+          ),
+
+          const _SectionLabel('언어 · 言語'),
+          _Row(
+            title: L.current.nativeName,
+            subtitle: Prefs.instance.appLang == null
+                ? tr('기기 언어를 따라요')
+                : tr('직접 고른 언어예요'),
+            onTap: _pickLang,
           ),
 
           if (FirebaseBoot.ready) ...[

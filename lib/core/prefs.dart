@@ -61,6 +61,13 @@ class Prefs {
     _values[key] = value;
   }
 
+  Future<void> _remove(String key) async {
+    if (!await _sp.remove(key)) {
+      throw StateError('설정을 저장하지 못했어요. 다시 시도해 주세요.');
+    }
+    _values.remove(key);
+  }
+
   static Prefs? _instance;
   static Prefs get instance => _instance!;
 
@@ -90,6 +97,7 @@ class Prefs {
   static const _kInstallChallenge = 'install_challenge';
   static const _kInstallChallengeLanded = 'install_challenge_landed';
   static const _kAnalyticsEnabled = 'analytics_enabled';
+  static const _kAppLang = 'app_lang';
   static const _kPassGrants = 'invite_pass_grants';
 
   // ── 프로필 ─────────────────────────────────────────────────
@@ -523,6 +531,12 @@ class Prefs {
   bool get analyticsEnabled => _values[_kAnalyticsEnabled] as bool? ?? true;
   Future<void> setAnalyticsEnabled(bool on) =>
       _enqueue(() => _write(_kAnalyticsEnabled, on));
+
+  /// 설정에서 고른 언어 코드('ko'·'ja'). 없으면 기기 언어를 따른다(`L.resolve`).
+  /// 계정이 아니라 기기 설정이라 계정별 열쇠를 쓰지 않는다.
+  String? get appLang => _values[_kAppLang] as String?;
+  Future<void> setAppLang(String? code) => _enqueue(
+      () => code == null ? _remove(_kAppLang) : _write(_kAppLang, code));
 
   // ── 연속 출석 ──────────────────────────────────────────────
   //

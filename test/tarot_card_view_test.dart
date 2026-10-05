@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -240,6 +241,10 @@ void main() {
 
   group('타로 화면', () {
     testWidgets('이미 뽑은 날에는 세 장의 그림이 바로 보이고 해석에도 작게 붙는다', (tester) async {
+      // 뽑히는 카드와 해석 길이가 날마다 달라 세 번째 썸네일이 화면 밖으로 밀리는 날이 있다.
+      // 날짜를 고정해 매번 같은 화면을 본다.
+      withClock(Clock.fixed(DateTime(2026, 10, 4, 12)), Today.instance.refresh);
+      addTearDown(Today.instance.refresh);
       TarotArt.enabled = true;
       tester.view
         ..physicalSize = const Size(390, 1800)

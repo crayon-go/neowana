@@ -23,6 +23,8 @@ library;
 
 import 'package:lunar/lunar.dart' as lc;
 
+import '../core/lang.dart' show josaOf;
+
 import 'profile.dart';
 
 /// 오행.
@@ -38,17 +40,10 @@ enum Ohaeng {
   final String hanja;
 }
 
-/// 받침 유무에 따라 조사를 고른다.
-///
-/// 오행 이름은 받침이 있는 것(목·금)과 없는 것(화·토·수)이 섞여 있어 조사를
-/// 고정하면 '화(火)이'처럼 어긋난다. 괄호 안 한자는 앞 음절과 같이 읽으므로
-/// [reading]의 마지막 글자만 본다.
-String josa(String reading, String afterConsonant, String afterVowel) {
-  if (reading.isEmpty) return afterVowel;
-  final code = reading.codeUnitAt(reading.length - 1) - 0xAC00;
-  final hasFinal = code >= 0 && code < 11172 && code % 28 != 0;
-  return hasFinal ? afterConsonant : afterVowel;
-}
+/// 받침 유무에 따라 조사를 고른다. 오행 이름(목·금 / 화·토·수)처럼 받침이 섞인
+/// 말 뒤에 조사를 고정하면 '화(火)이'처럼 어긋난다. [josaOf]와 같다.
+String josa(String reading, String afterConsonant, String afterVowel) =>
+    josaOf(reading, afterConsonant, afterVowel);
 
 /// 천간 10개. 순서가 곧 갑자 순환의 순서라 바꾸면 안 된다.
 enum Gan {
