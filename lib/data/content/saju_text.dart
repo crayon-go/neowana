@@ -7,10 +7,12 @@
 /// 난수는 마지막 조언 한 줄에만 쓴다(`Seed.identityRng`).
 library;
 
+import '../../core/lang.dart';
 import '../saju.dart';
+import 'ja/saju_text_ja.dart';
 
 /// 일간(日干) 해설 — 사주에서 '나 자신'에 해당하는 글자.
-const dayGanText = <Gan, ({String nature, String body})>{
+const _dayGanTextKo = <Gan, ({String nature, String body})>{
   Gan.gap: (
     nature: '큰 나무',
     body: '곧게 위로 자라는 기운입니다. 한번 방향을 정하면 좀처럼 굽히지 않고, '
@@ -79,7 +81,7 @@ const dayGanText = <Gan, ({String nature, String body})>{
 /// 장은 01 나를 닮은 풍경([scenery]) → 02 이럴 때 빛나요([strength]) →
 /// 03 이럴 때 걸려요([shadow]) 순서이고, 각 장 끝에 다온이 할 일 하나를 건넨다(`…Tip`).
 /// 공감 장면(`dayGanScenes`)과 겹치지 않게, 여기는 "어떤 기운이 어디서 드러나는가"를 쓴다.
-const dayGanChapters = <Gan, ({
+const _dayGanChaptersKo = <Gan, ({
   String archetype,
   String tagline,
   String scenery,
@@ -230,7 +232,7 @@ const dayGanChapters = <Gan, ({
 };
 
 /// 오행이 많을 때.
-const strongOhaengText = <Ohaeng, String>{
+const _strongOhaengTextKo = <Ohaeng, String>{
   Ohaeng.wood: '뻗어나가려는 힘이 강합니다. 새로 시작하고 배우는 일에서 특히 잘 '
       '풀립니다. 대신 가지를 너무 많이 벌려 정작 열매를 못 맺을 수 있으니, '
       '벌인 일을 접는 결정을 남에게 미루지 마십시오.',
@@ -249,7 +251,7 @@ const strongOhaengText = <Ohaeng, String>{
 };
 
 /// 오행이 하나도 없을 때. 명리에서 "없는 오행"은 해설의 핵심 소재다.
-const missingOhaengText = <Ohaeng, String>{
+const _missingOhaengTextKo = <Ohaeng, String>{
   Ohaeng.wood: '나무(木)가 없습니다. 새로 시작하는 일에 유독 시동이 늦게 걸립니다. '
       '큰 계획보다 아주 작은 첫 걸음을 눈에 보이게 만들어두면 잘 굴러갑니다.',
   Ohaeng.fire: '불(火)이 없습니다. 마음속 확신을 밖으로 꺼내 보이는 일이 어렵게 '
@@ -263,7 +265,7 @@ const missingOhaengText = <Ohaeng, String>{
 };
 
 /// 마지막 조언 한 줄. 이 목록만 `Seed.identityRng`로 고른다.
-const sajuAdvicePool = <String>[
+const _sajuAdvicePoolKo = <String>[
   '타고난 글자는 바꿀 수 없지만, 어디에 쓸지는 고를 수 있습니다.',
   '강한 기운은 잘 쓰면 재능이고 방치하면 습관이 됩니다.',
   '없는 오행은 흠이 아니라, 사람을 통해 채우라는 뜻으로 읽습니다.',
@@ -273,7 +275,7 @@ const sajuAdvicePool = <String>[
 ];
 
 /// 오행이 하나도 빠지지 않았을 때.
-const balancedOhaengText = '오행이 고르게 갖춰졌습니다. 어느 한쪽으로 크게 쏠리지 않아 '
+const _balancedOhaengTextKo = '오행이 고르게 갖춰졌습니다. 어느 한쪽으로 크게 쏠리지 않아 '
     '상황에 맞춰 모습을 바꾸는 데 능합니다. 대신 뾰족한 강점이 잘 드러나지 않아 '
     '스스로 색을 정해주어야 합니다.';
 
@@ -282,7 +284,7 @@ const balancedOhaengText = '오행이 고르게 갖춰졌습니다. 어느 한�
 /// 해설과 같이 일간에 1:1로 붙는 고정 문장이다. 읽는 사람이 "내 얘기다" 하고
 /// 캡처하게 만드는 게 목적이라 일상의 구체적인 장면으로 쓴다. 성별·직업·연애
 /// 여부를 전제하는 장면은 넣지 않는다 — 단톡방·약속·메뉴처럼 누구에게나 있는 것만.
-const dayGanScenes = <Gan, ({
+const _dayGanScenesKo = <Gan, ({
   List<String> scenes,
   String energized,
   String drained,
@@ -411,7 +413,7 @@ const dayGanScenes = <Gan, ({
 };
 
 /// 가장 많은 오행이 일상에서 드러나는 순간("이런 순간에 티가 나요").
-const strongOhaengMoment = <Ohaeng, String>{
+const _strongOhaengMomentKo = <Ohaeng, String>{
   Ohaeng.wood: '새 취미·새 공부를 벌여 두고 첫 장만 넘긴 게 여러 개라면, 목 기운이 많은 티예요.',
   Ohaeng.fire: '좋은 소식이 생기면 하루를 못 참고 누군가에게 말하고 있다면, 화 기운이 많은 티예요.',
   Ohaeng.earth: '늘 가던 길, 늘 시키는 메뉴가 바뀌면 하루 종일 어색하다면, 토 기운이 많은 티예요.',
@@ -420,7 +422,7 @@ const strongOhaengMoment = <Ohaeng, String>{
 };
 
 /// 없는 오행이 일상에서 드러나는 순간.
-const missingOhaengMoment = <Ohaeng, String>{
+const _missingOhaengMomentKo = <Ohaeng, String>{
   Ohaeng.wood: '"올해는 꼭" 하고 적어 둔 목록이 해마다 비슷하다면, 목이 비어 있는 티예요.',
   Ohaeng.fire: '속으로는 정말 좋은데 말로는 "응, 괜찮네"로 끝난다면, 화가 비어 있는 티예요.',
   Ohaeng.earth: '잘 풀리던 일도 한 번 흔들리면 처음부터 다시 고민한다면, 토가 비어 있는 티예요.',
@@ -429,5 +431,46 @@ const missingOhaengMoment = <Ohaeng, String>{
 };
 
 /// 오행이 고를 때 드러나는 순간.
-const balancedOhaengMoment = '어느 자리에서나 그 자리에 맞는 모습이 나오는데, "너는 어떤 '
+const _balancedOhaengMomentKo = '어느 자리에서나 그 자리에 맞는 모습이 나오는데, "너는 어떤 '
     '사람이야?"라는 질문에는 오히려 말문이 막힌다면 오행이 고른 티예요.';
+
+// 언어별로 고르는 게터. 한국어 원문은 위의 `_…Ko`, 일본어는 `ja/saju_text_ja.dart`.
+
+typedef DayGanText = ({String nature, String body});
+typedef DayGanChapter = ({
+  String archetype,
+  String tagline,
+  String scenery,
+  String sceneryTip,
+  String strength,
+  String strengthTip,
+  String shadow,
+  String shadowTip,
+});
+typedef DayGanScene = ({
+  List<String> scenes,
+  String energized,
+  String drained,
+  String heard,
+});
+
+Map<Gan, DayGanText> get dayGanText =>
+    L.pick(ko: _dayGanTextKo, ja: dayGanTextJa);
+Map<Gan, DayGanChapter> get dayGanChapters =>
+    L.pick(ko: _dayGanChaptersKo, ja: dayGanChaptersJa);
+Map<Ohaeng, String> get strongOhaengText =>
+    L.pick(ko: _strongOhaengTextKo, ja: strongOhaengTextJa);
+Map<Ohaeng, String> get missingOhaengText =>
+    L.pick(ko: _missingOhaengTextKo, ja: missingOhaengTextJa);
+List<String> get sajuAdvicePool =>
+    L.pick(ko: _sajuAdvicePoolKo, ja: sajuAdvicePoolJa);
+String get balancedOhaengText =>
+    L.pick(ko: _balancedOhaengTextKo, ja: balancedOhaengTextJa);
+Map<Gan, DayGanScene> get dayGanScenes =>
+    L.pick(ko: _dayGanScenesKo, ja: dayGanScenesJa);
+Map<Ohaeng, String> get strongOhaengMoment =>
+    L.pick(ko: _strongOhaengMomentKo, ja: strongOhaengMomentJa);
+Map<Ohaeng, String> get missingOhaengMoment =>
+    L.pick(ko: _missingOhaengMomentKo, ja: missingOhaengMomentJa);
+String get balancedOhaengMoment =>
+    L.pick(ko: _balancedOhaengMomentKo, ja: balancedOhaengMomentJa);
