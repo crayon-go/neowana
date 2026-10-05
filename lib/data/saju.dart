@@ -81,6 +81,20 @@ enum Gan {
   final bool yang;
 
   /// 화면에 보이는 이름(지금 언어).
+  /// 일본어 읽기(干支 읽는 법). 기둥 이름을 일본어로 읽어 줄 때 쓴다.
+  String get jaReading => switch (this) {
+    Gan.gap => 'きのえ',
+    Gan.eul => 'きのと',
+    Gan.byeong => 'ひのえ',
+    Gan.jeong => 'ひのと',
+    Gan.mu => 'つちのえ',
+    Gan.gi => 'つちのと',
+    Gan.gyeong => 'かのえ',
+    Gan.sin => 'かのと',
+    Gan.im => 'みずのえ',
+    Gan.gye => 'みずのと',
+  };
+
   String get label => L.ja ? hanja : _koLabelShown;
 
   // 일본어는 한자로 쓴다(辛·申처럼 한국어 이름이 같은 글자도 갈린다).
@@ -126,6 +140,22 @@ enum Zhi {
   final String koAnimal;
 
   /// 화면에 보이는 이름(지금 언어).
+  /// 일본어 읽기(干支 읽는 법). 기둥 이름을 일본어로 읽어 줄 때 쓴다.
+  String get jaReading => switch (this) {
+    Zhi.ja => 'ね',
+    Zhi.chuk => 'うし',
+    Zhi.inn => 'とら',
+    Zhi.myo => 'う',
+    Zhi.jin => 'たつ',
+    Zhi.sa => 'み',
+    Zhi.oh => 'うま',
+    Zhi.mi => 'ひつじ',
+    Zhi.sin => 'さる',
+    Zhi.yu => 'とり',
+    Zhi.sul => 'いぬ',
+    Zhi.hae => 'い',
+  };
+
   String get label => L.ja ? hanja : _koLabelShown;
 
   // 일본어는 한자로 쓴다(辛·申처럼 한국어 이름이 같은 글자도 갈린다).
@@ -175,7 +205,9 @@ class Pillar {
   final Zhi zhi;
 
   /// 예: '갑자'
-  String get label => '${gan.label}${zhi.label}';
+  /// 한국어는 '병인', 일본어는 한자가 이미 보이므로 읽는 법 'ひのえとら'.
+  String get label =>
+      L.ja ? '${gan.jaReading}${zhi.jaReading}' : '${gan.label}${zhi.label}';
 
   /// 예: '甲子'
   String get hanja => '${gan.hanja}${zhi.hanja}';

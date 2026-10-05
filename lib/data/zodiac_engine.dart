@@ -94,7 +94,8 @@ class ZodiacEngine {
   static final Map<String, SignBoard> _cache = {};
 
   static SignBoard boardOf(SignKind kind, DateTime date) {
-    final key = '${kind.name}|${dayKey(date)}';
+    // 문장이 언어마다 달라 언어도 열쇠에 넣는다(점수·순위는 같다).
+    final key = '${kind.name}|${dayKey(date)}|${L.current.code}';
     final hit = _cache[key];
     if (hit != null) return hit;
     // 날이 바뀌면 어제 것은 쓸 일이 없다.

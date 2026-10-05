@@ -212,8 +212,11 @@ class _SelfCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${self.label}${self.ohaeng.label}'
-                      ' (${self.hanja}${self.ohaeng.hanja})',
+                      // 일본어는 이름이 곧 한자라 한 번만 쓴다.
+                      L.ja
+                          ? '${self.hanja}${self.ohaeng.hanja}'
+                          : '${self.label}${self.ohaeng.label}'
+                              ' (${self.hanja}${self.ohaeng.hanja})',
                       style: t.displaySmall?.copyWith(color: AppTheme.goldSoft, fontSize: 30),
                     ),
                   ],
@@ -566,7 +569,7 @@ class _OhaengBars extends StatelessWidget {
             children: [
               SizedBox(
                 width: 52,
-                child: Text('${e.label}(${e.hanja})', style: t.bodySmall?.copyWith(color: AppTheme.text)),
+                child: Text(withHanja(e.label, e.hanja), style: t.bodySmall?.copyWith(color: AppTheme.text)),
               ),
               Expanded(
                 child: ClipRRect(

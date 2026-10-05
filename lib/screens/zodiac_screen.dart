@@ -56,9 +56,10 @@ class ZodiacScreen extends StatefulWidget {
 class _ZodiacScreenState extends State<ZodiacScreen> {
   late SignKind _kind = widget.initialKind;
 
-  /// 순위표에서 내 것을 찾는 열쇠이기도 해서 원문 그대로 둔다(번역하지 않는다).
+  /// 순위표에서 내 것을 찾는 열쇠. 순위표 이름(SignFortune.label)과 같은 말로 만든다.
   String get _myLabel => switch (_kind) {
-        SignKind.animal => '${widget.profile.animalZhi.animal}띠',
+        SignKind.animal =>
+          tr('{animal}띠', {'animal': widget.profile.animalZhi.animal}),
         SignKind.star => widget.profile.star.label,
       };
 

@@ -5,6 +5,7 @@ import 'package:neowana/core/lang.dart';
 import 'package:neowana/data/birth_date.dart';
 import 'package:neowana/data/profile.dart';
 import 'package:neowana/data/saju.dart';
+import 'package:neowana/data/zodiac_engine.dart';
 import 'package:neowana/l10n/ja.dart';
 
 import '../tool/l10n_keys.dart' show collect;
@@ -73,5 +74,18 @@ void main() {
         throwsFormatException);
     expect(() => Profile.fromJson({...kr.toJson(), 'birthCountry': 1}),
         throwsFormatException);
+  });
+
+  test('일본어에서도 내 띠·별자리를 순위표에서 찾는다', () {
+    const me = Profile.fromBirthDate(
+        name: 'ひかり', birth: BirthDate(1986, 7, 21), gender: Gender.unspecified);
+    for (final lang in AppLang.values) {
+      applyLang(lang);
+      final animals = ZodiacEngine.boardOf(SignKind.animal, DateTime(2026, 10, 5));
+      expect(animals.rankOf(tr('{animal}띠', {'animal': me.animalZhi.animal})),
+          greaterThan(0), reason: '$lang');
+      final stars = ZodiacEngine.boardOf(SignKind.star, DateTime(2026, 10, 5));
+      expect(stars.rankOf(me.star.label), greaterThan(0), reason: '$lang');
+    }
   });
 }

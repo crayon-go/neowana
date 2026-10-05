@@ -41,7 +41,8 @@ class FortuneEngine {
     ];
 
     final general = generalCopy[totalTier]!;
-    final summary = '${totalRng.pick(general.open)} ${totalRng.pick(general.tip)}';
+    final open = totalRng.pick(general.open);
+    final summary = joinSentences([open, totalRng.pick(general.tip)]);
 
     return DailyFortune(
       date: date,
@@ -66,7 +67,7 @@ class FortuneEngine {
     return CategoryFortune(
       kind: kind,
       score: score,
-      text: '${rng.pick(copy.open)} ${rng.pick(copy.tip)}',
+      text: joinSentences([rng.pick(copy.open), rng.pick(copy.tip)]),
     );
   }
 

@@ -301,7 +301,10 @@ class _MascotImageState extends State<MascotImage>
 /// 한국어가 단어 가운데서 끊기지 않게 글자 사이에 단어 이음표(U+2060)를 넣는다.
 /// 줄은 띄어쓰기에서만 바뀐다. 읽어 주는 말은 원문을 쓴다(`semanticsLabel`).
 /// `unicode`가 있어야 이모지(서로게이트 쌍) 가운데에 끼워 넣어 글자를 깨뜨리지 않는다.
-String keepWords(String text) => text.replaceAllMapped(
+/// 일본어는 띄어쓰기 없이 글자마다 줄을 바꾸는 글이라 그대로 둔다(줄바꿈 금칙은 ICU가 처리).
+String keepWords(String text) => L.ja
+    ? text
+    : text.replaceAllMapped(
     RegExp(r'(?<=\S)(?=\S)', unicode: true), (_) => '\u2060');
 
 /// 마스코트가 말풍선으로 한마디 한다. 그림은 왼쪽, 꼬리가 그림을 가리킨다.

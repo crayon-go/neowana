@@ -588,10 +588,10 @@ class _HomeScreenState extends State<HomeScreen> {
   /// 내 띠의 오늘 순위를 미리 보여준다. 순위가 궁금해서 눌리는 항목이라
   /// "띠별 운세 보기"보다 이쪽이 훨씬 많이 열린다.
   String _zodiacSubtitle() {
-    // 순위표의 열쇠는 원문 라벨이다(번역하지 않는다).
+    // 순위표 이름(SignFortune.label)과 같은 말로 찾는다.
     final animal = _profile.animalZhi.animal;
     final rank = ZodiacEngine.boardOf(SignKind.animal, Today.instance.date)
-        .rankOf('$animal띠');
+        .rankOf(tr('{animal}띠', {'animal': animal}));
     return tr('{animal}띠 오늘 {rank}위 · 12개 순위 보기',
         {'animal': animal, 'rank': rank});
   }
