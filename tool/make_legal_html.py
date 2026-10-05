@@ -55,7 +55,8 @@ TEMPLATE = """<!DOCTYPE html>
 <nav aria-label="법적 안내">
   <a href="privacy.html">개인정보처리방침</a> ·
   <a href="terms.html">이용약관</a> ·
-  <a href="account-deletion.html">계정 삭제 요청</a>
+  <a href="account-deletion.html">계정 삭제 요청</a> ·
+  <a href="ja/{filename}" lang="ja">日本語</a>
 </nav>
 </body>
 </html>
@@ -68,7 +69,7 @@ TEMPLATE_JA = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} | Neowana</title>
+<title>{title} | あなたとわたしの運勢</title>
 <style>
   :root {{ color-scheme: light; }}
   body {{
@@ -91,7 +92,7 @@ TEMPLATE_JA = """<!DOCTYPE html>
 <body>
 <header>
   <h1>{title}</h1>
-  <p class="app">Neowana</p>
+  <p class="app">あなたとわたしの運勢 (Neowana)</p>
 </header>
 {body}
 <footer>最終改定日：{revised}</footer>
@@ -99,6 +100,7 @@ TEMPLATE_JA = """<!DOCTYPE html>
   <a href="privacy.html">プライバシーポリシー</a> ・
   <a href="terms.html">利用規約</a> ・
   <a href="account-deletion.html">アカウント削除の依頼</a>
+  ・ <a href="../{filename}">韓国語</a>
 </nav>
 </body>
 </html>
@@ -179,7 +181,7 @@ def unescape(s, consts):
 
 
 
-def to_html(sections, title, revised, contact_email, template=TEMPLATE):
+def to_html(sections, title, revised, contact_email, template=TEMPLATE, filename=""):
     chunks = []
     email = html.escape(contact_email)
     links = re.compile(f"{URL_RE.pattern}|{re.escape(email)}")
@@ -190,7 +192,9 @@ def to_html(sections, title, revised, contact_email, template=TEMPLATE):
             safe,
         )
         chunks.append(f"<h2>{html.escape(heading)}</h2>\n<p>{safe}</p>")
-    return template.format(title=title, body="\n".join(chunks), revised=revised)
+    return template.format(
+        title=title, body="\n".join(chunks), revised=revised, filename=filename
+    )
 
 
 def write_pages(src, consts, out_dir, revised, template, pages):
@@ -208,7 +212,7 @@ def write_pages(src, consts, out_dir, revised, template, pages):
                 sections.extend(matched)
         path = os.path.join(out_dir, filename)
         with open(path, "w", encoding="utf-8") as f:
-            f.write(to_html(sections, title, revised, consts["contactEmail"], template))
+            f.write(to_html(sections, title, revised, consts["contactEmail"], template, filename))
         print(f"{os.path.relpath(path, DOCS)}: {len(sections)}개 조항")
 
 
