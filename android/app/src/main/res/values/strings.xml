@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 홈 화면 아이콘 아래 이름. 기기 언어가 일본어면 values-ja가 쓰인다. -->
+    <string name="app_name">너와 나의 운세</string>
+</resources>

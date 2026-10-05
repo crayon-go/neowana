@@ -63,6 +63,9 @@ void applyLang(AppLang lang) {
   L.changes.value = lang;
 }
 
+/// 앱 이름. 일본어판은 사용자가 고른 「あなたとわたしの運勢」.
+String get appName => L.ja ? 'あなたとわたしの運勢' : '너와 나의 운세';
+
 /// 문장 여러 개를 잇는다. 한국어는 띄어쓰기로, 일본어는 「。」 뒤에 빈칸 없이.
 String joinSentences(Iterable<String> sentences) =>
     sentences.join(L.ja ? '' : ' ');

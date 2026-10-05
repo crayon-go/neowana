@@ -355,7 +355,7 @@ class ShareWatermark extends StatelessWidget {
         const Text('🌙', style: TextStyle(fontSize: 12)),
         const SizedBox(width: 5),
         Text(
-          '너와 나의 운세',
+          appName,
           style: TextStyle(
             color: AppTheme.goldSoft.withValues(alpha: 0.75),
             fontSize: 11.5,

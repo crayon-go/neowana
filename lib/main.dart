@@ -185,7 +185,7 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
             const Scaffold(body: Center(child: CircularProgressIndicator())),
         ]),
       ),
-      title: '너와 나의 운세',
+      title: appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
       locale: L.current.locale,
