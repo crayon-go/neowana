@@ -1,4 +1,6 @@
+import '../../core/lang.dart';
 import '../../core/seed.dart';
+import 'ja/copy_pool_ja.dart';
 
 /// 등급별 문장 풀.
 ///
@@ -19,7 +21,8 @@ class TieredCopy {
 typedef CopyByTier = Map<FortuneTier, TieredCopy>;
 
 /// 총운
-const CopyByTier generalCopy = {
+CopyByTier get generalCopy => L.pick(ko: _generalCopyKo, ja: generalCopyJa);
+const CopyByTier _generalCopyKo = {
   FortuneTier.great: TieredCopy(
     open: [
       '막혀 있던 일이 풀리는 흐름입니다.',
@@ -127,7 +130,8 @@ const CopyByTier generalCopy = {
 };
 
 /// 애정운
-const CopyByTier loveCopy = {
+CopyByTier get loveCopy => L.pick(ko: _loveCopyKo, ja: loveCopyJa);
+const CopyByTier _loveCopyKo = {
   FortuneTier.great: TieredCopy(
     open: [
       '마음이 통하는 순간이 찾아옵니다.',
@@ -235,7 +239,8 @@ const CopyByTier loveCopy = {
 };
 
 /// 금전운
-const CopyByTier moneyCopy = {
+CopyByTier get moneyCopy => L.pick(ko: _moneyCopyKo, ja: moneyCopyJa);
+const CopyByTier _moneyCopyKo = {
   FortuneTier.great: TieredCopy(
     open: [
       '들어올 곳에서 소식이 옵니다.',
@@ -343,7 +348,8 @@ const CopyByTier moneyCopy = {
 };
 
 /// 직장·학업운
-const CopyByTier workCopy = {
+CopyByTier get workCopy => L.pick(ko: _workCopyKo, ja: workCopyJa);
+const CopyByTier _workCopyKo = {
   FortuneTier.great: TieredCopy(
     open: [
       '집중력이 최고조에 오릅니다.',
@@ -451,7 +457,8 @@ const CopyByTier workCopy = {
 };
 
 /// 건강운
-const CopyByTier healthCopy = {
+CopyByTier get healthCopy => L.pick(ko: _healthCopyKo, ja: healthCopyJa);
+const CopyByTier _healthCopyKo = {
   FortuneTier.great: TieredCopy(
     open: [
       '몸이 가볍고 회복이 빠릅니다.',

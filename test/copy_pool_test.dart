@@ -8,7 +8,7 @@ import 'package:neowana/data/relation_role.dart';
 /// 문장 풀은 앞으로 계속 늘어난다. 손으로 문장을 추가하다 보면
 /// 등급 하나를 빼먹거나 같은 문장을 두 번 쓰기 쉬워서, 그것만 막아둔다.
 void main() {
-  const pools = <String, CopyByTier>{
+  final pools = <String, CopyByTier>{
     '총운': generalCopy,
     '애정운': loveCopy,
     '금전운': moneyCopy,

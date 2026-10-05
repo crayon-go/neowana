@@ -172,7 +172,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       ]),
                     ),
                     const SizedBox(height: Sp.md),
-                    const MascotSays(
+                    MascotSays(
                       pose: MascotPose.daonThinking,
                       text: detailMomentsTip,
                       height: 96,
@@ -251,7 +251,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                     ),
                     const SizedBox(height: Sp.md),
-                    const MascotSays(
+                    MascotSays(
                       pose: MascotPose.daonCheer,
                       text: detailMissionTip,
                       height: 96,

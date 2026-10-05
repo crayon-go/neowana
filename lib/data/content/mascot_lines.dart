@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import '../../core/lang.dart';
 import '../../core/seed.dart';
 import '../fortune.dart';
 import '../saju.dart' show josa;
+import 'ja/mascot_lines_ja.dart';
 
 /// 홈에서 다온이 건네는 한마디.
 ///
@@ -16,6 +18,13 @@ String homeMascotLine(DailyFortune fortune, math.Random rng) {
   final best = sorted.first;
   final worst = sorted.last;
   final opener = rng.pick(_openers[tier]!);
+  if (L.ja) {
+    final tip = rng.pick(switch (tier) {
+      FortuneTier.caution => _cautionTips[worst.kind]!,
+      _ => _bestTips[best.kind]!,
+    });
+    return homeMascotLineJa(tier, best, worst, opener, tip);
+  }
   // 분야 이름이 전부 '운'으로 끝나 받침이 있으므로 조사는 '이'로 고정된다.
   return switch (tier) {
     FortuneTier.great || FortuneTier.good =>
@@ -30,7 +39,9 @@ String homeMascotLine(DailyFortune fortune, math.Random rng) {
   };
 }
 
-const _openers = <FortuneTier, List<String>>{
+Map<FortuneTier, List<String>> get _openers =>
+    L.pick(ko: _openersKo, ja: mascotOpenersJa);
+const _openersKo = <FortuneTier, List<String>>{
   FortuneTier.great: [
     '와, 오늘 기운이 정말 좋아요!',
     '오늘은 대길이에요! 제가 다 신나요.',
@@ -57,7 +68,9 @@ const _openers = <FortuneTier, List<String>>{
   ],
 };
 
-const _bestTips = <CategoryKind, List<String>>{
+Map<CategoryKind, List<String>> get _bestTips =>
+    L.pick(ko: _bestTipsKo, ja: mascotBestTipsJa);
+const _bestTipsKo = <CategoryKind, List<String>>{
   CategoryKind.love: [
     '미뤄 둔 안부 한 줄, 오늘 보내 보세요.',
     '오늘 만나는 사람에게 칭찬 하나 건네 보세요.',
@@ -84,7 +97,9 @@ const _bestTips = <CategoryKind, List<String>>{
   ],
 };
 
-const _cautionTips = <CategoryKind, List<String>>{
+Map<CategoryKind, List<String>> get _cautionTips =>
+    L.pick(ko: _cautionTipsKo, ja: mascotCautionTipsJa);
+const _cautionTipsKo = <CategoryKind, List<String>>{
   CategoryKind.love: [
     '서운한 말은 내일로 미뤄 두세요.',
     '보내기 전에 한 번만 다시 읽어 봐요.',
@@ -111,21 +126,29 @@ const _cautionTips = <CategoryKind, List<String>>{
 ///
 /// 새 난수를 쓰지 않는다 — 이미 계산된 운세에서 고르거나 고정 문장이라,
 /// 이 줄을 더해도 기존 운세 결과는 하나도 바뀌지 않는다.
-const detailMomentsTip = '자기 전에, 이 중 어떤 순간이 실제로 왔는지 떠올려 보세요.';
-const detailMissionTip = '다 못 해도 괜찮아요. 하나만 체크해도 오늘 기록에 남아요.';
+String get detailMomentsTip =>
+    L.pick(ko: _detailMomentsTipKo, ja: detailMomentsTipJa);
+String get detailMissionTip =>
+    L.pick(ko: _detailMissionTipKo, ja: detailMissionTipJa);
+const _detailMomentsTipKo = '자기 전에, 이 중 어떤 순간이 실제로 왔는지 떠올려 보세요.';
+const _detailMissionTipKo = '다 못 해도 괜찮아요. 하나만 체크해도 오늘 기록에 남아요.';
 
 /// 시간대 중 점수가 가장 높은 때(같으면 이른 쪽)를 짚는다.
 String detailTimelineTip(List<TimeSlotFortune> timeline) {
   final best = timeline.reduce((a, b) => b.score > a.score ? b : a);
   // '오전 (9시~12시)' → '오전'
   final when = best.slot.split(' ').first;
-  return FortuneTier.of(best.score).index <= FortuneTier.good.index
+  final good = FortuneTier.of(best.score).index <= FortuneTier.good.index;
+  if (L.ja) return detailTimelineTipJa(when, good: good);
+  return good
       ? '미뤄 둔 일이 있다면 $when에 꺼내 보세요. 오늘 흐름이 가장 좋은 때예요.'
       : '중요한 일이 있다면 $when${josa(when, '으로', '로')} 옮겨 보세요. 오늘 중엔 그때가 가장 나아요.';
 }
 
 /// 궁합 결과에서 연이가 건네는 한마디. 점수로 관계를 단정하지 않는다.
-const compatYeoniLines = <FortuneTier, String>{
+Map<FortuneTier, String> get compatYeoniLines =>
+    L.pick(ko: _compatYeoniLinesKo, ja: compatYeoniLinesJa);
+const _compatYeoniLinesKo = <FortuneTier, String>{
   FortuneTier.great: '잘 맞는 사이일수록 고맙다는 말이 묻혀요. 오늘 한 번은 꺼내 보세요.',
   FortuneTier.good: '이야기가 잘 통할 땐 다음 약속까지 정해 두세요. 좋은 흐름이 이어져요.',
   FortuneTier.fair: '말이 엇갈릴 땐 결론보다 "그랬구나"를 먼저 건네 보세요.',

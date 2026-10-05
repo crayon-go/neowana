@@ -4,13 +4,17 @@
 /// 공유하고 싶게 만드는 요소다. 스토어 스크린샷과 SNS 공유를 노린 장치.
 library;
 
+import '../../core/lang.dart';
+import 'ja/lucky_pool_ja.dart';
+
 class LuckyColor {
   const LuckyColor(this.name, this.hex);
   final String name;
   final int hex;
 }
 
-const luckyColors = <LuckyColor>[
+List<LuckyColor> get luckyColors => L.pick(ko: _luckyColorsKo, ja: luckyColorsJa);
+const _luckyColorsKo = <LuckyColor>[
   LuckyColor('연분홍', 0xFFF4B8C8),
   LuckyColor('청록', 0xFF2FA79B),
   LuckyColor('머스터드', 0xFFE0A61B),
@@ -33,9 +37,11 @@ const luckyColors = <LuckyColor>[
   LuckyColor('슬레이트그레이', 0xFF6B7A85),
 ];
 
-const luckyDirections = <String>['동쪽', '서쪽', '남쪽', '북쪽', '남동쪽', '남서쪽', '북동쪽', '북서쪽'];
+List<String> get luckyDirections => L.pick(ko: _luckyDirectionsKo, ja: luckyDirectionsJa);
+const _luckyDirectionsKo = <String>['동쪽', '서쪽', '남쪽', '북쪽', '남동쪽', '남서쪽', '북동쪽', '북서쪽'];
 
-const luckyItems = <String>[
+List<String> get luckyItems => L.pick(ko: _luckyItemsKo, ja: luckyItemsJa);
+const _luckyItemsKo = <String>[
   '손목시계',
   '텀블러',
   '이어폰',
@@ -58,7 +64,8 @@ const luckyItems = <String>[
   '나무 빗',
 ];
 
-const luckyFoods = <String>[
+List<String> get luckyFoods => L.pick(ko: _luckyFoodsKo, ja: luckyFoodsJa);
+const _luckyFoodsKo = <String>[
   '따뜻한 국물 요리',
   '제철 과일',
   '견과류 한 줌',
@@ -82,7 +89,8 @@ const luckyFoods = <String>[
 ];
 
 /// 시간대별 흐름 — 리워드 광고 뒤에 보여주는 상세 콘텐츠용
-const timeSlots = <String>[
+List<String> get timeSlots => L.pick(ko: _timeSlotsKo, ja: timeSlotsJa);
+const _timeSlotsKo = <String>[
   '아침 (6시~9시)',
   '오전 (9시~12시)',
   '오후 (12시~18시)',
@@ -93,7 +101,8 @@ const timeSlots = <String>[
 /// 다섯 시간대에 **비복원 추출**로 배분된다(`FortuneEngine._detail`).
 /// 그래서 특정 시간대를 전제하는 문장("아침에는…")은 넣을 수 없다. 시간대에 맞는
 /// 할 일은 `timeSlotActions`(detail_text.dart)에 따로 둔다.
-const timeSlotCopy = <String>[
+List<String> get timeSlotCopy => L.pick(ko: _timeSlotCopyKo, ja: timeSlotCopyJa);
+const _timeSlotCopyKo = <String>[
   '중요한 일에 집중할 시간을 마련해보세요.',
   '차분하게 정리하기 좋은 구간입니다.',
   '집중력이 다소 떨어집니다. 단순한 일을 처리하세요.',
@@ -112,7 +121,8 @@ const timeSlotCopy = <String>[
 ];
 
 /// 오늘의 조언 (상세 콘텐츠 마지막에 배치 — 가장 기억에 남는 자리)
-const dailyAdvice = <String>[
+List<String> get dailyAdvice => L.pick(ko: _dailyAdviceKo, ja: dailyAdviceJa);
+const _dailyAdviceKo = <String>[
   '오늘 하루를 바꾸는 건 큰 결심이 아니라 미뤄둔 일 하나를 끝내는 것입니다.',
   '설명하지 않아도 되는 일에 에너지를 쓰지 마세요.',
   '남의 속도에 맞추다 보면 내 방향을 잃습니다.',
