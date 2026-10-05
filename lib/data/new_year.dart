@@ -292,7 +292,8 @@ NewYearFortune newYearFortuneOf(Profile profile, int year) {
   final floods = !fills && elements[yearOhaeng] >= 3;
 
   final yearReading = '${pillar.gan.label}${yearOhaeng.label}';
-  final year0 = '$yearReading(${pillar.gan.hanja}${yearOhaeng.hanja})';
+  final year0 =
+      withHanja(yearReading, '${pillar.gan.hanja}${yearOhaeng.hanja}');
   final animal = pillar.zhi.animal;
   // 조사 자리는 괄호 속 한자를 빼고 앞 이름의 받침을 본다.
   final factors = [
@@ -302,7 +303,7 @@ NewYearFortune newYearFortuneOf(Profile profile, int year) {
       text: tr('{year|은/는} 내 일간 {me}에게 {god|이에요/예요}. {short}', {
         'year': year0,
         'me': '${me.label}${me.ohaeng.label}',
-        'god': '${god.label}(${god.hanja})',
+        'god': withHanja(god.label, god.hanja),
         'short': tenGodText[god]!.short,
       }),
     ),
@@ -386,7 +387,7 @@ NewYearFortune newYearFortuneOf(Profile profile, int year) {
     samjae: samjae,
     total: total,
     headline: tenGodText[god]!.title,
-    summary: '${tenGodText[god]!.body} $closing',
+    summary: joinSentences([tenGodText[god]!.body, closing]),
     factors: factors,
     categories: categories,
     scenes: scenes,

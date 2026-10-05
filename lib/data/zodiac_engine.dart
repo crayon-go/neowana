@@ -128,7 +128,7 @@ int _ohaengDelta(Ohaeng mine, Ohaeng day) {
 
 String _ohaengPhrase(Ohaeng mine, Ohaeng day) {
   // 조사는 괄호 속 한자를 빼고 앞 이름(예: '목')의 받침을 본다.
-  final d = {'day': '${day.label}(${day.hanja})'};
+  final d = {'day': withHanja(day.label, day.hanja)};
   if (mine == day) return tr('일간 {day|과/와} 같은 기운', d);
   if (generates(day, mine)) return tr('일간 {day|이/가} 나를 살려주는 자리', d);
   if (generates(mine, day)) return tr('내 기운을 일간 {day}에 내주는 자리', d);
@@ -213,11 +213,11 @@ SignBoard _animalBoard(DateTime date) {
       symbol: zodiacAnimalEmoji[zhi]!,
       score: score,
       headline: pick.pick(rng, 'headline|${tier.name}', signHeadlines[tier]!),
-      body: [
+      body: joinSentences([
         pick.pick(rng, 'open|${tier.name}', signOpen[tier]!),
         rng.pick(animalTraitPool[zhi]!), // 띠마다 따로라 겹칠 일이 없다
         pick.pick(rng, 'tip|${tier.name}', signTip[tier]!),
-      ].join(' '),
+      ]),
       advice: pick.pick(rng, 'advice', signAdvice),
       basis: tr('오늘 일진 {pillar}({hanja}) · {bond} · {ohaeng}', {
         'pillar': day.label,
@@ -266,11 +266,11 @@ SignBoard _starBoard(DateTime date) {
       symbol: sign.symbol,
       score: score,
       headline: pick.pick(rng, 'headline|${tier.name}', signHeadlines[tier]!),
-      body: [
+      body: joinSentences([
         pick.pick(rng, 'open|${tier.name}', signOpen[tier]!),
         rng.pick(starTraitPool[sign]!), // 별자리마다 따로라 겹칠 일이 없다
         pick.pick(rng, 'tip|${tier.name}', signTip[tier]!),
-      ].join(' '),
+      ]),
       advice: pick.pick(rng, 'advice', signAdvice),
       basis: tr('오늘 일진 {pillar}({hanja}) · {element} 기운 · {ohaeng}', {
         'pillar': day.label,

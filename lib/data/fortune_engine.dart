@@ -154,7 +154,7 @@ class FortuneEngine {
       'star': profile.starSign,
       'tier': totalTier.label,
     };
-    final deepDive = [
+    final deepDive = joinSentences([
       saju == null
           ? tr('{animal}띠 {star}에게 오늘은 {tier}의 기운이 흐릅니다.', who)
           : tr('{animal}띠 {star} {hour} 생에게 오늘은 {tier}의 기운이 흐릅니다.', {
@@ -184,7 +184,7 @@ class FortuneEngine {
         }),
       ],
       _closing(totalTier, rng),
-    ].join(' ');
+    ]);
 
     // 시간대 문구는 비복원 추출로 뽑는다.
     // 슬롯마다 독립적으로 뽑으면 9개 풀에서 3번 뽑는 셈이라 약 28% 확률로

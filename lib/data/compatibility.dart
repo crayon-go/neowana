@@ -500,8 +500,8 @@ String complementNarrativeOf(OhaengBalance mineHas, OhaengBalance theirsHas) {
       }),
   ];
 
-  return '${parts.join(' ')} $complementTailText';
+  return joinSentences([...parts, complementTailText]);
 }
 
 String _names(List<Ohaeng> es) =>
-    es.map((e) => '${e.label}(${e.hanja})').join('·');
+    es.map((e) => withHanja(e.label, e.hanja)).join('·');

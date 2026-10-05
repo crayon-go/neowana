@@ -63,6 +63,13 @@ void applyLang(AppLang lang) {
   L.changes.value = lang;
 }
 
+/// 문장 여러 개를 잇는다. 한국어는 띄어쓰기로, 일본어는 「。」 뒤에 빈칸 없이.
+String joinSentences(Iterable<String> sentences) =>
+    sentences.join(L.ja ? '' : ' ');
+
+/// '병화(丙火)'처럼 이름 뒤에 한자를 붙인다. 일본어는 이름이 이미 한자라 한 번만 쓴다.
+String withHanja(String name, String hanja) => L.ja ? hanja : '$name($hanja)';
+
 /// 언어별 문구 묶음. 열쇠는 한국어 원문 그대로다.
 const _catalogs = <AppLang, Map<String, String>>{AppLang.ja: jaCatalog};
 
