@@ -17,7 +17,16 @@ class InyeonTheme {
     systemNavigationBarColor: AppTheme.ink,
   );
 
+  /// 스토어 캡처 테스트가 글꼴 대체 목록을 끼워 넣는다(앱에서는 쓰지 않는다).
+  @visibleForTesting
+  static ThemeData Function(ThemeData theme)? debugTransform;
+
   static ThemeData build() {
+    final built = _build();
+    return debugTransform?.call(built) ?? built;
+  }
+
+  static ThemeData _build() {
     final theme = AppTheme.build();
     final scheme = theme.colorScheme.copyWith(
       primary: accent,

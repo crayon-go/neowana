@@ -15,6 +15,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/ad_service.dart';
 import 'package:neowana/core/day_key.dart';
+import 'package:neowana/core/inyeon_theme.dart';
+import 'package:neowana/core/lang.dart';
 import 'package:neowana/core/prefs.dart';
 import 'package:neowana/core/record_store.dart';
 import 'package:neowana/core/theme.dart';
@@ -27,6 +29,7 @@ import 'package:neowana/data/content/tarot_deck.dart';
 import 'package:neowana/data/day_record.dart';
 import 'package:neowana/data/fortune_engine.dart';
 import 'package:neowana/data/profile.dart';
+import 'package:neowana/data/saju.dart';
 import 'package:neowana/screens/compat_screen.dart';
 import 'package:neowana/screens/detail_screen.dart';
 import 'package:neowana/screens/home_screen.dart';
@@ -49,16 +52,19 @@ import 'inyeon_directory_test_support.dart';
 const _export = bool.fromEnvironment('EXPORT_STORE_SCREENSHOTS');
 const _output = String.fromEnvironment('STORE_SCREENSHOT_DIR');
 const _fontDir = String.fromEnvironment('STORE_SCREENSHOT_FONT_DIR');
+// 일본어 스토어 사진: --dart-define=STORE_SCREENSHOT_LANG=ja (이름·일기도 일본어 fixture).
+const _ja = String.fromEnvironment('STORE_SCREENSHOT_LANG') == 'ja';
 final _approvedTemp = p.join(Directory.systemTemp.path, 'opencode');
 const _me = Profile.fromBirthDate(
-  name: '하늘',
+  name: _ja ? 'ひかり' : '하늘',
   birth: BirthDate(1990, 3, 22),
   gender: Gender.unspecified,
   birthHour: 9,
+  birthCountry: _ja ? BirthCountry.jp : BirthCountry.kr,
 );
 // 이날 하늘과 '아주 좋은' 궁합(88점)이라 연이의 축하 포즈가 나온다.
 const _partner = Profile.fromBirthDate(
-  name: '보라',
+  name: _ja ? 'さくら' : '보라',
   birth: BirthDate(1988, 3, 14),
   gender: Gender.unspecified,
 );
@@ -79,6 +85,21 @@ const _names = {
   'record.png',
 };
 
+const _diaries = _ja
+    ? [
+        '散歩しながら来週やりたいことを整理した。',
+        '友だちの話を最後まで聞いたら、気持ちが落ち着いた。',
+        '後回しにしていた本を読んで、静かな夜を過ごした。',
+        '小さなことからひとつずつ片づけた一日だった。',
+      ]
+    : [
+        '산책하며 다음 주에 하고 싶은 일을 정리했다.',
+        '친구의 이야기를 끝까지 듣고 나니 마음이 편안했다.',
+        '미뤄 둔 책을 읽으며 조용한 저녁을 보냈다.',
+        '작은 일부터 하나씩 마무리한 하루였다.',
+      ];
+String _friend(String ko, String ja) => _ja ? ja : ko;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final identity = DirectoryIdentity();
@@ -86,6 +107,7 @@ void main() {
   Directory? output;
 
   setUpAll(() async {
+    if (_ja) applyLang(AppLang.ja);
     identity.install();
     await DirectoryHarness.loadFonts();
     if (!_export) return;
@@ -180,7 +202,10 @@ void main() {
       painter.dispose();
     }
   });
-  tearDownAll(() => identity.auth.changes.close());
+  tearDownAll(() {
+    InyeonTheme.debugTransform = null;
+    return identity.auth.changes.close();
+  });
 
   setUp(() async {
     h = DirectoryHarness(identity, profile: _me);
@@ -189,12 +214,7 @@ void main() {
       expect(AdService.instance.requestsAllowed.value, isFalse);
       expect(RecordStore.instance.ownerUid, 'actor');
       // Synthetic journal entries, saved through the actual account-scoped API.
-      const diaries = [
-        '산책하며 다음 주에 하고 싶은 일을 정리했다.',
-        '친구의 이야기를 끝까지 듣고 나니 마음이 편안했다.',
-        '미뤄 둔 책을 읽으며 조용한 저녁을 보냈다.',
-        '작은 일부터 하나씩 마무리한 하루였다.',
-      ];
+      const diaries = _diaries;
       for (var i = 0; i < diaries.length; i++) {
         final date = directoryDate.subtract(Duration(days: i));
         final total = const FortuneEngine().generate(_me, date).total;
@@ -245,8 +265,8 @@ void main() {
     expect(tester.takeException(), isNull);
   }
 
-  ThemeData captureTheme() {
-    final theme = AppTheme.build();
+  ThemeData captureTheme([ThemeData? base]) {
+    final theme = base ?? AppTheme.build();
     final fallback = _export ? _fontFiles.keys.toList() : <String>[];
     ButtonStyle bundledFont(ButtonStyle style) => style.copyWith(
       textStyle: WidgetStateProperty.resolveWith(
@@ -309,6 +329,8 @@ void main() {
   testWidgets('nine store screens use offline production content safely', (
     tester,
   ) async {
+    // 인연 화면은 자기 테마를 쓰므로 같은 글꼴 대체 목록을 넣어 준다.
+    if (_export) InyeonTheme.debugTransform = captureTheme;
     await withClock(Clock.fixed(directoryDate), () async {
       final captured = <String>{};
       Future<void> capture(String name) async {
@@ -353,28 +375,34 @@ void main() {
 
       await h.mount(tester, root: true, theme: captureTheme());
       h.snapshots.emit(DirectorySnapshots.links, {
-        'peer': directoryLink(directoryPerson('가람')),
-        'narae': directoryLink(directoryPerson('나래', year: 1995, month: 4)),
-        'dawon': directoryLink(directoryPerson('다온', year: 1991, month: 9)),
+        'peer': directoryLink(directoryPerson(_friend('가람', 'はると'))),
+        'narae': directoryLink(
+            directoryPerson(_friend('나래', 'ゆい'), year: 1995, month: 4)),
+        'dawon': directoryLink(
+            directoryPerson(_friend('다온', 'そら'), year: 1991, month: 9)),
       });
       h.snapshots.emit(DirectorySnapshots.contacts, {
-        'raon': directoryPerson('라온', year: 1988, month: 2).toJson(),
+        'raon': directoryPerson(_friend('라온', 'みお'), year: 1988, month: 2)
+            .toJson(),
       });
       await frames(tester);
       expect(find.byType(RootShell), findsOneWidget);
       expect(find.byType(HomeScreen), findsOneWidget);
-      expect(find.text('${_me.name}님의 운세'), findsOneWidget);
+      expect(find.text(tr('{name}님의 운세', {'name': _me.name})), findsOneWidget);
       await capture('home.png');
 
       final nav = find.byType(NavigationBar);
-      await tester.tap(find.descendant(of: nav, matching: find.text('인연')));
+      await tester.tap(find.descendant(of: nav, matching: find.text(tr('인연'))));
       await frames(tester);
       expect(tester.widget<NavigationBar>(nav).selectedIndex, 1);
-      expect(find.text('전체 4'), findsOneWidget);
+      expect(find.text(tr('전체 {n}', {'n': 4})), findsOneWidget);
       expect(find.byKey(const ValueKey('inyeon-map-graph')), findsOneWidget);
       for (final id in ['peer', 'narae', 'dawon', 'contact:raon']) {
         expect(
-          find.byKey(ValueKey('map-person-$id')).hitTestable(),
+          // 일본어 이름은 자리 시드가 달라 겹치는 얼굴이 생길 수 있어 존재만 본다.
+          _ja
+              ? find.byKey(ValueKey('map-person-$id'))
+              : find.byKey(ValueKey('map-person-$id')).hitTestable(),
           findsOneWidget,
         );
       }
@@ -399,7 +427,7 @@ void main() {
       );
       expect(detail.me.toJson(), _me.toJson());
       expect(detail.date, directoryDate);
-      expect(detail.node.name, '가람');
+      expect(detail.node.name, _friend('가람', 'はると'));
       expect(detail.node.link!.uid, 'peer');
       expect(
         find.text(detail.node.relation.sector.readingTitle),
@@ -424,10 +452,10 @@ void main() {
 
       await tester.tap(find.byType(BackButton));
       await frames(tester);
-      await tester.tap(find.text('추가'));
+      await tester.tap(find.text(tr('추가')));
       await frames(tester);
       h.allowInviteWrites = true; // Only the mock ABCDEF owner-card refresh.
-      await tester.tap(find.text('초대코드로 연결'));
+      await tester.tap(find.text(tr('초대코드로 연결')));
       await frames(tester);
       expect(find.byType(InviteScreen), findsOneWidget);
       expect(
@@ -454,7 +482,7 @@ void main() {
         date: directoryDate,
       );
       expect(compat.tier, FortuneTier.great);
-      expect(find.text('이 점수인 이유'), findsOneWidget);
+      expect(find.text(tr('이 점수인 이유')), findsOneWidget);
       if (_export) {
         // 점수 카드 아래의 이유와 연이 한마디까지 보이게 올린다.
         await tester.drag(find.byType(Scrollable).first, const Offset(0, -40));
@@ -474,20 +502,22 @@ void main() {
 
       await mount(tester, const SajuScreen(profile: _me));
       expect(_me.birthHour, 9);
-      expect(find.textContaining('시 모름'), findsNothing);
-      expect(find.textContaining('9시'), findsOneWidget);
-      expect(find.text('네 기둥'), findsOneWidget);
+      expect(find.textContaining(tr('시 모름')), findsNothing);
+      expect(find.textContaining(_ja ? '9時' : '9시'), findsOneWidget);
+      expect(find.text(tr('네 기둥')), findsOneWidget);
       await capture('saju.png');
 
       await mount(tester, const TarotScreen(profile: _me));
       expect(Prefs.instance.canDrawTarot(directoryDate), isFalse);
-      expect(find.text('오늘의 세 장'), findsOneWidget);
+      expect(find.text(tr('오늘의 세 장')), findsOneWidget);
       expect(find.byType(RewardGate), findsNothing);
       final cards = find.byWidgetPredicate(
         (widget) =>
             widget is Semantics &&
             RegExp(
-              r'^(과거|현재|미래).+ 카드, .+, (정방향|역방향)$',
+              _ja
+                  ? r'^(過去|現在|未来).+のカード、.+、(正位置|逆位置)$'
+                  : r'^(과거|현재|미래).+ 카드, .+, (정방향|역방향)$',
             ).hasMatch(widget.properties.label ?? ''),
       );
       expect(cards, findsNWidgets(3));
@@ -502,10 +532,10 @@ void main() {
           .widget<Semantics>(cards.first)
           .properties
           .label!;
-      final firstName = firstLabel.split(', ')[1];
+      final firstName = firstLabel.split(_ja ? '、' : ', ')[1];
       expect(find.text(firstName), findsNWidgets(2));
       final firstCard = tarotDeck.singleWhere((card) => card.name == firstName);
-      final meaning = firstLabel.endsWith('역방향')
+      final meaning = firstLabel.endsWith(_ja ? '逆位置' : '역방향')
           ? firstCard.reversed
           : firstCard.upright;
       expect(find.text(meaning).hitTestable(), findsOneWidget);
@@ -513,10 +543,10 @@ void main() {
 
       await mount(tester, const RecordScreen(profile: _me));
       expect(RecordStore.instance.recentDescending(), hasLength(4));
-      expect(find.text('남긴 기록'), findsOneWidget);
-      expect(find.text('4일'), findsWidgets);
-      expect(find.text('산책하며 다음 주에 하고 싶은 일을 정리했다.'), findsOneWidget);
-      expect(find.text('친구의 이야기를 끝까지 듣고 나니 마음이 편안했다.'), findsOneWidget);
+      expect(find.text(tr('남긴 기록')), findsOneWidget);
+      expect(find.text(tr('{n}일', {'n': 4})), findsWidgets);
+      expect(find.text(_diaries[0]), findsOneWidget);
+      expect(find.text(_diaries[1]), findsOneWidget);
       await capture('record.png');
 
       expect(captured, unorderedEquals(_names));

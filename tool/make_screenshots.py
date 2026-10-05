@@ -56,6 +56,22 @@ SHOTS = [
     ("tarot.png", "매일 새로 뽑는 타로 3장", "과거 · 현재 · 미래를 카드로 읽어보세요"),
 ]
 
+# 일본어판(--lang ja). 순서·원본·마스코트는 한국어와 같다. 좁은 캡션 칸에 맞게 줄을 직접 나눈다.
+SHOTS_JA = [
+    ("directory.png", "登録した知り合いも\nつながった友だちも", "ご縁リストでふたりの命式をチェック"),
+    ("detail.png", "四柱推命で読む\nふたりの会話のヒント", "五行の関係から会話のヒントを\n実際の関係を評価するものではありません"),
+    ("compat.png", "誕生日だけでわかる\nふたりの相性", "点数の理由まで一緒にお見せします"),
+    ("invite.png", "招待コードで\n友だちとつながる", "友だちのマップに名前と命式の要約が\n表示されます"),
+    ("home.png", "毎朝、\n今日の運勢をチェック", "基本の運勢はログインなしで"),
+    ("sub.png", "一日をもっと\nくわしく読む運勢", "くわしい解説・時間帯の流れ・\n今日のアドバイス"),
+    ("saju.png", "わたしの命式を\nその場で計算", "節気にもとづく四柱と五行のバランス"),
+    ("tarot.png", "毎日引ける\nタロット3枚", "過去・現在・未来をカードで読む"),
+]
+
+# 일본어 글꼴. Pretendard에는 가나가 없어 호스트(macOS)의 히라기노를 쓴다(저장소에 넣지 않는다).
+FONT_JA_BOLD = "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc"
+FONT_JA_REG = "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc"
+
 # 캡션 왼쪽에 서서 화면을 소개하는 안내 마스코트(앱과 같은 그림). 화면마다 앱에서
 # 맡은 사람이 나온다 — 인연·궁합·초대는 연이, 운세·사주·타로는 다온. 앱 화면 안에
 # 같은 마스코트가 보이면 다른 포즈를 고른다.
@@ -114,7 +130,12 @@ def text_left(mascot):
     return MARGIN + mascot.width + 40
 
 
-def compose(src_path, title, subtitle, *, mascot=None, crop_top=CROP_TOP, crop_bottom=CROP_BOTTOM):
+def wrap_ja(text):
+    """일본어는 띄어쓰기가 없어 어절로 못 나눈다. 줄은 원고의 \\n으로만 나눈다."""
+    return text.split("\n")
+
+
+def compose(src_path, title, subtitle, *, mascot=None, crop_top=CROP_TOP, crop_bottom=CROP_BOTTOM, lang="ko"):
     if crop_top < 0 or crop_bottom < 0:
         raise ValueError("crop bars must be nonnegative")
     with Image.open(src_path) as source:
@@ -147,10 +168,16 @@ def compose(src_path, title, subtitle, *, mascot=None, crop_top=CROP_TOP, crop_b
         canvas.paste(figure, (MARGIN, bottom - figure.height), figure)
         x = text_left(figure)
         max_w = W - x - MARGIN
-        f_title = ImageFont.truetype(FONT_BOLD, TITLE_SIZE)
-        f_sub = ImageFont.truetype(FONT_REG, SUB_SIZE)
-        lines = wrap(d, title, f_title, max_w)
-        subs = wrap(d, subtitle, f_sub, max_w)
+        if lang == "ja":
+            f_title = ImageFont.truetype(FONT_JA_BOLD, TITLE_SIZE - 4)
+            f_sub = ImageFont.truetype(FONT_JA_REG, SUB_SIZE - 2)
+            lines = wrap_ja(title)
+            subs = wrap_ja(subtitle)
+        else:
+            f_title = ImageFont.truetype(FONT_BOLD, TITLE_SIZE)
+            f_sub = ImageFont.truetype(FONT_REG, SUB_SIZE)
+            lines = wrap(d, title, f_title, max_w)
+            subs = wrap(d, subtitle, f_sub, max_w)
         block = len(lines) * TITLE_LINE + 18 + len(subs) * SUB_LINE
         # 글 덩어리의 가운데를 마스코트의 가운데에 맞춘다.
         y = bottom - figure.height // 2 - block // 2 - 10
@@ -179,11 +206,13 @@ def main(argv=None):
     parser.add_argument("--output-dir", default=OUT)
     parser.add_argument("--crop-top", type=int, default=CROP_TOP)
     parser.add_argument("--crop-bottom", type=int, default=CROP_BOTTOM)
+    parser.add_argument("--lang", choices=["ko", "ja"], default="ko")
     args = parser.parse_args(argv)
     if args.crop_top < 0 or args.crop_bottom < 0:
         parser.error("crop bars must be nonnegative")
 
-    paths = [os.path.join(args.source_dir, name) for name, _, _ in SHOTS]
+    shots = SHOTS_JA if args.lang == "ja" else SHOTS
+    paths = [os.path.join(args.source_dir, name) for name, _, _ in shots]
     missing = [path for path in paths if not os.path.isfile(path)]
     if missing:
         raise FileNotFoundError("Missing required screenshots: " + ", ".join(missing))
@@ -198,11 +227,12 @@ def main(argv=None):
             mascot=MASCOTS.get(name),
             crop_top=args.crop_top,
             crop_bottom=args.crop_bottom,
+            **({"lang": "ja"} if args.lang == "ja" else {}),
         )
-        for path, (name, title, sub) in zip(paths, SHOTS)
+        for path, (name, title, sub) in zip(paths, shots)
     ]
     os.makedirs(args.output_dir, exist_ok=True)
-    for i, (img, (name, _, _)) in enumerate(zip(images, SHOTS), start=1):
+    for i, (img, (name, _, _)) in enumerate(zip(images, shots), start=1):
         out = os.path.join(args.output_dir, f"{i:02d}.png")
         img.save(out)
         print(f"{i:02d}.png  {img.size[0]}x{img.size[1]}  ← {name}")

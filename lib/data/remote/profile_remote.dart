@@ -24,6 +24,8 @@ class RemoteProfile {
     'lunar',
     'leapMonth',
     'birthTimeNeedsReview',
+    // 일본 출생만 적는다(한국은 없음). 빠뜨리면 일본 출생 프로필이 한국으로 읽혀 카드를 다시 쓴다.
+    'birthCountry',
   ];
 
   factory RemoteProfile.fromData(Map<String, dynamic>? data) {

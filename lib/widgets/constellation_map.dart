@@ -113,8 +113,20 @@ class ConstellationMap extends StatelessWidget {
   }
 
   /// '나를 돕는' → '나를\n돕는'. 좁은 모서리에도 들어가게 두 줄로 쓴다.
-  static String tagText(RelationSector sector) =>
-      sectorShort[sector]!.replaceFirst(' ', '\n');
+  /// 일본어는 띄어쓰기가 없어 두 줄로 나눌 자리가 없고, 그대로 쓰면 한 줄이 길어
+  /// 모서리 이름표가 사람 자리를 가린다(넷만 있어도 한 명이 지도에서 빠졌다).
+  /// 그래서 모서리에는 짧은 이름을 따로 쓴다.
+  static String tagText(RelationSector sector) => L.ja
+      ? _jaTags[sector]!
+      : sectorShort[sector]!.replaceFirst(' ', '\n');
+
+  static const _jaTags = {
+    RelationSector.benefactor: '恩人',
+    RelationSector.nurture: '守る人',
+    RelationSector.peer: '仲間',
+    RelationSector.drive: '導く人',
+    RelationSector.challenge: 'ライバル',
+  };
 
   static TextStyle _tagStyle(TextTheme text) =>
       text.labelMedium!.copyWith(fontWeight: FontWeight.w600, height: 1.25);

@@ -51,7 +51,12 @@ def mascot(name, height):
     return image.resize((width, height), Image.LANCZOS)
 
 
-def compose(background):
+# 일본어판 글꼴: Pretendard에 가나가 없어 호스트(macOS)의 히라기노를 쓴다.
+FONT_JA_BOLD = "/System/Library/Fonts/ヒラギノ角ゴシック W7.ttc"
+FONT_JA_REG = "/System/Library/Fonts/ヒラギノ角ゴシック W5.ttc"
+
+
+def compose(background, lang="ko"):
     with Image.open(background) as source:
         canvas = cover(source.convert("RGB"), (W, H)).convert("RGBA")
 
@@ -72,9 +77,16 @@ def compose(background):
         canvas.alpha_composite(image, (cx - image.width // 2, bottom - image.height))
 
     d = ImageDraw.Draw(canvas)
-    d.text((72, 168), "너와 나의 운세", font=ImageFont.truetype(FONT_BOLD, 74), fill=TEXT)
-    d.text((74, 270), "사주로 살펴보는 나와 인연", font=ImageFont.truetype(FONT_REG, 34), fill=GOLD)
-    d.text((74, 326), "오늘의 운세 · 궁합 · 타로", font=ImageFont.truetype(FONT_REG, 27), fill=DIM)
+    if lang == "ja":
+        # 이름이 길어 두 줄로 쓰고 글자를 줄인다(마스코트를 가리지 않게).
+        d.text((60, 136), "あなたとわたしの", font=ImageFont.truetype(FONT_JA_BOLD, 50), fill=TEXT)
+        d.text((60, 198), "運勢", font=ImageFont.truetype(FONT_JA_BOLD, 64), fill=TEXT)
+        d.text((62, 292), "四柱推命で見る、わたしとご縁", font=ImageFont.truetype(FONT_JA_REG, 28), fill=GOLD)
+        d.text((62, 342), "今日の運勢・相性・タロット", font=ImageFont.truetype(FONT_JA_REG, 23), fill=DIM)
+    else:
+        d.text((72, 168), "너와 나의 운세", font=ImageFont.truetype(FONT_BOLD, 74), fill=TEXT)
+        d.text((74, 270), "사주로 살펴보는 나와 인연", font=ImageFont.truetype(FONT_REG, 34), fill=GOLD)
+        d.text((74, 326), "오늘의 운세 · 궁합 · 타로", font=ImageFont.truetype(FONT_REG, 27), fill=DIM)
     return canvas.convert("RGB")
 
 
@@ -82,8 +94,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--background", required=True)
     parser.add_argument("--output", default=OUT)
+    parser.add_argument("--lang", choices=["ko", "ja"], default="ko")
     args = parser.parse_args(argv)
-    image = compose(args.background)
+    image = compose(args.background, args.lang)
     image.save(args.output)
     print(f"{args.output}  {image.size[0]}x{image.size[1]}")
 
