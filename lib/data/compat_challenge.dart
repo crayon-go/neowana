@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../core/install_invite.dart';
+import '../core/lang.dart';
 import '../core/seed.dart';
 import 'compatibility.dart';
 import 'content/compat_text.dart';
@@ -19,7 +20,7 @@ class CompatChallenge {
   /// 보낸 사람의 초대코드. 로그인하지 않고 보냈으면 없다.
   final String? invite;
 
-  String get senderName => card.name.trim().isEmpty ? '친구' : card.name.trim();
+  String get senderName => card.name.trim().isEmpty ? tr('친구') : card.name.trim();
 
   /// '님'을 붙여 부르는 자리. 이름이 없으면 '친구님' 대신 '친구분'.
   String get senderCall => senderCallOf(card.name);
@@ -79,7 +80,7 @@ class CompatChallenge {
 }
 
 String senderCallOf(String name) =>
-    name.trim().isEmpty ? '친구분' : '${name.trim()}님';
+    name.trim().isEmpty ? tr('친구분') : tr('{name}님', {'name': name.trim()});
 
 String challengeLink(CompatChallenge c) => InstallInvite.storeLink(
   source: 'challenge',
@@ -90,10 +91,16 @@ String challengeLink(CompatChallenge c) => InstallInvite.storeLink(
 /// 점수는 싣지 않는다. 궁금해서 설치하게 만드는 게 이 문구의 일이다.
 String challengeShareText(CompatChallenge c) {
   final code = c.invite;
-  return '${c.senderCall}이 궁합 도전장을 보냈어요 💌\n'
-      '나랑 오늘 궁합 몇 점일까? 생일만 넣으면 바로 나와요.\n'
-      '${challengeLink(c)}'
-      '${code == null ? '' : '\n이미 앱이 있다면 인연 탭에서 초대코드 [$code]를 입력해 주세요.'}';
+  // 부르는 말은 '님'·'분'으로 끝나 받침이 있으므로 조사는 '이'로 고정이다.
+  final head = tr(
+    '{sender}이 궁합 도전장을 보냈어요 💌\n'
+    '나랑 오늘 궁합 몇 점일까? 생일만 넣으면 바로 나와요.\n'
+    '{link}',
+    {'sender': c.senderCall, 'link': challengeLink(c)},
+  );
+  if (code == null) return head;
+  return '$head\n'
+      '${tr('이미 앱이 있다면 인연 탭에서 초대코드 [{code}]를 입력해 주세요.', {'code': code})}';
 }
 
 /// 받은 사람이 결과를 공유할 때는 자기 도전장 링크를 붙인다 — 한 번 받은 사람이
@@ -104,9 +111,12 @@ String challengeReplyText({
   required int score,
   required CompatChallenge mine,
 }) =>
-    '$sender · $me 오늘 궁합 $score점 — 너와 나의 운세\n'
-    '나랑도 궁합 볼래? 생일만 넣으면 바로 나와요.\n'
-    '${challengeLink(mine)}';
+    tr(
+      '{sender} · {me} 오늘 궁합 {score}점 — 너와 나의 운세\n'
+      '나랑도 궁합 볼래? 생일만 넣으면 바로 나와요.\n'
+      '{link}',
+      {'sender': sender, 'me': me, 'score': score, 'link': challengeLink(mine)},
+    );
 
 /// 도전장 결과. 상대 생년월일이 없으니 [compatScoreOf]로 점수를 내고,
 /// 제목은 내 생일과 도전장 값으로 시드를 잡아 다시 열어도 같게 한다.

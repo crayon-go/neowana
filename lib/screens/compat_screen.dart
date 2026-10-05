@@ -597,7 +597,7 @@ class CompatReasonCard extends StatelessWidget {
                 ],
                 const Divider(),
                 const SizedBox(height: Sp.md),
-                const ScoreLimits(lines: compatScoreLimits),
+                ScoreLimits(lines: compatScoreLimits),
                 const SizedBox(height: Sp.md),
                 Footnote(keepWords(tr(
                   '기본 {base}점에 위 항목을 더하고 빼며, '

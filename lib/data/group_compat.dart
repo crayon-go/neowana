@@ -1,4 +1,5 @@
 import '../core/install_invite.dart';
+import '../core/lang.dart';
 import 'compatibility.dart';
 import 'saju_card.dart';
 
@@ -38,7 +39,7 @@ List<GroupMember> mergeGroupCandidates(Iterable<GroupMember> people) {
   for (final p in people) {
     if (!seen.add(p.dedupeKey)) continue;
     final name = p.name.trim();
-    out.add(name.isEmpty ? p.named('친구 ${++unnamed}') : p.named(name));
+    out.add(name.isEmpty ? p.named(tr('친구 {n}', {'n': ++unnamed})) : p.named(name));
   }
   return out;
 }
@@ -118,6 +119,12 @@ GroupCompat groupCompatOf(List<GroupMember> members, {required DateTime date}) {
   );
 }
 
-String groupShareText(GroupCompat g) =>
-    '우리 모임 궁합표 — 최고의 짝꿍은 ${g.best.names} (${g.best.score}점)\n'
-    '우리 모임도 궁합 보러 가기 ${InstallInvite.storeLink(source: 'group_share')}';
+String groupShareText(GroupCompat g) => tr(
+  '우리 모임 궁합표 — 최고의 짝꿍은 {names} ({score}점)\n'
+  '우리 모임도 궁합 보러 가기 {link}',
+  {
+    'names': g.best.names,
+    'score': g.best.score,
+    'link': InstallInvite.storeLink(source: 'group_share'),
+  },
+);

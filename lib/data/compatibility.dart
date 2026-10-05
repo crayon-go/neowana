@@ -18,6 +18,7 @@ library;
 import 'dart:math' as math;
 
 import '../core/day_key.dart';
+import '../core/lang.dart';
 import '../core/seed.dart';
 import 'content/compat_text.dart';
 import 'profile.dart';
@@ -432,29 +433,35 @@ List<CompatFactor> _factorsOf({
 }) {
   return [
     CompatFactor(
-      label: '일간 오행',
+      label: tr('일간 오행'),
       delta: ohaengBond.delta,
       text: '${mine.gan.label}${mine.gan.ohaeng.label}'
           ' · ${theirs.gan.label}${theirs.gan.ohaeng.label}'
           ' — ${ohaengBondLabel[ohaengBond]!}',
     ),
     CompatFactor(
-      label: '띠 관계',
+      label: tr('띠 관계'),
       delta: zhiBond.delta,
-      text: '${mine.animal}띠 · ${theirs.animal}띠'
-          ' — ${zhiBondLabel[zhiBond]!}',
+      text: tr('{mine}띠 · {theirs}띠 — {bond}', {
+        'mine': mine.animal,
+        'theirs': theirs.animal,
+        'bond': zhiBondLabel[zhiBond]!,
+      }),
     ),
     CompatFactor(
-      label: '오행 보완',
+      label: tr('오행 보완'),
       delta: complementDelta,
       text: complement == 0
-          ? '서로 비어 있는 오행을 채워주지는 않습니다'
-          : '서로의 빈 오행을 $complement개 채워줍니다',
+          ? tr('서로 비어 있는 오행을 채워주지는 않습니다')
+          : tr('서로의 빈 오행을 {n}개 채워줍니다', {'n': complement}),
     ),
     CompatFactor(
-      label: '오늘의 일진',
+      label: tr('오늘의 일진'),
       delta: dayDelta,
-      text: '오늘은 ${dayOhaeng.label}(${dayOhaeng.hanja})의 날입니다',
+      text: tr('오늘은 {ohaeng}({hanja})의 날입니다', {
+        'ohaeng': dayOhaeng.label,
+        'hanja': dayOhaeng.hanja,
+      }),
     ),
   ];
 }
@@ -482,12 +489,15 @@ String complementNarrativeOf(OhaengBalance mineHas, OhaengBalance theirsHas) {
       theirsHas.missing.where((e) => mineHas[e] > 0).toList();
 
   final parts = <String>[
+    // 조사는 마지막 오행 이름의 받침을 본다(괄호 속 한자는 빼고 읽는다).
     if (filledForMe.isNotEmpty)
-      '상대가 당신에게 없는 ${_names(filledForMe)}'
-          '${josa(filledForMe.last.label, '을', '를')} 가지고 있습니다.',
+      tr('상대가 당신에게 없는 {names|을/를} 가지고 있습니다.', {
+        'names': _names(filledForMe),
+      }),
     if (filledForThem.isNotEmpty)
-      '반대로 상대에게 없는 ${_names(filledForThem)}'
-          '${josa(filledForThem.last.label, '은', '는')} 당신에게 있습니다.',
+      tr('반대로 상대에게 없는 {names|은/는} 당신에게 있습니다.', {
+        'names': _names(filledForThem),
+      }),
   ];
 
   return '${parts.join(' ')} $complementTailText';

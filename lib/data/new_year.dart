@@ -12,6 +12,7 @@ library;
 
 import 'dart:math' as math;
 
+import '../core/lang.dart';
 import '../core/seed.dart';
 import 'compatibility.dart';
 import 'content/new_year_text.dart';
@@ -33,11 +34,11 @@ Pillar monthPillarOf(int year, int month) =>
 
 /// 천간 오행으로 부르는 그해의 색. 예: 정미년 → 붉은 양.
 String yearColorOf(Ohaeng e) => switch (e) {
-  Ohaeng.wood => '푸른',
-  Ohaeng.fire => '붉은',
-  Ohaeng.earth => '누런',
-  Ohaeng.metal => '하얀',
-  Ohaeng.water => '검은',
+  Ohaeng.wood => tr('푸른'),
+  Ohaeng.fire => tr('붉은'),
+  Ohaeng.earth => tr('누런'),
+  Ohaeng.metal => tr('하얀'),
+  Ohaeng.water => tr('검은'),
 };
 
 /// 십신(十神). 내 일간에서 본 다른 천간의 자리.
@@ -53,10 +54,26 @@ enum TenGod {
   pyeonin('편인', '偏印', TenGodGroup.inseong),
   jeongin('정인', '正印', TenGodGroup.inseong);
 
-  const TenGod(this.label, this.hanja, this.group);
-  final String label;
+  const TenGod(this.koLabel, this.hanja, this.group);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
   final String hanja;
   final TenGodGroup group;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    TenGod.bigyeon => tr('비견'),
+    TenGod.geopjae => tr('겁재'),
+    TenGod.siksin => tr('식신'),
+    TenGod.sanggwan => tr('상관'),
+    TenGod.pyeonjae => tr('편재'),
+    TenGod.jeongjae => tr('정재'),
+    TenGod.pyeongwan => tr('편관'),
+    TenGod.jeonggwan => tr('정관'),
+    TenGod.pyeonin => tr('편인'),
+    TenGod.jeongin => tr('정인'),
+  };
 
   /// 음양이 같으면 앞의 것(비견·식신·편재·편관·편인), 다르면 뒤의 것.
   static TenGod of(Gan me, Gan other) {
@@ -107,8 +124,19 @@ enum TenGodGroup {
   gwanseong('관성'),
   inseong('인성');
 
-  const TenGodGroup(this.label);
-  final String label;
+  const TenGodGroup(this.koLabel);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    TenGodGroup.bigeop => tr('비겁'),
+    TenGodGroup.siksang => tr('식상'),
+    TenGodGroup.jaeseong => tr('재성'),
+    TenGodGroup.gwanseong => tr('관성'),
+    TenGodGroup.inseong => tr('인성'),
+  };
 }
 
 /// 삼재 — 띠마다 12년에 한 번 3년 동안 드는 민속의 액년.
@@ -117,9 +145,18 @@ enum Samjae {
   stay('눌삼재', -5),
   leave('날삼재', -2);
 
-  const Samjae(this.label, this.delta);
-  final String label;
+  const Samjae(this.koLabel, this.delta);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
   final int delta;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    Samjae.enter => tr('들삼재'),
+    Samjae.stay => tr('눌삼재'),
+    Samjae.leave => tr('날삼재'),
+  };
 
   /// 신자진생은 인묘진년, 해묘미생은 사오미년, 인오술생은 신유술년,
   /// 사유축생은 해자축년에 삼재가 든다.
@@ -204,11 +241,13 @@ class NewYearFortune {
   final Ohaeng luckyOhaeng;
 
   /// 예: '정미년'
-  String get yearName => '${pillar.label}년';
+  String get yearName => tr('{pillar}년', {'pillar': pillar.label});
 
   /// 예: '붉은 양의 해'
-  String get yearNick =>
-      '${yearColorOf(pillar.gan.ohaeng)} ${pillar.zhi.animal}의 해';
+  String get yearNick => tr('{color} {animal}의 해', {
+    'color': yearColorOf(pillar.gan.ohaeng),
+    'animal': pillar.zhi.animal,
+  });
 
   FortuneTier get tier => FortuneTier.of(total);
 
@@ -255,43 +294,57 @@ NewYearFortune newYearFortuneOf(Profile profile, int year) {
   final yearReading = '${pillar.gan.label}${yearOhaeng.label}';
   final year0 = '$yearReading(${pillar.gan.hanja}${yearOhaeng.hanja})';
   final animal = pillar.zhi.animal;
+  // 조사 자리는 괄호 속 한자를 빼고 앞 이름의 받침을 본다.
   final factors = [
     CompatFactor(
-      label: '올해 천간 · ${god.label}',
+      label: tr('올해 천간 · {god}', {'god': god.label}),
       delta: god.delta,
-      text:
-          '$year0${josa(yearReading, '은', '는')} 내 일간 '
-          '${me.label}${me.ohaeng.label}에게 ${god.label}(${god.hanja})'
-          '${josa(god.label, '이에요', '예요')}. ${tenGodText[god]!.short}',
+      text: tr('{year|은/는} 내 일간 {me}에게 {god|이에요/예요}. {short}', {
+        'year': year0,
+        'me': '${me.label}${me.ohaeng.label}',
+        'god': '${god.label}(${god.hanja})',
+        'short': tenGodText[god]!.short,
+      }),
     ),
     CompatFactor(
-      label: '올해 지지 · ${bond == null ? '본명년' : _bondLabel(bond)}',
+      label: bond == null
+          ? tr('올해 지지 · 본명년')
+          : tr('올해 지지 · {bond}', {'bond': _bondLabel(bond)}),
       delta: bond == null ? 0 : _bondDelta(bond),
       text: bond == null
-          ? '올해는 내 띠인 $animal띠의 해예요. $yearSameAnimalText'
-          : '$animal띠 해와 내 ${chart.animal}띠는 ${_bondLabel(bond)}'
-                '${josa(_bondLabel(bond), '이에요', '예요')}. '
-                '${yearBondText[bond]!}',
+          ? tr('올해는 내 띠인 {animal}띠의 해예요. {text}', {
+              'animal': animal,
+              'text': yearSameAnimalText,
+            })
+          : tr('{animal}띠 해와 내 {mine}띠는 {bond|이에요/예요}. {text}', {
+              'animal': animal,
+              'mine': chart.animal,
+              'bond': _bondLabel(bond),
+              'text': yearBondText[bond]!,
+            }),
     ),
     if (fills)
       CompatFactor(
-        label: '부족한 오행',
+        label: tr('부족한 오행'),
         delta: 4,
-        text:
-            '내 사주에 없는 ${yearOhaeng.label}(${yearOhaeng.hanja}) 기운이 '
-            '올해 들어와 빈자리를 채워요.',
+        text: tr(
+          '내 사주에 없는 {ohaeng}({hanja}) 기운이 올해 들어와 빈자리를 채워요.',
+          {'ohaeng': yearOhaeng.label, 'hanja': yearOhaeng.hanja},
+        ),
       )
     else if (floods)
       CompatFactor(
-        label: '넘치는 오행',
+        label: tr('넘치는 오행'),
         delta: -2,
-        text:
-            '이미 많은 ${yearOhaeng.label}(${yearOhaeng.hanja}) 기운이 더해져요. '
-            '과하면 지치기 쉬우니 속도를 조절하세요.',
+        text: tr(
+          '이미 많은 {ohaeng}({hanja}) 기운이 더해져요. '
+          '과하면 지치기 쉬우니 속도를 조절하세요.',
+          {'ohaeng': yearOhaeng.label, 'hanja': yearOhaeng.hanja},
+        ),
       ),
     if (samjae != null)
       CompatFactor(
-        label: '삼재 · ${samjae.label}',
+        label: tr('삼재 · {samjae}', {'samjae': samjae.label}),
         delta: samjae.delta,
         text: samjaeText[samjae]!,
       ),
@@ -383,11 +436,11 @@ MonthFortune _month(
 }
 
 String _bondLabel(ZhiBond b) => switch (b) {
-  ZhiBond.samhap => '삼합',
-  ZhiBond.yukhap => '육합',
-  ZhiBond.chung => '충',
-  ZhiBond.wonjin => '원진',
-  ZhiBond.none => '평범한 관계',
+  ZhiBond.samhap => tr('삼합'),
+  ZhiBond.yukhap => tr('육합'),
+  ZhiBond.chung => tr('충'),
+  ZhiBond.wonjin => tr('원진'),
+  ZhiBond.none => tr('평범한 관계'),
 };
 
 /// 궁합보다 폭을 줄인다. 한 해는 두 사람 관계보다 많은 것이 섞인다.
@@ -404,33 +457,33 @@ int _bondDelta(ZhiBond b) => switch (b) {
   Ohaeng e,
 ) => switch (e) {
   Ohaeng.wood => (
-    color: '초록',
+    color: tr('초록'),
     swatch: 0xFF6FAE7B,
-    direction: '동쪽',
+    direction: tr('동쪽'),
     numbers: '3 · 8',
   ),
   Ohaeng.fire => (
-    color: '빨강',
+    color: tr('빨강'),
     swatch: 0xFFD9695F,
-    direction: '남쪽',
+    direction: tr('남쪽'),
     numbers: '2 · 7',
   ),
   Ohaeng.earth => (
-    color: '노랑',
+    color: tr('노랑'),
     swatch: 0xFFE3C26B,
-    direction: '중앙',
+    direction: tr('중앙'),
     numbers: '5 · 10',
   ),
   Ohaeng.metal => (
-    color: '흰색',
+    color: tr('흰색'),
     swatch: 0xFFEDEDF2,
-    direction: '서쪽',
+    direction: tr('서쪽'),
     numbers: '4 · 9',
   ),
   Ohaeng.water => (
-    color: '남색',
+    color: tr('남색'),
     swatch: 0xFF4F6FB8,
-    direction: '북쪽',
+    direction: tr('북쪽'),
     numbers: '1 · 6',
   ),
 };

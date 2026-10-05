@@ -9,6 +9,7 @@
 /// "왜 오늘 이 점수인지"를 화면에 그대로 적을 수 있다.
 library;
 
+import '../core/lang.dart';
 import 'saju.dart';
 
 /// 서양 별자리 12개.
@@ -29,9 +30,26 @@ enum StarSign {
   aquarius('물병자리', '♒', StarElement.air, 120, 218),
   pisces('물고기자리', '♓', StarElement.water, 219, 321);
 
-  const StarSign(this.label, this.symbol, this.element, this.from, this.to);
+  const StarSign(this.koLabel, this.symbol, this.element, this.from, this.to);
 
-  final String label;
+  /// 한국어 원문 이름. 정렬·비교에는 이것을 쓴다.
+  final String koLabel;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    StarSign.aries => tr('양자리'),
+    StarSign.taurus => tr('황소자리'),
+    StarSign.gemini => tr('쌍둥이자리'),
+    StarSign.cancer => tr('게자리'),
+    StarSign.leo => tr('사자자리'),
+    StarSign.virgo => tr('처녀자리'),
+    StarSign.libra => tr('천칭자리'),
+    StarSign.scorpio => tr('전갈자리'),
+    StarSign.sagittarius => tr('사수자리'),
+    StarSign.capricorn => tr('염소자리'),
+    StarSign.aquarius => tr('물병자리'),
+    StarSign.pisces => tr('물고기자리'),
+  };
 
   /// 천문 기호. 이모지보다 이 기호가 별자리답고 다크 테마에서 깔끔하다.
   final String symbol;
@@ -42,8 +60,12 @@ enum StarSign {
   final int to;
 
   /// 예: '3월 22일 ~ 4월 19일'
-  String get range =>
-      '${from ~/ 100}월 ${from % 100}일 ~ ${to ~/ 100}월 ${to % 100}일';
+  String get range => tr('{fromMonth}월 {fromDay}일 ~ {toMonth}월 {toDay}일', {
+    'fromMonth': from ~/ 100,
+    'fromDay': from % 100,
+    'toMonth': to ~/ 100,
+    'toDay': to % 100,
+  });
 
   static StarSign of(DateTime birth) {
     final md = birth.month * 100 + birth.day;
@@ -63,8 +85,18 @@ enum StarElement {
   air('공기', Ohaeng.wood),
   water('물', Ohaeng.water);
 
-  const StarElement(this.label, this.ohaeng);
-  final String label;
+  const StarElement(this.koLabel, this.ohaeng);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    StarElement.fire => tr('불'),
+    StarElement.earth => tr('흙'),
+    StarElement.air => tr('공기'),
+    StarElement.water => tr('물'),
+  };
 
   /// 견줄 때 쓰는 오행. 공기는 퍼져 나가는 성질이라 목(木)에 붙였다.
   final Ohaeng ohaeng;

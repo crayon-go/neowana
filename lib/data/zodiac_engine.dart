@@ -13,6 +13,7 @@ library;
 import 'dart:math' as math;
 
 import '../core/day_key.dart';
+import '../core/lang.dart';
 import '../core/seed.dart';
 import 'compatibility.dart';
 import 'content/compat_text.dart';
@@ -26,8 +27,16 @@ enum SignKind {
   animal('띠'),
   star('별자리');
 
-  const SignKind(this.label);
-  final String label;
+  const SignKind(this.koLabel);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    SignKind.animal => tr('띠'),
+    SignKind.star => tr('별자리'),
+  };
 }
 
 /// 기준점. 궁합(`compatBaseScore` 58)보다 높게 잡았다.
@@ -118,15 +127,13 @@ int _ohaengDelta(Ohaeng mine, Ohaeng day) {
 }
 
 String _ohaengPhrase(Ohaeng mine, Ohaeng day) {
-  final d = '${day.label}(${day.hanja})';
-  final wa = josa(day.label, '과', '와');
-  final ga = josa(day.label, '이', '가');
-  final eul = josa(day.label, '을', '를');
-  if (mine == day) return '일간 $d$wa 같은 기운';
-  if (generates(day, mine)) return '일간 $d$ga 나를 살려주는 자리';
-  if (generates(mine, day)) return '내 기운을 일간 $d에 내주는 자리';
-  if (controls(mine, day)) return '내가 일간 $d$eul 누르는 자리';
-  return '일간 $d$ga 나를 누르는 자리';
+  // 조사는 괄호 속 한자를 빼고 앞 이름(예: '목')의 받침을 본다.
+  final d = {'day': '${day.label}(${day.hanja})'};
+  if (mine == day) return tr('일간 {day|과/와} 같은 기운', d);
+  if (generates(day, mine)) return tr('일간 {day|이/가} 나를 살려주는 자리', d);
+  if (generates(mine, day)) return tr('내 기운을 일간 {day}에 내주는 자리', d);
+  if (controls(mine, day)) return tr('내가 일간 {day|을/를} 누르는 자리', d);
+  return tr('일간 {day|이/가} 나를 누르는 자리', d);
 }
 
 /// ±5. 이 폭은 위 가감치와 묶여 있다 — 넓히면 **삼합인 띠가 원진인 띠보다
@@ -184,7 +191,7 @@ SignBoard _animalBoard(DateTime date) {
   };
 
   final pick = _Picker();
-  final signs = <SignFortune>[];
+  final signs = <(String, SignFortune)>[];
   for (final zhi in Zhi.values) {
     final score = scores[zhi]!;
     final rng = Seed.keyedRng('zodiac|animal|${zhi.name}|${dayKey(date)}|text');
@@ -200,8 +207,9 @@ SignBoard _animalBoard(DateTime date) {
         return byScore != 0 ? byScore : a.index.compareTo(b.index);
       });
 
-    signs.add(SignFortune(
-      label: '${zhi.animal}띠',
+    // 동점 정렬은 언어와 상관없이 한국어 원문 이름으로 한다.
+    signs.add(('${zhi.koAnimal}띠', SignFortune(
+      label: tr('{animal}띠', {'animal': zhi.animal}),
       symbol: zodiacAnimalEmoji[zhi]!,
       score: score,
       headline: pick.pick(rng, 'headline|${tier.name}', signHeadlines[tier]!),
@@ -211,19 +219,22 @@ SignBoard _animalBoard(DateTime date) {
         pick.pick(rng, 'tip|${tier.name}', signTip[tier]!),
       ].join(' '),
       advice: pick.pick(rng, 'advice', signAdvice),
-      basis: '오늘 일진 ${day.label}(${day.hanja}) · '
-          '${_bondPhrase(bond, day.zhi)} · '
-          '${_ohaengPhrase(zhi.ohaeng, day.gan.ohaeng)}',
-      matchLabel: '${match.first.animal}띠',
+      basis: tr('오늘 일진 {pillar}({hanja}) · {bond} · {ohaeng}', {
+        'pillar': day.label,
+        'hanja': day.hanja,
+        'bond': _bondPhrase(bond, day.zhi),
+        'ohaeng': _ohaengPhrase(zhi.ohaeng, day.gan.ohaeng),
+      }),
+      matchLabel: tr('{animal}띠', {'animal': match.first.animal}),
       subtitle: animalYears(zhi, now: date.year).join(' · '),
-    ));
+    )));
   }
 
   return SignBoard(
     kind: SignKind.animal,
     date: date,
     dayPillar: day,
-    signs: signs..sort(_byScore),
+    signs: _ranked(signs),
   );
 }
 
@@ -234,7 +245,7 @@ SignBoard _starBoard(DateTime date) {
   };
 
   final pick = _Picker();
-  final signs = <SignFortune>[];
+  final signs = <(String, SignFortune)>[];
   for (final sign in StarSign.values) {
     final score = scores[sign]!;
     final rng = Seed.keyedRng('zodiac|star|${sign.name}|${dayKey(date)}|text');
@@ -250,7 +261,7 @@ SignBoard _starBoard(DateTime date) {
         return byScore != 0 ? byScore : a.index.compareTo(b.index);
       });
 
-    signs.add(SignFortune(
+    signs.add((sign.koLabel, SignFortune(
       label: sign.label,
       symbol: sign.symbol,
       score: score,
@@ -261,33 +272,43 @@ SignBoard _starBoard(DateTime date) {
         pick.pick(rng, 'tip|${tier.name}', signTip[tier]!),
       ].join(' '),
       advice: pick.pick(rng, 'advice', signAdvice),
-      basis: '오늘 일진 ${day.label}(${day.hanja}) · '
-          '${sign.element.label} 기운 · '
-          '${_ohaengPhrase(sign.element.ohaeng, day.gan.ohaeng)}',
+      basis: tr('오늘 일진 {pillar}({hanja}) · {element} 기운 · {ohaeng}', {
+        'pillar': day.label,
+        'hanja': day.hanja,
+        'element': sign.element.label,
+        'ohaeng': _ohaengPhrase(sign.element.ohaeng, day.gan.ohaeng),
+      }),
       matchLabel: match.first.label,
       subtitle: sign.range,
-    ));
+    )));
   }
 
   return SignBoard(
     kind: SignKind.star,
     date: date,
     dayPillar: day,
-    signs: signs..sort(_byScore),
+    signs: _ranked(signs),
   );
 }
 
 /// 점수 내림차순. 동점이면 원래 순서를 지킨다(`sort`는 안정 정렬이 아니므로
 /// 이름으로 한 번 더 갈라 준다 — 그래야 같은 날 순위가 항상 같다).
-int _byScore(SignFortune a, SignFortune b) {
-  final byScore = b.score.compareTo(a.score);
-  return byScore != 0 ? byScore : a.label.compareTo(b.label);
+/// 이름은 한국어 원문으로 비교한다. 화면 언어에 따라 순위가 바뀌면 안 된다.
+List<SignFortune> _ranked(List<(String, SignFortune)> signs) {
+  signs.sort((a, b) {
+    final byScore = b.$2.score.compareTo(a.$2.score);
+    return byScore != 0 ? byScore : a.$1.compareTo(b.$1);
+  });
+  return [for (final (_, sign) in signs) sign];
 }
 
 /// 일지와의 관계 한 마디. 같은 띠는 어느 조합에도 들지 않아 `none`이 된다.
 String _bondPhrase(ZhiBond bond, Zhi dayZhi) => switch (bond) {
-      ZhiBond.none => '${dayZhi.animal}띠와 무난한 자리',
-      _ => '${dayZhi.animal}띠와 ${zhiBondLabel[bond]}',
+      ZhiBond.none => tr('{animal}띠와 무난한 자리', {'animal': dayZhi.animal}),
+      _ => tr('{animal}띠와 {bond}', {
+        'animal': dayZhi.animal,
+        'bond': zhiBondLabel[bond],
+      }),
     };
 
 /// 내 띠·별자리. `Profile.zodiacAnimal`/`starSign`이 내는 문자열과 **같은

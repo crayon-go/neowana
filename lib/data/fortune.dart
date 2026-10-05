@@ -1,3 +1,4 @@
+import '../core/lang.dart';
 import 'content/detail_text.dart';
 import 'content/lucky_pool.dart';
 
@@ -51,9 +52,19 @@ enum CategoryKind {
   work('직장·학업운', '📈'),
   health('건강운', '🌿');
 
-  const CategoryKind(this.label, this.emoji);
-  final String label;
+  const CategoryKind(this.koLabel, this.emoji);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
   final String emoji;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    CategoryKind.love => tr('애정운'),
+    CategoryKind.money => tr('금전운'),
+    CategoryKind.work => tr('직장·학업운'),
+    CategoryKind.health => tr('건강운'),
+  };
 }
 
 class LuckySet {

@@ -12,13 +12,22 @@ library;
 
 import '../core/daily_notice.dart';
 import '../core/day_key.dart';
+import '../core/lang.dart';
 import 'fortune_engine.dart';
 import 'profile.dart';
 import 'relation_role.dart';
 import 'saju.dart';
 import 'saju_card.dart';
 
-const weekdayNames = ['월', '화', '수', '목', '금', '토', '일'];
+List<String> get weekdayNames => [
+  tr('월'),
+  tr('화'),
+  tr('수'),
+  tr('목'),
+  tr('금'),
+  tr('토'),
+  tr('일'),
+];
 
 /// [date]가 든 주의 월요일.
 DateTime weekStartOf(DateTime date) =>
@@ -31,10 +40,14 @@ Pillar dayPillarOf(DateTime date) =>
 /// 예: '10월 5일 ~ 11일', 달이 바뀌면 '9월 28일 ~ 10월 4일'
 String weekRangeLabel(DateTime start) {
   final end = DateTime(start.year, start.month, start.day + 6);
-  final tail = end.month == start.month
-      ? '${end.day}일'
-      : '${end.month}월 ${end.day}일';
-  return '${start.month}월 ${start.day}일 ~ $tail';
+  final from = {'month': start.month, 'day': start.day};
+  return end.month == start.month
+      ? tr('{month}월 {day}일 ~ {endDay}일', {...from, 'endDay': end.day})
+      : tr('{month}월 {day}일 ~ {endMonth}월 {endDay}일', {
+          ...from,
+          'endMonth': end.month,
+          'endDay': end.day,
+        });
 }
 
 class WeeklyPerson {
@@ -58,11 +71,13 @@ class WeeklyPerson {
 
   /// 이름을 안 정한 회원이 실제로 있다 — 인연 화면과 같은 말로 채운다.
   String get name =>
-      person.name.trim().isEmpty ? '이름 미설정' : person.name.trim();
+      person.name.trim().isEmpty ? tr('이름 미설정') : person.name.trim();
 
   /// 문장에 넣는 호칭. 예: '지수님', 이름이 없으면 '이름 미설정 인연'.
   String get called =>
-      person.name.trim().isEmpty ? '이름 미설정 인연' : '${person.name.trim()}님';
+      person.name.trim().isEmpty
+          ? tr('이름 미설정 인연')
+          : tr('{name}님', {'name': person.name.trim()});
 
   /// 지난주보다 오른 점수.
   int get delta => average - lastAverage;

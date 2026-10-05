@@ -1,4 +1,5 @@
 import '../core/day_key.dart';
+import '../core/lang.dart';
 
 /// 어제 운세가 맞았는지에 대한 사용자의 답.
 ///
@@ -9,9 +10,17 @@ enum Hit {
   so('비슷했어요', 0.5),
   no('아니에요', 0.0);
 
-  const Hit(this.label, this.weight);
+  const Hit(this.koLabel, this.weight);
 
-  final String label;
+  /// 한국어 원문 이름. 저장은 [name]으로 한다.
+  final String koLabel;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    Hit.yes => tr('맞았어요'),
+    Hit.so => tr('비슷했어요'),
+    Hit.no => tr('아니에요'),
+  };
 
   /// 적중률 계산에서 이 답이 갖는 값.
   final double weight;

@@ -23,7 +23,7 @@ library;
 
 import 'package:lunar/lunar.dart' as lc;
 
-import '../core/lang.dart' show josaOf;
+import '../core/lang.dart' show josaOf, tr;
 
 import 'profile.dart';
 
@@ -35,9 +35,20 @@ enum Ohaeng {
   metal('금', '金'),
   water('수', '水');
 
-  const Ohaeng(this.label, this.hanja);
-  final String label;
+  const Ohaeng(this.koLabel, this.hanja);
+
+  /// 한국어 원문 이름. 시드·저장·비교에는 이것을 쓴다.
+  final String koLabel;
   final String hanja;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    Ohaeng.wood => tr('목'),
+    Ohaeng.fire => tr('화'),
+    Ohaeng.earth => tr('토'),
+    Ohaeng.metal => tr('금'),
+    Ohaeng.water => tr('수'),
+  };
 }
 
 /// 받침 유무에 따라 조사를 고른다. 오행 이름(목·금 / 화·토·수)처럼 받침이 섞인
@@ -58,11 +69,27 @@ enum Gan {
   im('임', '壬', Ohaeng.water, true),
   gye('계', '癸', Ohaeng.water, false);
 
-  const Gan(this.label, this.hanja, this.ohaeng, this.yang);
-  final String label;
+  const Gan(this.koLabel, this.hanja, this.ohaeng, this.yang);
+
+  /// 한국어 원문 이름. 시드·저장·비교에는 이것을 쓴다.
+  final String koLabel;
   final String hanja;
   final Ohaeng ohaeng;
   final bool yang;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    Gan.gap => tr('갑'),
+    Gan.eul => tr('을'),
+    Gan.byeong => tr('병'),
+    Gan.jeong => tr('정'),
+    Gan.mu => tr('무'),
+    Gan.gi => tr('기'),
+    Gan.gyeong => tr('경'),
+    Gan.sin => tr('신'),
+    Gan.im => tr('임'),
+    Gan.gye => tr('계'),
+  };
 
   static Gan ofHanja(String h) => values.firstWhere((g) => g.hanja == h);
 }
@@ -82,13 +109,47 @@ enum Zhi {
   sul('술', '戌', Ohaeng.earth, '개'),
   hae('해', '亥', Ohaeng.water, '돼지');
 
-  const Zhi(this.label, this.hanja, this.ohaeng, this.animal);
-  final String label;
+  const Zhi(this.koLabel, this.hanja, this.ohaeng, this.koAnimal);
+
+  /// 한국어 원문 이름. 시드·저장·비교에는 이것을 쓴다.
+  final String koLabel;
   final String hanja;
   final Ohaeng ohaeng;
 
-  /// 띠. 연지에서만 의미가 있다.
-  final String animal;
+  /// 띠의 한국어 원문. 연지에서만 의미가 있다.
+  final String koAnimal;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    Zhi.ja => tr('자'),
+    Zhi.chuk => tr('축'),
+    Zhi.inn => tr('인'),
+    Zhi.myo => tr('묘'),
+    Zhi.jin => tr('진'),
+    Zhi.sa => tr('사'),
+    Zhi.oh => tr('오'),
+    Zhi.mi => tr('미'),
+    Zhi.sin => tr('신'),
+    Zhi.yu => tr('유'),
+    Zhi.sul => tr('술'),
+    Zhi.hae => tr('해'),
+  };
+
+  /// 띠(지금 언어). 연지에서만 의미가 있다.
+  String get animal => switch (this) {
+    Zhi.ja => tr('쥐'),
+    Zhi.chuk => tr('소'),
+    Zhi.inn => tr('호랑이'),
+    Zhi.myo => tr('토끼'),
+    Zhi.jin => tr('용'),
+    Zhi.sa => tr('뱀'),
+    Zhi.oh => tr('말'),
+    Zhi.mi => tr('양'),
+    Zhi.sin => tr('원숭이'),
+    Zhi.yu => tr('닭'),
+    Zhi.sul => tr('개'),
+    Zhi.hae => tr('돼지'),
+  };
 
   static Zhi ofHanja(String h) => values.firstWhere((z) => z.hanja == h);
 }
@@ -182,15 +243,21 @@ class SajuChart {
   String get shiftLabel {
     final h = solarShift ~/ 60;
     final m = solarShift % 60;
-    return [if (h > 0) '$h시간', if (m > 0) '$m분'].join(' ');
+    if (h > 0 && m > 0) return tr('{h}시간 {m}분', {'h': h, 'm': m});
+    if (h > 0) return tr('{h}시간', {'h': h});
+    if (m > 0) return tr('{m}분', {'m': m});
+    return '';
   }
 
   /// 일주가 다음 날로 넘어가는 출생을 한 줄로 밝힌다. 해당하지 않으면 null.
   String? get lateNightNote {
     if (!lateNightHour) return null;
     return solarShift == 0
-        ? '밤 11시대(자시) 출생은 다음 날 일주로 계산해요.'
-        : '태어난 시각을 $shiftLabel 당기면 밤 11시대(자시)라 다음 날 일주로 계산해요.';
+        ? tr('밤 11시대(자시) 출생은 다음 날 일주로 계산해요.')
+        : tr(
+            '태어난 시각을 {shift} 당기면 밤 11시대(자시)라 다음 날 일주로 계산해요.',
+            {'shift': shiftLabel},
+          );
   }
 
   final bool hourKnown;

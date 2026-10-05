@@ -378,7 +378,7 @@ class _ReasonSection extends StatelessWidget {
                 const SizedBox(height: Sp.xs),
                 _TierScale(current: FortuneTier.of(fortune.total)),
                 const SizedBox(height: Sp.lg),
-                const ScoreLimits(lines: fortuneScoreLimits),
+                ScoreLimits(lines: fortuneScoreLimits),
                 const SizedBox(height: Sp.md),
                 Footnote(keepWords(tr("타고난 사주 풀이는 '내 사주'에서 따로 볼 수 있어요. "
                     '운세는 재미로 보는 창작 콘텐츠예요.'))),

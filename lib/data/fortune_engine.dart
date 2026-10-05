@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import '../core/lang.dart';
 import '../core/seed.dart';
 import 'content/copy_pool.dart';
 import 'content/detail_text.dart';
@@ -71,46 +72,46 @@ class FortuneEngine {
 
   /// 홈 화면 맨 위에 한 줄로 뜨는 제목. 사용자가 가장 먼저·가장 자주 보는
   /// 문장이라 반복이 제일 빨리 눈에 띈다. 등급마다 8개씩 둔다.
-  static const _headlines = {
+  static Map<FortuneTier, List<String>> get _headlines => {
     FortuneTier.great: [
-      '흐름을 타는 날',
-      '기다린 만큼 열리는 날',
-      '무엇을 해도 순조로운 날',
-      '먼저 움직이면 얻는 날',
-      '문이 열리는 날',
-      '망설임을 버려도 되는 날',
-      '판단이 선명한 날',
-      '주변이 도와주는 날',
+      tr('흐름을 타는 날'),
+      tr('기다린 만큼 열리는 날'),
+      tr('무엇을 해도 순조로운 날'),
+      tr('먼저 움직이면 얻는 날'),
+      tr('문이 열리는 날'),
+      tr('망설임을 버려도 되는 날'),
+      tr('판단이 선명한 날'),
+      tr('주변이 도와주는 날'),
     ],
     FortuneTier.good: [
-      '차곡차곡 쌓이는 날',
-      '무리 없이 흘러가는 날',
-      '노력이 정직하게 돌아오는 날',
-      '한 걸음 나아가는 날',
-      '조용히 좋은 날',
-      '기본만 해도 되는 날',
-      '마음이 가벼운 날',
-      '작은 성취가 있는 날',
+      tr('차곡차곡 쌓이는 날'),
+      tr('무리 없이 흘러가는 날'),
+      tr('노력이 정직하게 돌아오는 날'),
+      tr('한 걸음 나아가는 날'),
+      tr('조용히 좋은 날'),
+      tr('기본만 해도 되는 날'),
+      tr('마음이 가벼운 날'),
+      tr('작은 성취가 있는 날'),
     ],
     FortuneTier.fair: [
-      '한 박자 쉬어가는 날',
-      '방향을 점검하는 날',
-      '조용히 정리되는 날',
-      '속도를 줄여야 하는 날',
-      '욕심을 덜어내는 날',
-      '무리하지 않아야 하는 날',
-      '기대치를 낮추는 날',
-      '흐름을 기다리는 날',
+      tr('한 박자 쉬어가는 날'),
+      tr('방향을 점검하는 날'),
+      tr('조용히 정리되는 날'),
+      tr('속도를 줄여야 하는 날'),
+      tr('욕심을 덜어내는 날'),
+      tr('무리하지 않아야 하는 날'),
+      tr('기대치를 낮추는 날'),
+      tr('흐름을 기다리는 날'),
     ],
     FortuneTier.caution: [
-      '지키는 것이 이기는 날',
-      '한 번 더 확인해야 하는 날',
-      '서두르면 손해 보는 날',
-      '일찍 마무리하면 좋은 날',
-      '말을 아껴야 하는 날',
-      '결정을 미루는 날',
-      '몸을 먼저 챙기는 날',
-      '벌이지 않는 것이 이기는 날',
+      tr('지키는 것이 이기는 날'),
+      tr('한 번 더 확인해야 하는 날'),
+      tr('서두르면 손해 보는 날'),
+      tr('일찍 마무리하면 좋은 날'),
+      tr('말을 아껴야 하는 날'),
+      tr('결정을 미루는 날'),
+      tr('몸을 먼저 챙기는 날'),
+      tr('벌이지 않는 것이 이기는 날'),
     ],
   };
 
@@ -148,17 +149,39 @@ class FortuneEngine {
     // 점수만 읽어 주면 뻔하다. 가장 높은·낮은 분야에 "이를테면" 장면을 붙여
     // 오늘 실제로 어떤 순간이 올지 그려지게 한다.
     final sceneRng = _rng(profile, date, 'scene');
+    final who = {
+      'animal': profile.zodiacAnimal,
+      'star': profile.starSign,
+      'tier': totalTier.label,
+    };
     final deepDive = [
-      '${profile.zodiacAnimal}띠 ${profile.starSign}'
-          '${saju == null ? '' : ' ${saju.label} 생'}에게 '
-          '오늘은 ${totalTier.label}의 기운이 흐릅니다.',
+      saju == null
+          ? tr('{animal}띠 {star}에게 오늘은 {tier}의 기운이 흐릅니다.', who)
+          : tr('{animal}띠 {star} {hour} 생에게 오늘은 {tier}의 기운이 흐릅니다.', {
+              ...who,
+              'hour': saju.label,
+            }),
       if (best.score == worst.score)
-        '${categories.map((c) => c.kind.label).join(' · ')}의 점수가 모두 ${best.score}점으로 같아요.'
+        tr('{kinds}의 점수가 모두 {score}점으로 같아요.', {
+          'kinds': categories.map((c) => c.kind.label).join(' · '),
+          'score': best.score,
+        })
       else ...[
-        '네 분야 중 ${best.kind.label}이 ${best.score}점으로 가장 높아요.',
-        '이를테면 ${sceneRng.pick(categoryScenes[best.kind]![DetailMood.bright]!)}',
-        '${worst.kind.label}은 ${worst.score}점으로 상대적으로 낮아요.',
-        '${sceneRng.pick(categoryScenes[worst.kind]![DetailMood.watch]!)} 이 분야를 조금 더 세심하게 챙겨보세요.',
+        // 분야 이름이 전부 '운'으로 끝나 받침이 있으므로 조사는 고정이다.
+        tr('네 분야 중 {kind}이 {score}점으로 가장 높아요.', {
+          'kind': best.kind.label,
+          'score': best.score,
+        }),
+        tr('이를테면 {scene}', {
+          'scene': sceneRng.pick(categoryScenes[best.kind]![DetailMood.bright]!),
+        }),
+        tr('{kind}은 {score}점으로 상대적으로 낮아요.', {
+          'kind': worst.kind.label,
+          'score': worst.score,
+        }),
+        tr('{scene} 이 분야를 조금 더 세심하게 챙겨보세요.', {
+          'scene': sceneRng.pick(categoryScenes[worst.kind]![DetailMood.watch]!),
+        }),
       ],
       _closing(totalTier, rng),
     ].join(' ');
@@ -245,52 +268,52 @@ class FortuneEngine {
 
   static DetailMood _mood(int score) => _moodOf(FortuneTier.of(score));
 
-  static const _cautions = [
-    '급하게 답장한 메시지',
-    '확인 없이 누른 결제',
-    '피곤할 때 꺼낸 진심',
-    '남과 비교하는 마음',
-    '오늘 안에 끝내겠다는 무리한 약속',
-    '술자리에서의 약속',
-    '읽지 않고 서명한 서류',
-    '괜찮다는 말로 삼킨 감정',
-    '검토 없이 보낸 메일',
-    '기분으로 정한 우선순위',
-    '거절하지 못해 늘린 일정',
-    '확인하지 않은 약속 시간',
-    '한 번 더 볼 걸 그랬던 숫자',
-    '잠을 줄여 만든 시간',
+  static List<String> get _cautions => [
+    tr('급하게 답장한 메시지'),
+    tr('확인 없이 누른 결제'),
+    tr('피곤할 때 꺼낸 진심'),
+    tr('남과 비교하는 마음'),
+    tr('오늘 안에 끝내겠다는 무리한 약속'),
+    tr('술자리에서의 약속'),
+    tr('읽지 않고 서명한 서류'),
+    tr('괜찮다는 말로 삼킨 감정'),
+    tr('검토 없이 보낸 메일'),
+    tr('기분으로 정한 우선순위'),
+    tr('거절하지 못해 늘린 일정'),
+    tr('확인하지 않은 약속 시간'),
+    tr('한 번 더 볼 걸 그랬던 숫자'),
+    tr('잠을 줄여 만든 시간'),
   ];
 
   String _closing(FortuneTier tier, math.Random rng) {
-    const closings = {
+    final closings = {
       FortuneTier.great: [
-        '전체적으로 밀어붙여도 좋은 하루입니다.',
-        '오늘 시작한 일은 오래 이어질 가능성이 큽니다.',
-        '망설였던 것을 오늘 꺼내면 대개 잘 됩니다.',
-        '흐름이 좋을 때 남긴 기록은 다음에 도움이 됩니다.',
-        '먼저 움직이는 쪽이 오늘의 몫을 가져갑니다.',
+        tr('전체적으로 밀어붙여도 좋은 하루입니다.'),
+        tr('오늘 시작한 일은 오래 이어질 가능성이 큽니다.'),
+        tr('망설였던 것을 오늘 꺼내면 대개 잘 됩니다.'),
+        tr('흐름이 좋을 때 남긴 기록은 다음에 도움이 됩니다.'),
+        tr('먼저 움직이는 쪽이 오늘의 몫을 가져갑니다.'),
       ],
       FortuneTier.good: [
-        '무리하지 않는 선에서 꾸준히 가면 충분합니다.',
-        '큰 욕심 없이 하나만 챙기면 만족스러운 하루가 됩니다.',
-        '기본을 지키는 것만으로 충분한 하루입니다.',
-        '어제보다 한 걸음이면 오늘은 성공입니다.',
-        '주변의 도움을 받기 어렵지 않은 날입니다.',
+        tr('무리하지 않는 선에서 꾸준히 가면 충분합니다.'),
+        tr('큰 욕심 없이 하나만 챙기면 만족스러운 하루가 됩니다.'),
+        tr('기본을 지키는 것만으로 충분한 하루입니다.'),
+        tr('어제보다 한 걸음이면 오늘은 성공입니다.'),
+        tr('주변의 도움을 받기 어렵지 않은 날입니다.'),
       ],
       FortuneTier.fair: [
-        '오늘은 확장보다 정리에 힘을 쓰는 편이 낫습니다.',
-        '결정을 미루는 것도 하나의 전략입니다.',
-        '기대를 조금 낮추면 하루가 훨씬 가벼워집니다.',
-        '속도를 줄이는 것이 뒤처지는 것은 아닙니다.',
-        '한 가지만 끝내도 충분한 날로 두세요.',
+        tr('오늘은 확장보다 정리에 힘을 쓰는 편이 낫습니다.'),
+        tr('결정을 미루는 것도 하나의 전략입니다.'),
+        tr('기대를 조금 낮추면 하루가 훨씬 가벼워집니다.'),
+        tr('속도를 줄이는 것이 뒤처지는 것은 아닙니다.'),
+        tr('한 가지만 끝내도 충분한 날로 두세요.'),
       ],
       FortuneTier.caution: [
-        '오늘의 목표는 성취가 아니라 무사히 마치는 것입니다.',
-        '기운이 약할 때는 새로 벌이지 않는 것이 최선입니다.',
-        '지키는 데 힘을 쓰면 손해가 남지 않습니다.',
-        '오늘 참은 말이 내일의 여유가 됩니다.',
-        '일찍 마무리하고 쉬는 것이 가장 이득입니다.',
+        tr('오늘의 목표는 성취가 아니라 무사히 마치는 것입니다.'),
+        tr('기운이 약할 때는 새로 벌이지 않는 것이 최선입니다.'),
+        tr('지키는 데 힘을 쓰면 손해가 남지 않습니다.'),
+        tr('오늘 참은 말이 내일의 여유가 됩니다.'),
+        tr('일찍 마무리하고 쉬는 것이 가장 이득입니다.'),
       ],
     };
     return rng.pick(closings[tier]!);

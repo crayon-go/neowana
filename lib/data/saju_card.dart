@@ -7,6 +7,7 @@
 /// "이 값이 남에게 보여도 되는가"를 먼저 물어야 한다.
 library;
 
+import '../core/lang.dart';
 import 'profile.dart';
 import 'saju.dart';
 
@@ -72,12 +73,12 @@ class SajuCard {
         elements is! List ||
         elements.length != 5 ||
         elements.any((e) => e is! int || e < 0 || e > 8)) {
-      throw const FormatException('사주 요약 정보를 확인할 수 없어요.');
+      throw FormatException(tr('사주 요약 정보를 확인할 수 없어요.'));
     }
     final counts = elements.cast<int>();
     final total = counts.fold(0, (sum, count) => sum + count);
     if (total != 6 && total != 8) {
-      throw const FormatException('사주 요약의 오행 분포를 확인할 수 없어요.');
+      throw FormatException(tr('사주 요약의 오행 분포를 확인할 수 없어요.'));
     }
     return SajuCard(
         name: name,

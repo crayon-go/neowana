@@ -1,3 +1,4 @@
+import '../core/lang.dart';
 import '../core/today.dart';
 import 'birth_date.dart';
 import 'saju.dart' show sajuHourAt;
@@ -58,8 +59,8 @@ class Profile {
   String? get birthTimeLabel => birthHour == null
       ? null
       : birthMinute == null
-      ? '$birthHour시'
-      : '$birthHour시 $birthMinute분';
+      ? tr('{h}시', {'h': birthHour})
+      : tr('{h}시 {m}분', {'h': birthHour, 'm': birthMinute});
 
   /// 음력 생일 여부
   final bool lunar;
@@ -72,14 +73,14 @@ class Profile {
     final error = birth.validationError(lunar: lunar, leapMonth: leapMonth);
     if (error != null) return error;
     if (birthHour != null && (birthHour! < 0 || birthHour! > 23)) {
-      return '태어난 시간은 0시부터 23시까지 선택해 주세요.';
+      return tr('태어난 시간은 0시부터 23시까지 선택해 주세요.');
     }
     if (birthMinute != null &&
         (birthHour == null || birthMinute! < 0 || birthMinute! > 59)) {
-      return '태어난 분은 시와 함께 0분부터 59분까지 선택해 주세요.';
+      return tr('태어난 분은 시와 함께 0분부터 59분까지 선택해 주세요.');
     }
-    if (name.runes.length > 12) return '이름은 12자 이내로 입력해 주세요.';
-    if (solarBirth.isAfter(Today.instance.date)) return '미래의 생일은 입력할 수 없어요.';
+    if (name.runes.length > 12) return tr('이름은 12자 이내로 입력해 주세요.');
+    if (solarBirth.isAfter(Today.instance.date)) return tr('미래의 생일은 입력할 수 없어요.');
     return null;
   }
 
@@ -87,19 +88,19 @@ class Profile {
 
   /// 12간지
   String get zodiacAnimal {
-    const animals = [
-      '원숭이',
-      '닭',
-      '개',
-      '돼지',
-      '쥐',
-      '소',
-      '호랑이',
-      '토끼',
-      '용',
-      '뱀',
-      '말',
-      '양',
+    final animals = [
+      tr('원숭이'),
+      tr('닭'),
+      tr('개'),
+      tr('돼지'),
+      tr('쥐'),
+      tr('소'),
+      tr('호랑이'),
+      tr('토끼'),
+      tr('용'),
+      tr('뱀'),
+      tr('말'),
+      tr('양'),
     ];
     return animals[solarBirth.year % 12];
   }
@@ -108,18 +109,18 @@ class Profile {
   String get starSign {
     final solar = solarBirth;
     final md = solar.month * 100 + solar.day;
-    if (md >= 322 && md <= 419) return '양자리';
-    if (md >= 420 && md <= 520) return '황소자리';
-    if (md >= 521 && md <= 621) return '쌍둥이자리';
-    if (md >= 622 && md <= 722) return '게자리';
-    if (md >= 723 && md <= 822) return '사자자리';
-    if (md >= 823 && md <= 922) return '처녀자리';
-    if (md >= 923 && md <= 1022) return '천칭자리';
-    if (md >= 1023 && md <= 1121) return '전갈자리';
-    if (md >= 1122 && md <= 1221) return '사수자리';
-    if (md >= 1222 || md <= 119) return '염소자리';
-    if (md >= 120 && md <= 218) return '물병자리';
-    return '물고기자리';
+    if (md >= 322 && md <= 419) return tr('양자리');
+    if (md >= 420 && md <= 520) return tr('황소자리');
+    if (md >= 521 && md <= 621) return tr('쌍둥이자리');
+    if (md >= 622 && md <= 722) return tr('게자리');
+    if (md >= 723 && md <= 822) return tr('사자자리');
+    if (md >= 823 && md <= 922) return tr('처녀자리');
+    if (md >= 923 && md <= 1022) return tr('천칭자리');
+    if (md >= 1023 && md <= 1121) return tr('전갈자리');
+    if (md >= 1122 && md <= 1221) return tr('사수자리');
+    if (md >= 1222 || md <= 119) return tr('염소자리');
+    if (md >= 120 && md <= 218) return tr('물병자리');
+    return tr('물고기자리');
   }
 
   Map<String, dynamic> toJson() => {
@@ -145,7 +146,7 @@ class Profile {
           'leapMonth',
           'birthTimeNeedsReview',
         ].any((key) => json.containsKey(key) && json[key] is! bool)) {
-      throw const FormatException('프로필 정보 형식이 올바르지 않아요.');
+      throw FormatException(tr('프로필 정보 형식이 올바르지 않아요.'));
     }
     return Profile.fromBirthDate(
       name: json['name'] as String,
@@ -166,8 +167,17 @@ enum Gender {
   male('남성'),
   unspecified('선택 안 함');
 
-  const Gender(this.label);
-  final String label;
+  const Gender(this.koLabel);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    Gender.female => tr('여성'),
+    Gender.male => tr('남성'),
+    Gender.unspecified => tr('선택 안 함'),
+  };
 }
 
 /// 12지시(시진).
@@ -187,12 +197,45 @@ enum SajuHour {
   sul('술시', '저녁 7시 30분 ~ 9시 30분', 19),
   hae('해시', '밤 9시 30분 ~ 11시 30분', 21);
 
-  const SajuHour(this.label, this.range, this.startHour);
+  const SajuHour(this.koLabel, this.koRange, this.startHour);
 
-  final String label;
+  /// 한국어 원문 이름.
+  final String koLabel;
+
+  /// 범위의 한국어 원문.
+  final String koRange;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => switch (this) {
+    SajuHour.ja => tr('자시'),
+    SajuHour.chuk => tr('축시'),
+    SajuHour.inn => tr('인시'),
+    SajuHour.myo => tr('묘시'),
+    SajuHour.jin => tr('진시'),
+    SajuHour.sa => tr('사시'),
+    SajuHour.oh => tr('오시'),
+    SajuHour.mi => tr('미시'),
+    SajuHour.sin => tr('신시'),
+    SajuHour.yu => tr('유시'),
+    SajuHour.sul => tr('술시'),
+    SajuHour.hae => tr('해시'),
+  };
 
   /// 지금 한국 표준시로 본 범위(30분 보정). 1954~1961년·서머타임 출생은 다르다.
-  final String range;
+  String get range => switch (this) {
+    SajuHour.ja => tr('밤 11시 30분 ~ 새벽 1시 30분'),
+    SajuHour.chuk => tr('새벽 1시 30분 ~ 3시 30분'),
+    SajuHour.inn => tr('새벽 3시 30분 ~ 5시 30분'),
+    SajuHour.myo => tr('아침 5시 30분 ~ 7시 30분'),
+    SajuHour.jin => tr('아침 7시 30분 ~ 9시 30분'),
+    SajuHour.sa => tr('오전 9시 30분 ~ 11시 30분'),
+    SajuHour.oh => tr('낮 11시 30분 ~ 오후 1시 30분'),
+    SajuHour.mi => tr('오후 1시 30분 ~ 3시 30분'),
+    SajuHour.sin => tr('오후 3시 30분 ~ 5시 30분'),
+    SajuHour.yu => tr('저녁 5시 30분 ~ 7시 30분'),
+    SajuHour.sul => tr('저녁 7시 30분 ~ 9시 30분'),
+    SajuHour.hae => tr('밤 9시 30분 ~ 11시 30분'),
+  };
 
   /// 이 시진이 시작되는 시(0~23), 보정한 시각 기준.
   final int startHour;
