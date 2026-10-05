@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/analytics.dart';
 import '../core/day_key.dart';
 import '../core/install_invite.dart';
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
 import '../data/profile.dart';
@@ -15,10 +16,16 @@ import 'ui.dart';
 import 'character_hop.dart';
 
 String streakShareText(String name, int streak) {
-  final who = name.trim().isEmpty ? '' : '${name.trim()}님은 ';
-  return '$who너와 나의 운세를 $streak일 연속으로 열었어요. '
-      '나도 오늘의 운세 보기 '
-      '${InstallInvite.storeLink(source: 'streak_share')}';
+  final args = {
+    'name': name.trim(),
+    'n': streak,
+    'link': InstallInvite.storeLink(source: 'streak_share'),
+  };
+  return name.trim().isEmpty
+      ? tr('너와 나의 운세를 {n}일 연속으로 열었어요. '
+          '나도 오늘의 운세 보기 {link}', args)
+      : tr('{name}님은 너와 나의 운세를 {n}일 연속으로 열었어요. '
+          '나도 오늘의 운세 보기 {link}', args);
 }
 
 /// 연속 방문 기념 시트. 기념일이면 처음 열릴 때 축하로, 아니면 홈의
@@ -40,8 +47,8 @@ Future<void> showStreakSheet(
     text: streakShareText(profile.name, streak),
     type: 'streak',
     title: milestone != null
-        ? '${milestone.title}을 채웠어요'
-        : '$streak일 연속으로 만나고 있어요',
+        ? tr('{title}을 채웠어요', {'title': milestone.title})
+        : tr('{n}일 연속으로 만나고 있어요', {'n': streak}),
   );
 }
 
@@ -62,7 +69,9 @@ class StreakShareCard extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final milestone = streakMilestoneAt(streak);
     final next = nextStreakMilestone(streak);
-    final who = name.trim().isEmpty ? '나와 운세' : '${name.trim()}님과 운세';
+    final who = name.trim().isEmpty
+        ? tr('나와 운세')
+        : tr('{name}님과 운세', {'name': name.trim()});
     final frame = ShareCardFrame(
       theme: ShareTheme.streak,
       padding: const EdgeInsets.fromLTRB(Sp.xxl, Sp.xxl, Sp.xxl, Sp.xl),
@@ -70,7 +79,7 @@ class StreakShareCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            milestone != null ? '연속 방문 기념' : '연속 방문',
+            milestone != null ? tr('연속 방문 기념') : tr('연속 방문'),
             style: t.labelMedium?.copyWith(color: AppTheme.gold),
           ),
           const SizedBox(height: Sp.xl),
@@ -82,7 +91,7 @@ class StreakShareCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.lg),
           Text(
-            milestone?.title ?? '$streak일 연속',
+            milestone?.title ?? tr('{n}일 연속', {'n': streak}),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: t.headlineSmall,
@@ -96,7 +105,7 @@ class StreakShareCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.md),
           Text(
-            milestone?.line ?? '하루도 거르지 않고 오늘의 운세를 열었어요.',
+            milestone?.line ?? tr('하루도 거르지 않고 오늘의 운세를 열었어요.'),
             textAlign: TextAlign.center,
             style: t.bodyMedium,
           ),
@@ -106,10 +115,11 @@ class StreakShareCard extends StatelessWidget {
             spacing: Sp.sm,
             runSpacing: Sp.sm,
             children: [
-              Pill('$streak일째', color: AppTheme.goldSoft),
+              Pill(tr('{n}일째', {'n': streak}), color: AppTheme.goldSoft),
               if (next != null)
                 Pill(
-                  '${next.title} 기념까지 ${next.days - streak}일',
+                  tr('{title} 기념까지 {n}일',
+                      {'title': next.title, 'n': next.days - streak}),
                   color: AppTheme.textDim,
                 ),
             ],

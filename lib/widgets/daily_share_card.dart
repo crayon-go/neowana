@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/install_invite.dart';
+import '../core/lang.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
 import '../data/fortune.dart';
@@ -9,9 +10,17 @@ import 'ui.dart';
 import 'share_frame.dart';
 
 String dailyShareText(String name, DailyFortune fortune) {
-  final who = name.trim().isEmpty ? '' : '${name.trim()}님 ';
-  return '$who오늘 총운 ${fortune.total}점 — "${fortune.headline}"\n'
-      '오늘 내 운세도 보러 가기 ${InstallInvite.storeLink(source: 'daily_share')}';
+  final args = {
+    'name': name.trim(),
+    'score': fortune.total,
+    'headline': fortune.headline,
+    'link': InstallInvite.storeLink(source: 'daily_share'),
+  };
+  return name.trim().isEmpty
+      ? tr('오늘 총운 {score}점 — "{headline}"\n'
+          '오늘 내 운세도 보러 가기 {link}', args)
+      : tr('{name}님 오늘 총운 {score}점 — "{headline}"\n'
+          '오늘 내 운세도 보러 가기 {link}', args);
 }
 
 /// 오늘 운세 공유 이미지. 상세 해설(광고로 여는 부분)은 싣지 않는다.
@@ -27,14 +36,17 @@ class DailyShareCard extends StatelessWidget {
     final f = fortune;
     final color = AppTheme.tierColor(f.total);
     final d = f.date;
-    final who = name.trim().isEmpty ? '오늘의 운세' : '${name.trim()}님의 오늘';
+    final who = name.trim().isEmpty
+        ? tr('오늘의 운세')
+        : tr('{name}님의 오늘', {'name': name.trim()});
 
     return ShareCardFrame(
       theme: ShareTheme.daily,
       padding: const EdgeInsets.fromLTRB(Sp.xxl, Sp.xxl, Sp.xxl, Sp.xl),
       child: Column(
         children: [
-          Text('${d.year}년 ${d.month}월 ${d.day}일', style: t.labelMedium),
+          Text(tr('{y}년 {m}월 {d}일', {'y': d.year, 'm': d.month, 'd': d.day}),
+              style: t.labelMedium),
           const SizedBox(height: Sp.sm),
           Text(
             who,
@@ -59,12 +71,12 @@ class DailyShareCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2),
-              Text('점', style: t.titleSmall?.copyWith(color: AppTheme.textDim)),
+              Text(tr('점'), style: t.titleSmall?.copyWith(color: AppTheme.textDim)),
             ],
           ),
           const SizedBox(height: Sp.sm),
           Text(
-            '총운 · ${FortuneTier.of(f.total).label}',
+            tr('총운 · {tier}', {'tier': FortuneTier.of(f.total).label}),
             style: t.labelMedium?.copyWith(color: color, letterSpacing: 1.4),
           ),
           const SizedBox(height: Sp.lg),
@@ -93,8 +105,10 @@ class DailyShareCard extends StatelessWidget {
             spacing: Sp.sm,
             runSpacing: Sp.sm,
             children: [
-              Pill('행운의 색 ${f.lucky.color.name}', color: AppTheme.goldSoft),
-              Pill('행운의 숫자 ${f.lucky.number}', color: AppTheme.goldSoft),
+              Pill(tr('행운의 색 {color}', {'color': f.lucky.color.name}),
+                  color: AppTheme.goldSoft),
+              Pill(tr('행운의 숫자 {n}', {'n': f.lucky.number}),
+                  color: AppTheme.goldSoft),
             ],
           ),
           const SizedBox(height: Sp.xl),

@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../core/invite_pass.dart';
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
 import 'celebration.dart';
@@ -50,15 +51,20 @@ class RewardGate extends StatelessWidget {
   /// 카드 안에 들어갈 때 여백을 줄인다.
   final bool dense;
 
+  /// 한국어 원문. 다른 화면의 `const SnackBar`·테스트가 쓰던 이름이라 남겨 둔다.
+  /// 화면에 띄울 때는 지금 언어로 바꾼 [loadFailText]를 쓴다.
   static const loadFailMessage = '지금은 광고를 불러올 수 없어 그대로 열어드렸어요';
 
-  /// 광고 안내. 줄은 띄어쓰기에서만 바뀐다("자정까/지"처럼 끊기지 않게).
-  static const adNote = '광고 한 편을 시청하면 이 기능의 해설이 열려요.\n'
-      '이 기기에서 로그인 상태·계정을 유지하면 오늘 자정까지 다시 볼 수 있어요.\n'
-      '광고 길이는 제공되는 광고마다 달라요.';
+  /// [loadFailMessage]를 지금 언어로.
+  static String get loadFailText => tr('지금은 광고를 불러올 수 없어 그대로 열어드렸어요');
 
-  static String get inviteLabel => '💌 친구를 초대해 연결하면 '
-      '${Prefs.passDaysPerLink}일 동안 광고 없이 열려요';
+  /// 광고 안내. 줄은 띄어쓰기에서만 바뀐다("자정까/지"처럼 끊기지 않게).
+  static String get adNote => tr('광고 한 편을 시청하면 이 기능의 해설이 열려요.\n'
+      '이 기기에서 로그인 상태·계정을 유지하면 오늘 자정까지 다시 볼 수 있어요.\n'
+      '광고 길이는 제공되는 광고마다 달라요.');
+
+  static String get inviteLabel => tr('💌 친구를 초대해 연결하면 '
+      '{days}일 동안 광고 없이 열려요', {'days': Prefs.passDaysPerLink});
 
   @override
   Widget build(BuildContext context) {
@@ -107,11 +113,11 @@ class RewardGate extends StatelessWidget {
           icon: loading
               ? const ButtonSpinner()
               : const Icon(Icons.play_circle_fill_rounded, size: 22),
-          label: Text(loading ? '광고 확인 중' : '광고 보고 열기'),
+          label: Text(loading ? tr('광고 확인 중') : tr('광고 보고 열기')),
         ),
         const SizedBox(height: Sp.md),
         Text(
-          '광고 수익으로 앱을 무료로 운영하고 있어요',
+          tr('광고 수익으로 앱을 무료로 운영하고 있어요'),
           textAlign: TextAlign.center,
           style: t.labelSmall,
         ),
@@ -128,7 +134,7 @@ class RewardGate extends StatelessWidget {
         ),
         if (onLater != null) ...[
           const SizedBox(height: Sp.xs),
-          TextButton(onPressed: onLater, child: const Text('다음에 볼게요')),
+          TextButton(onPressed: onLater, child: Text(tr('다음에 볼게요'))),
         ],
       ],
     );
@@ -167,7 +173,7 @@ class _PreviewList extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('쉿, 제목만 살짝 보여 드릴게요',
+          Text(tr('쉿, 제목만 살짝 보여 드릴게요'),
               style: t.labelMedium?.copyWith(color: AppTheme.gold)),
           for (final p in previews) ...[
             const SizedBox(height: Sp.md),
@@ -399,7 +405,7 @@ class _OpenedChorong extends StatelessWidget {
                 motion: MascotMotion.chorongKey,
                 motionDelay: Duration.zero),
             const SizedBox(height: Sp.md),
-            Text('열렸어요',
+            Text(tr('열렸어요'),
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium

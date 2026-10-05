@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
@@ -342,7 +343,8 @@ class ConstellationMap extends StatelessWidget {
                   ),
                   if (hidden > 0) ...[
                     const SizedBox(height: Sp.sm),
-                    Text('+$hidden명은 아래 목록에서 볼 수 있어요', style: text.bodySmall),
+                    Text(tr('+{n}명은 아래 목록에서 볼 수 있어요', {'n': hidden}),
+                        style: text.bodySmall),
                   ],
                 ],
               ),
@@ -357,7 +359,7 @@ class ConstellationMap extends StatelessWidget {
 
   static String shortName(MapNode node) {
     final name = node.displayName.characters.take(3).toString().trim();
-    return node.isMe ? '$name(나)' : name;
+    return node.isMe ? tr('{name}(나)', {'name': name}) : name;
   }
 }
 

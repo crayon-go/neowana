@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 
 /// 화면을 조립하는 공용 부품.
@@ -394,7 +395,7 @@ class FieldLabel extends StatelessWidget {
                 style: t.titleSmall
                     ?.copyWith(color: Theme.of(context).colorScheme.primary))
           else
-            Text('선택', style: t.labelMedium),
+            Text(tr('선택'), style: t.labelMedium),
         ],
       ),
     );

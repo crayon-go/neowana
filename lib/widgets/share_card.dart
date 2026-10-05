@@ -10,6 +10,7 @@ import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/firebase_boot.dart';
 import '../core/kakao_share.dart';
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
 import 'ui.dart';
@@ -125,7 +126,7 @@ Future<void> showSharePreview(
   required FutureOr<String> text,
   required String type,
   String? footnote,
-  String title = '이 이미지로 공유해요',
+  String? title,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -149,13 +150,14 @@ class SharePreviewSheet extends StatefulWidget {
     required this.text,
     required this.type,
     this.footnote,
-    this.title = '이 이미지로 공유해요',
+    this.title,
   });
 
   final Widget card;
 
   /// 시트 맨 위 문구. 기념일처럼 '공유'보다 '축하'가 먼저인 때 바꾼다.
-  final String title;
+  /// 비우면 '이 이미지로 공유해요'.
+  final String? title;
   final String fileName;
 
   /// 초대코드처럼 서버에서 받아야 하는 값이 있으면 시트를 연 뒤에 채워진다.
@@ -225,7 +227,7 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
     }
     setState(() {
       _sharing = false;
-      _notice = '카카오톡으로 보내지 못했어요. 다른 앱으로 공유해 주세요.';
+      _notice = tr('카카오톡으로 보내지 못했어요. 다른 앱으로 공유해 주세요.');
     });
   }
 
@@ -264,8 +266,8 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
     setState(() {
       _sharing = false;
       _notice = switch (outcome) {
-        ShareOutcome.failed => '이미지를 만들거나 공유하지 못했어요. 잠시 후 다시 시도해 주세요.',
-        ShareOutcome.unconfirmed => '공유 결과를 확인할 수 없어요. 선택한 앱에서 확인해 주세요.',
+        ShareOutcome.failed => tr('이미지를 만들거나 공유하지 못했어요. 잠시 후 다시 시도해 주세요.'),
+        ShareOutcome.unconfirmed => tr('공유 결과를 확인할 수 없어요. 선택한 앱에서 확인해 주세요.'),
         _ => null,
       };
     });
@@ -285,7 +287,7 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(widget.title, style: t.titleMedium),
+              Text(widget.title ?? tr('이 이미지로 공유해요'), style: t.titleMedium),
               const SizedBox(height: Sp.lg),
               Flexible(
                 child: SingleChildScrollView(
@@ -310,7 +312,7 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
                   icon: _sharing
                       ? const ButtonSpinner()
                       : const Icon(Icons.chat_bubble_rounded, size: 20),
-                  label: Text(_sharing ? '만드는 중…' : '카카오톡으로 보내기'),
+                  label: Text(_sharing ? tr('만드는 중…') : tr('카카오톡으로 보내기')),
                 ),
                 const SizedBox(height: Sp.sm),
                 OutlinedButton.icon(
@@ -318,8 +320,8 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
                   onPressed: _sharing ? null : _share,
                   icon: const Icon(Icons.ios_share_rounded,
                       size: 20, color: AppTheme.gold),
-                  label: const Text('다른 앱으로 공유',
-                      style: TextStyle(color: AppTheme.gold)),
+                  label: Text(tr('다른 앱으로 공유'),
+                      style: const TextStyle(color: AppTheme.gold)),
                 ),
               ] else
                 FilledButton.icon(
@@ -328,7 +330,7 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
                   icon: _sharing
                       ? const ButtonSpinner()
                       : const Icon(Icons.ios_share_rounded, size: 20),
-                  label: Text(_sharing ? '만드는 중…' : '공유하기'),
+                  label: Text(_sharing ? tr('만드는 중…') : tr('공유하기')),
                 ),
             ],
           ),

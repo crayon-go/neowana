@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../data/saju.dart';
 import 'inyeon_sky.dart';
@@ -72,8 +73,12 @@ class _OhaengCycleState extends State<OhaengCycle>
     final b = widget.balance;
     return Semantics(
       container: true,
-      label:
-          '오행 상생 순환, ${[for (final e in OhaengCycle.order) '${e.label} ${b[e]}개'].join(', ')}',
+      label: tr('오행 상생 순환, {counts}', {
+        'counts': [
+          for (final e in OhaengCycle.order)
+            tr('{element} {n}개', {'element': e.label, 'n': b[e]}),
+        ].join(', '),
+      }),
       child: ExcludeSemantics(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -170,7 +175,8 @@ class _OhaengCycleState extends State<OhaengCycle>
                                 const SizedBox(height: Sp.xs),
                                 Text(
                                   isSelf
-                                      ? '${e.label}(${e.hanja}) · 나'
+                                      ? tr('{element}({hanja}) · 나',
+                                          {'element': e.label, 'hanja': e.hanja})
                                       : '${e.label}(${e.hanja})',
                                   maxLines: 1,
                                   softWrap: false,

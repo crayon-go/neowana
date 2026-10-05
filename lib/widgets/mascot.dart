@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 import 'character_hop.dart' show HopSpec, SpriteFrame;
 import 'inyeon_sky.dart' show InyeonMotion;
@@ -19,19 +20,24 @@ class MascotArt {
 /// 앱이 사용자에게 말을 거는 목소리를 맡는다. 화면마다 맡은 사람이 정해져 있다.
 enum Mascot {
   /// 운세·내 사주
-  daon('다온'),
+  daon,
 
   /// 온보딩·광고 잠금·로딩·빈 화면·오류
-  chorong('초롱'),
+  chorong,
 
   /// 인연·초대·궁합·도전장·주간 리포트·공유
-  yeoni('연이'),
+  yeoni,
 
   /// 작은 소식·배지
-  kkachi('까치');
+  kkachi;
 
-  const Mascot(this.label);
-  final String label;
+  /// 이름표. 문구 열쇠 도구가 원문을 모을 수 있게 tr()에 글자를 그대로 쓴다.
+  String get label => switch (this) {
+        daon => tr('다온'),
+        chorong => tr('초롱'),
+        yeoni => tr('연이'),
+        kkachi => tr('까치'),
+      };
 }
 
 /// 포즈 한 장. 캐릭터마다 같은 틀로 잘라 두었으므로 포즈를 바꿔도 키가 튀지 않는다.
@@ -451,9 +457,10 @@ class MascotState extends StatelessWidget {
 /// 불러오는 중. 처음엔 작은 원만 돌고, [patience]가 지나도 안 끝나면
 /// 초롱이 나와 기다려 달라고 한다 — 짧은 로딩에서 그림이 깜빡이지 않게.
 class MascotLoading extends StatefulWidget {
-  const MascotLoading({super.key, this.text = '불러오는 중이에요. 조금만 기다려 주세요.'});
+  const MascotLoading({super.key, this.text});
 
-  final String text;
+  /// 비우면 기본 안내('불러오는 중이에요. 조금만 기다려 주세요.').
+  final String? text;
 
   static const patience = Duration(milliseconds: 700);
 
@@ -505,7 +512,8 @@ class _MascotLoadingState extends State<MascotLoading> {
             ),
             if (_waited) ...[
               const SizedBox(height: Sp.md),
-              Text(widget.text, style: t.bodyMedium, textAlign: TextAlign.center),
+              Text(widget.text ?? tr('불러오는 중이에요. 조금만 기다려 주세요.'),
+                  style: t.bodyMedium, textAlign: TextAlign.center),
             ],
           ],
         ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
 import '../data/compatibility.dart' show compatMaxScore, compatMinScore;
@@ -425,7 +426,9 @@ class PersonStar extends StatelessWidget {
                 ),
                 const SizedBox(height: Sp.xs),
                 NamePill(label ??
-                    (node.isMe ? '${node.displayName}(나)' : node.displayName)),
+                    (node.isMe
+                        ? tr('{name}(나)', {'name': node.displayName})
+                        : node.displayName)),
               ],
             ),
           ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
 import 'inyeon_sky.dart' show InyeonMotion;
@@ -566,7 +567,7 @@ Future<void> showTarotZoom(
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: '닫기',
+    barrierLabel: tr('닫기'),
     barrierColor: Colors.black.withValues(alpha: 0.94),
     transitionDuration: motion
         ? const Duration(milliseconds: 320)
@@ -634,7 +635,11 @@ class _TarotZoom extends StatelessWidget {
                 children: [
                   Semantics(
                     container: true,
-                    label: '$position 카드, $name, $orientation',
+                    label: tr('{position} 카드, {name}, {orientation}', {
+                      'position': position,
+                      'name': name,
+                      'orientation': orientation,
+                    }),
                     child: ExcludeSemantics(
                       child: AspectRatio(
                         aspectRatio: TarotArt.aspect,
@@ -669,7 +674,7 @@ class _TarotZoom extends StatelessWidget {
                   if (motion) ...[
                     const SizedBox(height: Sp.md),
                     Text(
-                      '카드에 손가락을 대고 움직여 보세요',
+                      tr('카드에 손가락을 대고 움직여 보세요'),
                       textAlign: TextAlign.center,
                       style: t.bodySmall,
                     ),
@@ -677,7 +682,7 @@ class _TarotZoom extends StatelessWidget {
                   const SizedBox(height: Sp.lg),
                   OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('닫기'),
+                    child: Text(tr('닫기')),
                   ),
                 ],
               ),

@@ -3,11 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/inyeon_theme.dart';
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../data/content/inyeon_story.dart';
 import '../data/content/saju_text.dart';
 import '../data/relation_role.dart';
-import '../data/saju.dart';
 import '../data/saju_card.dart';
 import 'constellation_map.dart';
 import 'inyeon_person_sheet.dart';
@@ -75,7 +75,7 @@ class InyeonMapView extends StatelessWidget {
                     _Hero(label: label, card: centerCard),
                     const SizedBox(height: Sp.md),
                     Text(
-                      centerCaption ?? '방향은 $label님을 기준으로 읽어요.',
+                      centerCaption ?? tr('방향은 {name}님을 기준으로 읽어요.', {'name': label}),
                       style: text.bodyMedium,
                     ),
                     const SizedBox(height: Sp.lg),
@@ -96,23 +96,23 @@ class InyeonMapView extends StatelessWidget {
                       ),
                       const SizedBox(height: Sp.md),
                       Text(
-                        '후광이 밝을수록 오늘 궁합이 좋아요. '
-                        '빛은 기운이 흐르는 쪽으로 움직여요.',
+                        tr('후광이 밝을수록 오늘 궁합이 좋아요. '
+                            '빛은 기운이 흐르는 쪽으로 움직여요.'),
                         style: text.bodySmall,
                       ),
                       const SizedBox(height: Sp.xs),
                       Text(
                         nodes.isEmpty
-                            ? '지도를 누르면 크게 볼 수 있어요.'
-                            : '얼굴을 누르면 자세히, 지도를 누르면 크게 볼 수 있어요.',
+                            ? tr('지도를 누르면 크게 볼 수 있어요.')
+                            : tr('얼굴을 누르면 자세히, 지도를 누르면 크게 볼 수 있어요.'),
                         style: text.bodySmall,
                       ),
                     ] else ...[
                       const SizedBox(height: Sp.xl),
                       Text(
                         scaled
-                            ? '큰 글자에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.'
-                            : '좁은 화면에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.',
+                            ? tr('큰 글자에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.')
+                            : tr('좁은 화면에서는 지도를 생략해요. 아래 목록에서 모든 인연과 방향을 확인할 수 있어요.'),
                         style: text.bodyMedium,
                       ),
                     ],
@@ -120,7 +120,7 @@ class InyeonMapView extends StatelessWidget {
                     _CountChips(counts: counts),
                     const SizedBox(height: Sp.sm),
                     InyeonFold(
-                      title: '관계 이름은 무슨 뜻인가요?',
+                      title: tr('관계 이름은 무슨 뜻인가요?'),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -140,8 +140,8 @@ class InyeonMapView extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '방향은 두 사람의 오행이 서로 돕거나 누르는 관계로 나눈 것이에요. '
-                      '실제 관계를 예측하거나 평가하지 않아요.',
+                      tr('방향은 두 사람의 오행이 서로 돕거나 누르는 관계로 나눈 것이에요. '
+                          '실제 관계를 예측하거나 평가하지 않아요.'),
                       style: text.bodySmall,
                     ),
                     const SizedBox(height: Sp.section),
@@ -263,7 +263,8 @@ class _Hero extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('$label님의 인연 지도', style: text.bodyMedium),
+                  Text(tr('{name}님의 인연 지도', {'name': label}),
+                      style: text.bodyMedium),
                   const SizedBox(height: 2),
                   Semantics(
                     header: true,
@@ -282,14 +283,17 @@ class _Hero extends StatelessWidget {
           ],
         ),
         InyeonFold(
-          title: '왜 이런 칭호일까요?',
+          title: tr('왜 이런 칭호일까요?'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '일간이 ${card.gan.label}${card.gan.ohaeng.label}, '
-                '${gan.nature}${josa(gan.nature, '이에요', '예요')}. '
-                '사주에서 일간은 나 자신을 뜻해요.',
+                tr('일간이 {gan}{ohaeng}, {nature|이에요/예요}. '
+                    '사주에서 일간은 나 자신을 뜻해요.', {
+                  'gan': card.gan.label,
+                  'ohaeng': card.gan.ohaeng.label,
+                  'nature': gan.nature,
+                }),
                 style: text.titleSmall,
               ),
               const SizedBox(height: Sp.xs),
@@ -327,7 +331,7 @@ class _SummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '지도 한줄평',
+            tr('지도 한줄평'),
             style: text.labelMedium!.copyWith(color: AppTheme.gold),
           ),
           const SizedBox(height: Sp.xs),
@@ -365,7 +369,7 @@ class _CountChips extends StatelessWidget {
               borderRadius: BorderRadius.circular(Rad.pill),
             ),
             child: Text(
-              '${sectorShort[s]} ${counts[s]}명',
+              tr('{sector} {n}명', {'sector': sectorShort[s], 'n': counts[s]}),
               style: text.labelMedium!.copyWith(
                 color: counts[s] == 0 ? AppTheme.textDim : sectorTint(s),
               ),
@@ -406,14 +410,14 @@ class _RankedList extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            '전체 인연 ${nodes.length}명 · 오늘 궁합순',
+            tr('전체 인연 {n}명 · 오늘 궁합순', {'n': nodes.length}),
             style: text.titleLarge,
           ),
         ),
         const SizedBox(height: Sp.sm),
         if (nodes.isEmpty) ...[
           const SizedBox(height: Sp.xs),
-          Text('아직 연결된 인연이 없어요.', style: text.bodyLarge),
+          Text(tr('아직 연결된 인연이 없어요.'), style: text.bodyLarge),
         ],
         for (var i = 0; i < sorted.length; i++) ...[
           if (i > 0) const Divider(height: 1),
@@ -449,7 +453,9 @@ class _RankedList extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${sorted[i].displayName}${sorted[i].isMe ? ' (나)' : ''}',
+                                sorted[i].isMe
+                                    ? tr('{name} (나)', {'name': sorted[i].displayName})
+                                    : sorted[i].displayName,
                                 style: text.titleSmall,
                               ),
                               const SizedBox(height: 2),
@@ -465,7 +471,7 @@ class _RankedList extends StatelessWidget {
                         ),
                         const SizedBox(width: Sp.sm),
                         Text(
-                          '${sorted[i].relation.score}점',
+                          tr('{n}점', {'n': sorted[i].relation.score}),
                           style: text.titleSmall!.copyWith(
                             color: AppTheme.tierColor(sorted[i].relation.score),
                           ),
@@ -498,7 +504,7 @@ class _RankBadge extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final top = rank <= 3;
     return Semantics(
-      label: '$rank위',
+      label: tr('{rank}위', {'rank': rank}),
       child: ExcludeSemantics(
         child: Container(
           width: 28,
@@ -536,9 +542,9 @@ class _FullMap extends StatelessWidget {
       backgroundColor: AppTheme.ink,
       appBar: AppBar(
         backgroundColor: AppTheme.ink,
-        title: const Text('인연 지도'),
+        title: Text(tr('인연 지도')),
         leading: IconButton(
-          tooltip: '닫기',
+          tooltip: tr('닫기'),
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
@@ -560,7 +566,8 @@ class _FullMap extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.all(Sp.lg),
-              child: Text('두 손가락으로 벌리면 더 크게 볼 수 있어요.', style: text.bodySmall),
+              child: Text(tr('두 손가락으로 벌리면 더 크게 볼 수 있어요.'),
+                  style: text.bodySmall),
             ),
           ],
         ),

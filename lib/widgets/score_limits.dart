@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 import 'mascot.dart' show keepWords;
 
@@ -16,7 +17,7 @@ class ScoreLimits extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('점수가 말해 주지 않는 것',
+        Text(tr('점수가 말해 주지 않는 것'),
             style: t.titleSmall?.copyWith(color: AppTheme.goldSoft)),
         const SizedBox(height: Sp.sm),
         for (final line in lines) ...[

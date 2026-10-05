@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
 import '../data/saju.dart';
@@ -34,13 +35,14 @@ class SajuLivePreview extends StatelessWidget {
   static String guideOf(Profile? profile, SajuChart? chart) {
     if (chart == null) {
       return profile == null
-          ? '생년월일을 고르면 네 기둥이 여기 바로 나타나요.'
-          : '생년월일을 다시 골라 주시면 네 기둥이 나타나요.';
+          ? tr('생년월일을 고르면 네 기둥이 여기 바로 나타나요.')
+          : tr('생년월일을 다시 골라 주시면 네 기둥이 나타나요.');
     }
-    if (!chart.hourKnown) return '태어난 시간을 넣으면 마지막 칸(시주)도 채워져요.';
+    if (!chart.hourKnown) return tr('태어난 시간을 넣으면 마지막 칸(시주)도 채워져요.');
     final self = chart.self;
-    return '테두리 친 일주의 ${self.label}(${self.hanja})${josa(self.label, '이', '가')} '
-        '나를 나타내는 글자예요.';
+    // 괄호 안 한자는 조사를 고를 때 빼고 본다(josaOf).
+    return tr('테두리 친 일주의 {gan|이/가} 나를 나타내는 글자예요.',
+        {'gan': '${self.label}(${self.hanja})'});
   }
 
   @override
@@ -54,14 +56,14 @@ class SajuLivePreview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 좁은 화면·큰 글씨에서는 안내가 아래 줄로 내려간다.
-          const Wrap(
+          Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: Sp.sm,
             runSpacing: Sp.xs,
             children: [
-              Eyebrow('내 사주 미리보기'),
-              Footnote('바꾸면 바로 다시 계산해요'),
+              Eyebrow(tr('내 사주 미리보기')),
+              Footnote(tr('바꾸면 바로 다시 계산해요')),
             ],
           ),
           const SizedBox(height: Sp.md),
@@ -91,10 +93,10 @@ class SajuPillarStrip extends StatelessWidget {
     return Row(
       spacing: Sp.sm,
       children: [
-        _Cell(label: '연주', pillar: c?.year, empty: c == null),
-        _Cell(label: '월주', pillar: c?.month, empty: c == null),
-        _Cell(label: '일주', pillar: c?.day, empty: c == null, self: true),
-        _Cell(label: '시주', pillar: c?.hour, empty: c == null),
+        _Cell(label: tr('연주'), pillar: c?.year, empty: c == null),
+        _Cell(label: tr('월주'), pillar: c?.month, empty: c == null),
+        _Cell(label: tr('일주'), pillar: c?.day, empty: c == null, self: true),
+        _Cell(label: tr('시주'), pillar: c?.hour, empty: c == null),
       ],
     );
   }
@@ -128,7 +130,7 @@ class _Cell extends StatelessWidget {
               for (var i = 0; i < 2; i++)
                 Text('?',
                     style: glyph?.copyWith(color: AppTheme.textDim)),
-              Text(empty ? ' ' : '모름', style: t.labelSmall),
+              Text(empty ? ' ' : tr('모름'), style: t.labelSmall),
             ],
           )
         : Column(
@@ -142,7 +144,9 @@ class _Cell extends StatelessWidget {
             ],
           );
     final semantics = p == null
-        ? '$label ${empty ? '계산 전' : '모름'}'
+        ? (empty
+            ? tr('{label} 계산 전', {'label': label})
+            : tr('{label} 모름', {'label': label}))
         : '$label ${p.label}';
     return Expanded(
       child: Semantics(
@@ -217,7 +221,9 @@ class OhaengStrip extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   child: Text(
                     '${e.label} ${n ?? '·'}',
-                    semanticsLabel: n == null ? null : '${e.label} $n개',
+                    semanticsLabel: n == null
+                        ? null
+                        : tr('{element} {n}개', {'element': e.label, 'n': n}),
                     style: t.labelMedium
                         ?.copyWith(color: on ? color : AppTheme.textDim),
                   ),
@@ -256,20 +262,26 @@ class BirthConfirmSheet extends StatelessWidget {
   final Profile profile;
   final bool editing;
 
-  static const mascotLine = '생일이 하루만 달라도 일주가 바뀌어요. 한 번만 같이 봐 주세요!';
+  static String get mascotLine =>
+      tr('생일이 하루만 달라도 일주가 바뀌어요. 한 번만 같이 봐 주세요!');
 
   static String birthLine(Profile p) {
     final b = p.birth;
-    final raw = '${b.year}년 ${p.leapMonth ? '윤' : ''}${b.month}월 ${b.day}일';
-    if (!p.lunar) return '양력 $raw';
+    final raw = p.leapMonth
+        ? tr('{y}년 윤{m}월 {d}일', {'y': b.year, 'm': b.month, 'd': b.day})
+        : tr('{y}년 {m}월 {d}일', {'y': b.year, 'm': b.month, 'd': b.day});
+    if (!p.lunar) return tr('양력 {date}', {'date': raw});
     final s = p.solarBirth;
     // 변환한 양력은 줄을 따로 둔다. 한 줄에 이어 쓰면 날짜 중간에서 끊긴다.
-    return '음력 $raw\n(양력 ${s.year}년 ${s.month}월 ${s.day}일)';
+    return tr('음력 {date}\n(양력 {solar})', {
+      'date': raw,
+      'solar': tr('{y}년 {m}월 {d}일', {'y': s.year, 'm': s.month, 'd': s.day}),
+    });
   }
 
   static String timeLine(Profile p) {
     final label = p.birthTimeLabel;
-    if (label == null) return '모름 · 시주 없이 볼게요';
+    if (label == null) return tr('모름 · 시주 없이 볼게요');
     return '$label · ${p.sajuHour!.label}';
   }
 
@@ -284,9 +296,9 @@ class BirthConfirmSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            const MascotSays(pose: MascotPose.chorongOk, text: mascotLine),
+            MascotSays(pose: MascotPose.chorongOk, text: mascotLine),
             const SizedBox(height: Sp.lg),
-            Text('이 정보로 볼까요?', style: t.titleLarge),
+            Text(tr('이 정보로 볼까요?'), style: t.titleLarge),
             const SizedBox(height: Sp.md),
             Container(
               padding: const EdgeInsets.symmetric(
@@ -298,10 +310,10 @@ class BirthConfirmSheet extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  _Row('이름', profile.name),
-                  _Row('생년월일', birthLine(profile)),
-                  _Row('태어난 시간', timeLine(profile)),
-                  _Row('성별', profile.gender.label),
+                  _Row(tr('이름'), profile.name),
+                  _Row(tr('생년월일'), birthLine(profile)),
+                  _Row(tr('태어난 시간'), timeLine(profile)),
+                  _Row(tr('성별'), profile.gender.label),
                 ],
               ),
             ),
@@ -314,15 +326,15 @@ class BirthConfirmSheet extends StatelessWidget {
             const SizedBox(height: Sp.xxl),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: Text(editing ? '맞아요, 저장할게요' : '맞아요, 이대로 볼게요'),
+              child: Text(editing ? tr('맞아요, 저장할게요') : tr('맞아요, 이대로 볼게요')),
             ),
             const SizedBox(height: Sp.sm),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('고칠게요'),
+              child: Text(tr('고칠게요')),
             ),
             const SizedBox(height: Sp.xs),
-            const Footnote('나중에 설정에서 언제든 고칠 수 있어요.', center: true),
+            Footnote(tr('나중에 설정에서 언제든 고칠 수 있어요.'), center: true),
           ],
         ),
       ),

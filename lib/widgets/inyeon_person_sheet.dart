@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../core/inyeon_theme.dart';
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../data/content/inyeon_story.dart';
 import '../data/content/saju_text.dart';
-import '../data/saju.dart';
 import '../data/saju_card.dart';
 import 'inyeon_sky.dart';
 import 'relation_map.dart' show MapNode;
@@ -90,7 +90,10 @@ class InyeonPersonSheet extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${node.displayName}${node.isMe ? ' (나)' : ''}',
+                    Text(
+                        node.isMe
+                            ? tr('{name} (나)', {'name': node.displayName})
+                            : node.displayName,
                         style: text.titleLarge),
                     const SizedBox(height: 2),
                     Text(persona.title,
@@ -105,7 +108,7 @@ class InyeonPersonSheet extends StatelessWidget {
                   Text('${relation.score}',
                       style: text.headlineSmall!
                           .copyWith(color: AppTheme.tierColor(relation.score))),
-                  Text('오늘 궁합', style: text.labelSmall),
+                  Text(tr('오늘 궁합'), style: text.labelSmall),
                 ],
               ),
             ],
@@ -121,11 +124,13 @@ class InyeonPersonSheet extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('$centerLabel님 기준으로 본 관계예요', style: text.bodySmall),
+                Text(tr('{name}님 기준으로 본 관계예요', {'name': centerLabel}),
+                    style: text.bodySmall),
                 const SizedBox(height: Sp.sm),
                 Text(sector.title, style: text.titleMedium!.copyWith(color: tint)),
                 const SizedBox(height: 2),
-                Text('오늘은 ${relation.roleLabel}', style: text.bodyMedium),
+                Text(tr('오늘은 {role}', {'role': relation.roleLabel}),
+                    style: text.bodyMedium),
                 const SizedBox(height: Sp.md),
                 Text(bondImageOf(sector, mine, theirs), style: text.bodyLarge),
                 const SizedBox(height: Sp.sm),
@@ -157,14 +162,17 @@ class InyeonPersonSheet extends StatelessWidget {
           ),
           const SizedBox(height: Sp.md),
           InyeonFold(
-            title: "왜 '${persona.title}'일까요?",
+            title: tr("왜 '{title}'일까요?", {'title': persona.title}),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${node.displayName}님의 일간은 ${node.card.gan.label}'
-                  '${node.card.gan.ohaeng.label}, ${gan.nature}'
-                  '${josa(gan.nature, '이에요', '예요')}.',
+                  tr('{name}님의 일간은 {gan}{ohaeng}, {nature|이에요/예요}.', {
+                    'name': node.displayName,
+                    'gan': node.card.gan.label,
+                    'ohaeng': node.card.gan.ohaeng.label,
+                    'nature': gan.nature,
+                  }),
                   style: text.titleSmall,
                 ),
                 const SizedBox(height: Sp.xs),
@@ -172,12 +180,12 @@ class InyeonPersonSheet extends StatelessWidget {
               ],
             ),
           ),
-          const InyeonFold(title: '오늘 궁합은 어떻게 보나요?', body: scoreMeaning),
+          InyeonFold(title: tr('오늘 궁합은 어떻게 보나요?'), body: scoreMeaning),
           const SizedBox(height: Sp.lg),
           FilledButton(
             onPressed: onDetail,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-            child: const Text('관계 해석 자세히 보기'),
+            child: Text(tr('관계 해석 자세히 보기')),
           ),
         ],
       ),

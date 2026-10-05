@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/record_store.dart';
 import '../core/theme.dart';
 import 'ui.dart';
@@ -53,7 +54,7 @@ class _DiarySheetState extends State<_DiarySheet> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = '기록을 저장하지 못했습니다. 내용을 유지했으니 다시 시도해 주세요.';
+          _error = tr('기록을 저장하지 못했습니다. 내용을 유지했으니 다시 시도해 주세요.');
         });
       }
       return;
@@ -95,13 +96,13 @@ class _DiarySheetState extends State<_DiarySheet> {
                   maxLength: RecordStore.diaryMaxLength,
                   textCapitalization: TextCapitalization.sentences,
                   style: t.bodyLarge,
-                  decoration: const InputDecoration(
-                    hintText: '오늘 어떤 일이 있었나요?',
+                  decoration: InputDecoration(
+                    hintText: tr('오늘 어떤 일이 있었나요?'),
                     fillColor: AppTheme.inkLift,
                   ),
                 ),
                 const SizedBox(height: Sp.xs),
-                const Footnote('기록은 이 기기에만 저장되고 어디에도 전송되지 않습니다.'),
+                Footnote(tr('기록은 이 기기에만 저장되고 어디에도 전송되지 않습니다.')),
                 const SizedBox(height: Sp.xl),
                 if (_error != null)
                   Text(_error!,
@@ -109,12 +110,12 @@ class _DiarySheetState extends State<_DiarySheet> {
                           color: Theme.of(context).colorScheme.error)),
                 FilledButton(
                   onPressed: _saving ? null : _save,
-                  child: Text(_saving ? '저장 중...' : '저장하기'),
+                  child: Text(_saving ? tr('저장 중...') : tr('저장하기')),
                 ),
                 const SizedBox(height: Sp.xs),
                 TextButton(
                   onPressed: _saving ? null : () => Navigator.pop(context),
-                  child: const Text('닫기'),
+                  child: Text(tr('닫기')),
                 ),
               ],
             ),

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 
 /// 총운 점수를 보여주는 원형 게이지.
@@ -102,9 +103,9 @@ class _ScoreRingState extends State<ScoreRing> with SingleTickerProviderStateMix
                         ),
                       ),
                       const SizedBox(width: 2),
-                      const Text(
-                        '점',
-                        style: TextStyle(
+                      Text(
+                        tr('점'),
+                        style: const TextStyle(
                           color: AppTheme.textDim,
                           fontSize: 15,
                           fontWeight: FontWeight.w600,

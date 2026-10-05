@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../data/relation_role.dart';
 import '../data/remote/connection_repo.dart';
@@ -43,7 +44,7 @@ class MapNode {
   final ManualContact? contact;
 
   /// 이름을 안 정한 회원이 실제로 있다 — 화면 곳곳에서 빈 제목이 되지 않게.
-  String get displayName => name.trim().isEmpty ? '이름 미설정' : name;
+  String get displayName => name.trim().isEmpty ? tr('이름 미설정') : name;
 }
 
 /// 360도 인연 지도.
@@ -178,8 +179,10 @@ class RelationMap extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Text(
-        '$count명은 자리가 좁아 지도에 못 담았어요'
-        '${suffix == null ? '' : ' · $suffix'}',
+        suffix == null
+            ? tr('{n}명은 자리가 좁아 지도에 못 담았어요', {'n': count})
+            : tr('{n}명은 자리가 좁아 지도에 못 담았어요 · {suffix}',
+                {'n': count, 'suffix': suffix}),
         textAlign: TextAlign.center,
         style: TextStyle(
           color: AppTheme.textDim.withValues(alpha: 0.9),
@@ -281,7 +284,7 @@ class _CenterAvatar extends StatelessWidget {
           border: Border.all(color: AppTheme.gold, width: 2),
         ),
         child: Text(
-          label.trim().isEmpty ? '나' : label.trim().characters.first,
+          label.trim().isEmpty ? tr('나') : label.trim().characters.first,
           style: const TextStyle(
             color: AppTheme.goldSoft,
             fontSize: 18,
@@ -352,7 +355,7 @@ class _NodeChip extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            node.isMe ? '나' : node.displayName,
+            node.isMe ? tr('나') : node.displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

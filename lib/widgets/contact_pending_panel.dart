@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../data/remote/contact_repo.dart';
 import 'contact_ui.dart';
 
@@ -48,10 +49,10 @@ class _ContactPendingPanelState extends State<ContactPendingPanel> {
       setState(() {
         _conflicts.remove(op.id);
         _notice = result.status == ContactWriteStatus.superseded
-            ? contactSupersededNotice
+            ? contactSupersededMessage
             : keepServer
-                ? '서버 정보를 확인했어요. 확인이 끝난 대기 요청만 정리했어요.'
-                : '저장 결과를 확인했어요.';
+                ? tr('서버 정보를 확인했어요. 확인이 끝난 대기 요청만 정리했어요.')
+                : tr('저장 결과를 확인했어요.');
       });
     } catch (error) {
       if (!mounted || widget.uid != uid || !canWriteContacts(context, uid)) {
@@ -77,7 +78,7 @@ class _ContactPendingPanelState extends State<ContactPendingPanel> {
             future: _opening,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return const Text('저장 대기 기록을 읽지 못했어요. 원본을 보존하며 고객지원에 문의해 주세요.');
+                return Text(tr('저장 대기 기록을 읽지 못했어요. 원본을 보존하며 고객지원에 문의해 주세요.'));
               }
               final box = snapshot.data;
               if (box == null || box.uid != widget.uid) {
@@ -87,10 +88,10 @@ class _ContactPendingPanelState extends State<ContactPendingPanel> {
                 valueListenable: box.changes,
                 builder: (context, _, child) {
                   if (box.corruption != null) {
-                    return const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16),
-                        child: Text(
-                            '저장 대기 기록이 손상되어 원본을 보존했어요. 자동 삭제하거나 재전송하지 않아요. 고객지원에 문의해 주세요.'));
+                    return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text(tr(
+                            '저장 대기 기록이 손상되어 원본을 보존했어요. 자동 삭제하거나 재전송하지 않아요. 고객지원에 문의해 주세요.')));
                   }
                   final pending = box.pending
                       .where((op) =>
@@ -107,12 +108,14 @@ class _ContactPendingPanelState extends State<ContactPendingPanel> {
                       children: [
                         if (_notice != null) Text(_notice!),
                         if (pending.isNotEmpty) ...[
-                          Text('저장 결과 확인이 필요한 요청 ${pending.length}건',
+                          Text(
+                              tr('저장 결과 확인이 필요한 요청 {n}건',
+                                  {'n': pending.length}),
                               style: Theme.of(context).textTheme.titleMedium),
-                          const Text(
-                              '화면을 닫아도 요청이 취소되지 않아요. 자동 재시도하지 않으며 직접 결과를 확인할 수 있어요.'),
+                          Text(tr(
+                              '화면을 닫아도 요청이 취소되지 않아요. 자동 재시도하지 않으며 직접 결과를 확인할 수 있어요.')),
                           if (!canWrite)
-                            const Text('계정과 서버 프로필을 확인한 뒤 다시 확인할 수 있어요.'),
+                            Text(tr('계정과 서버 프로필을 확인한 뒤 다시 확인할 수 있어요.')),
                         ],
                         for (final op in pending)
                           Padding(
@@ -134,17 +137,17 @@ class _ContactPendingPanelState extends State<ContactPendingPanel> {
                                             ? null
                                             : () => _retry(op),
                                     child: Text(_busy.contains(op.id)
-                                        ? '결과 확인 중'
-                                        : '저장 결과 다시 확인')),
+                                        ? tr('결과 확인 중')
+                                        : tr('저장 결과 다시 확인'))),
                                 if (_conflicts.contains(op.id)) ...[
-                                  const Text(
-                                      '서버 내용은 그대로 유지해요. 취소가 아니며, 이전 요청이 더는 적용되지 않음이 확인될 때만 대기 기록을 정리해요.'),
+                                  Text(tr(
+                                      '서버 내용은 그대로 유지해요. 취소가 아니며, 이전 요청이 더는 적용되지 않음이 확인될 때만 대기 기록을 정리해요.')),
                                   TextButton(
                                       onPressed: !canWrite ||
                                               _busy.contains(op.id)
                                           ? null
                                           : () => _retry(op, keepServer: true),
-                                      child: const Text('서버 정보 유지')),
+                                      child: Text(tr('서버 정보 유지'))),
                                 ],
                               ],
                             ),
