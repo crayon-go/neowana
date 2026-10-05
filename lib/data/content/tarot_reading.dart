@@ -8,6 +8,8 @@
 /// 사람과 만나는 사람이 있는 사람 모두 자기 줄을 찾을 수 있게 두 갈래로 쓴다.
 library;
 
+import '../../core/lang.dart';
+import 'ja/tarot_reading_ja.dart';
 import 'tarot_deck.dart';
 
 /// 해석을 고르는 질문.
@@ -16,9 +18,14 @@ enum TarotTopic {
   work('일·공부', '📈'),
   money('돈', '💰');
 
-  const TarotTopic(this.label, this.emoji);
-  final String label;
+  const TarotTopic(this.koLabel, this.emoji);
+
+  /// 한국어 원문 이름.
+  final String koLabel;
   final String emoji;
+
+  /// 화면에 보이는 이름(지금 언어).
+  String get label => L.pick(ko: koLabel, ja: tarotTopicLabelJa[this]);
 }
 
 /// 카드 한 장·한 방향의 상황별 해석.
@@ -55,7 +62,11 @@ TarotSide tarotSideOf(TarotCard card, {required bool reversed}) {
   return reversed ? sides.reversed : sides.upright;
 }
 
-const tarotReadings = <int, TarotSides>{
+/// 지금 언어의 상황별 해석. 열쇠(카드 번호)는 언어와 상관없이 같다.
+Map<int, TarotSides> get tarotReadings =>
+    L.pick(ko: _tarotReadingsKo, ja: tarotReadingsJa);
+
+const _tarotReadingsKo = <int, TarotSides>{
   0: (
     upright: TarotSide(
       single: '썸이나 새 만남이 있다면 계산하지 말고 먼저 한마디 건네 보세요.',

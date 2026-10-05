@@ -1,3 +1,6 @@
+import '../../core/lang.dart';
+import 'ja/tarot_deck_ja.dart';
+
 /// 타로 메이저 아르카나 22장.
 ///
 /// 78장 전체(마이너 포함)로 늘리면 콘텐츠 작업량이 4배가 되는데 사용자 체감은
@@ -22,7 +25,10 @@ class TarotCard {
   final String reversed;
 }
 
-const tarotDeck = <TarotCard>[
+/// 지금 언어의 덱. 순서·번호는 언어와 상관없이 같다(시드가 순서로 뽑는다).
+List<TarotCard> get tarotDeck => L.pick(ko: _tarotDeckKo, ja: tarotDeckJa);
+
+const _tarotDeckKo = <TarotCard>[
   TarotCard(
     number: 0,
     name: '바보',
@@ -180,4 +186,7 @@ const tarotDeck = <TarotCard>[
 ];
 
 /// 3장 스프레드의 위치별 의미
-const spreadPositions = <String>['과거 · 돌아볼 점', '현재 · 참고할 점', '미래 · 생각해볼 방향'];
+List<String> get spreadPositions =>
+    L.pick(ko: _spreadPositionsKo, ja: spreadPositionsJa);
+
+const _spreadPositionsKo = <String>['과거 · 돌아볼 점', '현재 · 참고할 점', '미래 · 생각해볼 방향'];
