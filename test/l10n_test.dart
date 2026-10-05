@@ -1,9 +1,10 @@
-import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/lang.dart';
 import 'package:neowana/l10n/ja.dart';
+
+import '../tool/l10n_keys.dart' show collect;
 
 void main() {
   tearDown(() => applyLang(AppLang.ko));
@@ -49,14 +50,6 @@ void main() {
   });
 
   test('tr()에는 원문을 그대로 넘긴다(\$ 끼워 넣기 금지 — 열쇠가 매번 달라져 번역을 못 찾는다)', () {
-    final bad = <String>[];
-    for (final file in Directory('lib').listSync(recursive: true)) {
-      if (file is! File || !file.path.endsWith('.dart')) continue;
-      final source = file.readAsStringSync();
-      for (final m in RegExp(r"\btr\(\s*'((?:[^'\\]|\\.)*)'").allMatches(source)) {
-        if (m.group(1)!.contains(r'$')) bad.add('${file.path}: ${m.group(1)}');
-      }
-    }
-    expect(bad, isEmpty);
+    expect(collect().problems, isEmpty);
   });
 }
