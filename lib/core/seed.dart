@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'day_key.dart';
+import 'lang.dart';
 
 /// 결정론적 시드 엔진.
 ///
@@ -87,9 +88,9 @@ enum FortuneTier {
   }
 
   String get label => switch (this) {
-        FortuneTier.great => '대길',
-        FortuneTier.good => '길',
-        FortuneTier.fair => '평',
-        FortuneTier.caution => '주의',
+        FortuneTier.great => tr('대길'),
+        FortuneTier.good => tr('길'),
+        FortuneTier.fair => tr('평'),
+        FortuneTier.caution => tr('주의'),
       };
 }

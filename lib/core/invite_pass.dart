@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/remote/connection_repo.dart';
 import 'day_key.dart';
+import 'lang.dart';
 import 'prefs.dart';
 import 'today.dart';
 
@@ -21,15 +22,27 @@ class PassNews {
   final DateTime lastDay;
 
   String get message {
-    final who = name.trim().isEmpty ? '새 인연' : '$name님';
-    final more = others > 0 ? ' 외 $others명' : '';
-    return '$who$more과 연결돼서 ${passUntilLabel(lastDay)}까지 '
-        '광고 없이 해설을 볼 수 있어요';
+    final args = {
+      'name': name,
+      'others': others,
+      'date': passUntilLabel(lastDay),
+    };
+    if (name.trim().isEmpty) {
+      return others > 0
+          ? tr('새 인연 외 {others}명과 연결돼서 {date}까지 광고 없이 해설을 볼 수 있어요',
+              args)
+          : tr('새 인연과 연결돼서 {date}까지 광고 없이 해설을 볼 수 있어요', args);
+    }
+    return others > 0
+        ? tr('{name}님 외 {others}명과 연결돼서 {date}까지 광고 없이 해설을 볼 수 있어요',
+            args)
+        : tr('{name}님과 연결돼서 {date}까지 광고 없이 해설을 볼 수 있어요', args);
   }
 }
 
 /// 예: '10월 2일'
-String passUntilLabel(DateTime lastDay) => '${lastDay.month}월 ${lastDay.day}일';
+String passUntilLabel(DateTime lastDay) =>
+    tr('{m}월 {d}일', {'m': lastDay.month, 'd': lastDay.day});
 
 /// 초대 이용권. 규칙과 저장은 [Prefs]에 있고, 여기서는 연결 목록을 볼 때마다
 /// 새 연결을 기록하고 새로 받은 이용권을 한 번 알린다.

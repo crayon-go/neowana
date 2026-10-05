@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/profile.dart';
+import 'lang.dart';
 
 enum ContactOpKind { create, update, delete, repair }
 
@@ -19,7 +20,7 @@ class ContactPendingException implements Exception {
   const ContactPendingException(this.pending);
   final ContactOp pending;
   @override
-  String toString() => '이전 저장 결과 먼저 확인해 주세요. 입력한 내용은 아직 저장하지 않았어요.';
+  String toString() => tr('이전 저장 결과 먼저 확인해 주세요. 입력한 내용은 아직 저장하지 않았어요.');
 }
 
 /// JSON-safe selected source fields, including absence, not a normalized Profile.
@@ -148,10 +149,10 @@ class ContactOp {
   final int? expectedVersion;
   final Map<String, dynamic>? expectedRaw;
   String get label => switch (kind) {
-        ContactOpKind.create => '지인 등록 결과 확인',
-        ContactOpKind.update => '지인 수정 결과 확인',
-        ContactOpKind.delete => '지인 삭제 결과 확인',
-        ContactOpKind.repair => '지인 정보 복구 결과 확인',
+        ContactOpKind.create => tr('지인 등록 결과 확인'),
+        ContactOpKind.update => tr('지인 수정 결과 확인'),
+        ContactOpKind.delete => tr('지인 삭제 결과 확인'),
+        ContactOpKind.repair => tr('지인 정보 복구 결과 확인'),
       };
 
   Map<String, dynamic> toJson() => {
@@ -261,7 +262,7 @@ class ContactOutbox {
     final result = _writes.then((_) {
       if (_corruption != null) {
         throw ContactLocalException(
-            '저장 대기 기록을 읽을 수 없어요. 원본을 보존했으니 고객지원에 문의해 주세요.', _corruption);
+            tr('저장 대기 기록을 읽을 수 없어요. 원본을 보존했으니 고객지원에 문의해 주세요.'), _corruption);
       }
       return action();
     });
@@ -273,11 +274,11 @@ class ContactOutbox {
     try {
       if (!await _sp.setString(storageKey(uid),
           jsonEncode(entries.map((e) => e.toJson()).toList()))) {
-        throw const ContactLocalException('지인 저장 대기 기록을 기기에 저장하지 못했어요.');
+        throw ContactLocalException(tr('지인 저장 대기 기록을 기기에 저장하지 못했어요.'));
       }
     } catch (error) {
       if (error is ContactLocalException) rethrow;
-      throw ContactLocalException('지인 저장 대기 기록을 기기에 저장하지 못했어요.', error);
+      throw ContactLocalException(tr('지인 저장 대기 기록을 기기에 저장하지 못했어요.'), error);
     }
     _pending = List.unmodifiable(entries);
     _changes.value++;
@@ -293,8 +294,8 @@ class ContactOutbox {
           if (old.id == op.id) throw ArgumentError('Duplicate mutation ID');
         }
         if (_pending.length >= maxPending) {
-          throw const ContactLocalException(
-              '저장 결과 확인이 필요한 지인이 50명이에요. 먼저 대기 중인 결과를 확인해 주세요.');
+          throw ContactLocalException(
+              tr('저장 결과 확인이 필요한 지인이 50명이에요. 먼저 대기 중인 결과를 확인해 주세요.'));
         }
         await _save([..._pending, op]);
         return op;

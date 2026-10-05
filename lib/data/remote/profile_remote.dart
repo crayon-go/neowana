@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../core/lang.dart';
 import '../profile.dart';
 import '../saju_card.dart';
 
@@ -46,9 +47,9 @@ class RemoteProfile {
       profile = Profile.fromJson(raw);
       error = profile.validationError;
     } catch (_) {
-      error = '서버 프로필 형식을 확인하고 다시 입력해 주세요.';
+      error = tr('서버 프로필 형식을 확인하고 다시 입력해 주세요.');
     }
-    if (revision == null) error = '서버 프로필 버전을 확인할 수 없어요.';
+    if (revision == null) error = tr('서버 프로필 버전을 확인할 수 없어요.');
     return RemoteProfile._(
       exists: true,
       raw: raw,

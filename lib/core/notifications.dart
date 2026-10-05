@@ -5,6 +5,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'daily_notice.dart';
+import 'lang.dart';
 import 'prefs.dart';
 import 'weekly_landing.dart';
 
@@ -184,29 +185,30 @@ class Notifications {
         body: copy.body,
         payload: payload,
         scheduledDate: at,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             _channelId,
-            '오늘의 운세',
-            channelDescription: '매일 오늘의 운세를 알려드립니다',
+            tr('오늘의 운세'),
+            channelDescription: tr('매일 오늘의 운세를 알려드립니다'),
             importance: Importance.high,
             priority: Priority.high,
             // Names can appear; secure lock screens hide it if the user chose so.
             visibility: NotificationVisibility.private,
           ),
-          iOS: DarwinNotificationDetails(),
+          iOS: const DarwinNotificationDetails(),
         ),
         // Inexact delivery can be delayed; no exact-alarm permission is needed.
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: repeat ? DateTimeComponents.time : null,
       );
 
-  static const _connectionChannel = AndroidNotificationChannel(
-    'connections',
-    '인연 연결',
-    description: '친구가 내 초대로 연결되면 알려드립니다',
-    importance: Importance.high,
-  );
+  static AndroidNotificationChannel get _connectionChannel =>
+      AndroidNotificationChannel(
+        'connections',
+        tr('인연 연결'),
+        description: tr('친구가 내 초대로 연결되면 알려드립니다'),
+        importance: Importance.high,
+      );
   static const _connectionId = 1200;
 
   /// 서버 푸시가 앱이 꺼져 있을 때 쓸 채널. 앱 설정에서 따로 끌 수 있다.

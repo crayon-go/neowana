@@ -11,6 +11,7 @@ import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../core/lang.dart';
 import '../saju_card.dart';
 import 'connection_repo.dart';
 import 'profile_remote.dart';
@@ -26,12 +27,12 @@ class InviteRepo {
   FirebaseFirestore get _db => FirebaseFirestore.instance;
   String get _uid =>
       FirebaseAuth.instance.currentUser?.uid ??
-      (throw const InviteException('로그인한 뒤 다시 시도해 주세요.',
+      (throw InviteException(tr('로그인한 뒤 다시 시도해 주세요.'),
           reason: InviteFailure.accountChanged));
 
   void _requireUser(String uid) {
     if (FirebaseAuth.instance.currentUser?.uid != uid) {
-      throw const InviteException('계정이 변경됐어요. 다시 시도해 주세요.',
+      throw InviteException(tr('계정이 변경됐어요. 다시 시도해 주세요.'),
           reason: InviteFailure.accountChanged);
     }
   }
@@ -65,14 +66,14 @@ class InviteRepo {
     }
     try {
       return await native.timeout(const Duration(seconds: 12), onTimeout: () {
-        throw const InviteException('요청 결과를 아직 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.',
+        throw InviteException(tr('요청 결과를 아직 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.'),
             reason: InviteFailure.responseUnknown);
       });
     } on FirebaseException catch (error) {
       throw InviteException(
           error.code == 'permission-denied'
-              ? '프로필 또는 초대 정보가 변경됐어요. 정보를 다시 확인한 뒤 시도해 주세요.'
-              : '요청 결과를 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.',
+              ? tr('프로필 또는 초대 정보가 변경됐어요. 정보를 다시 확인한 뒤 시도해 주세요.')
+              : tr('요청 결과를 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.'),
           reason: error.code == 'permission-denied'
               ? InviteFailure.profileChanged
               : InviteFailure.responseUnknown);
@@ -83,12 +84,12 @@ class InviteRepo {
 
   void _validateProfile(Map<String, dynamic>? data) {
     if (data == null) {
-      throw const InviteException('프로필을 먼저 입력하고 저장해 주세요.',
+      throw InviteException(tr('프로필을 먼저 입력하고 저장해 주세요.'),
           reason: InviteFailure.profileChanged);
     }
     final profile = RemoteProfile.fromData(data);
     if (!profile.isValid || profile.cardNeedsRepair) {
-      throw const InviteException('프로필 정보가 변경됐어요. 프로필을 확인하고 저장한 뒤 다시 시도해 주세요.',
+      throw InviteException(tr('프로필 정보가 변경됐어요. 프로필을 확인하고 저장한 뒤 다시 시도해 주세요.'),
           reason: InviteFailure.profileChanged);
     }
   }
@@ -127,7 +128,7 @@ class InviteRepo {
           if (existing != null &&
               (existing is! String ||
                   !RegExp('^[$_alphabet]{$codeLength}\$').hasMatch(existing))) {
-            throw const InviteException('초대코드 정보를 확인할 수 없어요. 고객지원에 문의해 주세요.');
+            throw InviteException(tr('초대코드 정보를 확인할 수 없어요. 고객지원에 문의해 주세요.'));
           }
           final code = existing as String? ?? candidate;
           final codeRef = _db.collection('inviteCodes').doc(code);
@@ -137,7 +138,7 @@ class InviteRepo {
             throw const InviteException('collision');
           }
           if (taken.exists && taken.data()?['ownerUid'] != uid) {
-            throw const InviteException('초대코드 정보를 확인할 수 없어요. 고객지원에 문의해 주세요.');
+            throw InviteException(tr('초대코드 정보를 확인할 수 없어요. 고객지원에 문의해 주세요.'));
           }
           final shared = {
             'ownerName': current['name'],
@@ -167,14 +168,14 @@ class InviteRepo {
         rethrow;
       }
     }
-    throw const InviteException('초대코드를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    throw InviteException(tr('초대코드를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'));
   }
 
   /// Returns the current server mirror, never stale invite cards or cache data.
   Future<LinkPerson> redeem(String rawCode, {String? expectedUid}) async {
     final code = normalize(rawCode);
     if (!isValidCode(code)) {
-      throw const InviteException('초대코드는 6자입니다.');
+      throw InviteException(tr('초대코드는 6자입니다.'));
     }
 
     final uid = _uid;
@@ -185,7 +186,7 @@ class InviteRepo {
 
   LinkPerson _owner(Map<String, dynamic>? invite) {
     if (invite == null) {
-      throw const InviteException('없는 초대코드입니다. 다시 확인해 주세요.');
+      throw InviteException(tr('없는 초대코드입니다. 다시 확인해 주세요.'));
     }
     try {
       final uid = invite['ownerUid'];
@@ -202,8 +203,8 @@ class InviteRepo {
       if (card.name != name) throw const FormatException();
       return LinkPerson(uid: uid, name: name, card: card);
     } catch (_) {
-      throw const InviteException(
-          '초대 정보 형식을 확인할 수 없어요. 상대방이 초대 화면을 다시 연 뒤 시도해 주세요.',
+      throw InviteException(
+          tr('초대 정보 형식을 확인할 수 없어요. 상대방이 초대 화면을 다시 연 뒤 시도해 주세요.'),
           reason: InviteFailure.profileChanged);
     }
   }
@@ -215,7 +216,7 @@ class InviteRepo {
         ? link!['createdAt']
         : connection?['createdAt'];
     return InviteException(
-        '연결 정보 일부를 확인할 수 없어요. 연결 정보를 정리한 뒤 새 초대로 다시 연결해 주세요.',
+        tr('연결 정보 일부를 확인할 수 없어요. 연결 정보를 정리한 뒤 새 초대로 다시 연결해 주세요.'),
         reason: InviteFailure.incompleteConnection,
         incompletePeerUid: uid,
         safePeerName: name is String && name.runes.length <= 12 ? name : null,
@@ -234,7 +235,7 @@ class InviteRepo {
         .read(() => inviteRef.get(const GetOptions(source: Source.server)));
     _requireUser(uid);
     final owner = _owner(initial.data());
-    if (owner.uid == uid) throw const InviteException('자신의 초대코드는 쓸 수 없습니다.');
+    if (owner.uid == uid) throw InviteException(tr('자신의 초대코드는 쓸 수 없습니다.'));
     final ownRef = mineRef.collection('links').doc(owner.uid);
     final peerRef =
         _db.collection('users').doc(owner.uid).collection('links').doc(uid);
@@ -291,7 +292,7 @@ class InviteRepo {
           if (own.exists) throw _Rediscover();
           if (!mayCreate) {
             throw InviteException(
-                '연결 결과를 확인할 수 없거나 일부 정보가 남아 있어요. 최신 연결 정보를 확인한 뒤 정리를 확인해 주세요.',
+                tr('연결 결과를 확인할 수 없거나 일부 정보가 남아 있어요. 최신 연결 정보를 확인한 뒤 정리를 확인해 주세요.'),
                 reason: createRejected
                     ? InviteFailure.incompleteConnection
                     : InviteFailure.responseUnknown,
@@ -302,7 +303,7 @@ class InviteRepo {
           _requireUser(uid);
           final currentOwner = _owner(currentInvite.data());
           if (currentOwner.uid != owner.uid) {
-            throw const InviteException('초대 정보가 변경됐어요. 코드를 다시 확인해 주세요.',
+            throw InviteException(tr('초대 정보가 변경됐어요. 코드를 다시 확인해 주세요.'),
                 reason: InviteFailure.profileChanged);
           }
           final currentMine = (await budget.read(() => tx.get(mineRef))).data();
@@ -351,7 +352,7 @@ class InviteRepo {
       } on FirebaseException catch (error) {
         _requireUser(uid);
         if (error.code != 'permission-denied' && error.code != 'aborted') {
-          throw const InviteException('연결 결과를 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.',
+          throw InviteException(tr('연결 결과를 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.'),
               reason: InviteFailure.responseUnknown);
         }
         // A competing client may have committed first. Only reconcile reads;
@@ -361,7 +362,7 @@ class InviteRepo {
         mayCreate = false;
       }
     }
-    throw const InviteException('연결 정보가 계속 변경되고 있어요. 지도를 새로 확인한 뒤 다시 시도해 주세요.',
+    throw InviteException(tr('연결 정보가 계속 변경되고 있어요. 지도를 새로 확인한 뒤 다시 시도해 주세요.'),
         reason: InviteFailure.responseUnknown);
   }
 }

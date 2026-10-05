@@ -14,6 +14,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../core/auth_service.dart';
 import '../../core/contact_outbox.dart';
+import '../../core/lang.dart';
 
 export '../../core/contact_outbox.dart';
 
@@ -64,7 +65,7 @@ class ContactConflictException implements Exception {
   final ContactOp op;
   final Map<String, dynamic>? existingData;
   @override
-  String toString() => '지인 정보가 변경되었거나 안전하게 복구할 수 없어요. 서버 내용과 이전 저장 결과를 먼저 확인해 주세요.';
+  String toString() => tr('지인 정보가 변경되었거나 안전하게 복구할 수 없어요. 서버 내용과 이전 저장 결과를 먼저 확인해 주세요.');
 }
 
 class ContactUnconfirmedException implements Exception {
@@ -72,7 +73,7 @@ class ContactUnconfirmedException implements Exception {
   final ContactOp op;
   final Object cause;
   @override
-  String toString() => '저장 결과가 아직 확인되지 않았어요. 취소된 것은 아니니 같은 요청으로 다시 확인해 주세요.';
+  String toString() => tr('저장 결과가 아직 확인되지 않았어요. 취소된 것은 아니니 같은 요청으로 다시 확인해 주세요.');
 }
 
 class ContactRepo {
@@ -90,7 +91,7 @@ class ContactRepo {
 
   CollectionReference<Map<String, dynamic>> _col([String? expectedUid]) {
     final uid = expectedUid ?? AuthService.instance.user?.uid;
-    if (uid == null) throw StateError('로그인이 필요해요.');
+    if (uid == null) throw StateError(tr('로그인이 필요해요.'));
     AuthService.instance.requireUser(uid);
     return FirebaseFirestore.instance
         .collection('users')
@@ -166,8 +167,8 @@ class ContactRepo {
       required String expectedUid}) async {
     if (!p.isValid) throw FormatException(p.validationError!);
     if (!contactRecoveryCanAppend(expectedRaw)) {
-      throw const ContactLocalException(
-          '원본 복구 기록을 안전하게 추가할 수 없어 복구를 시작하지 않았어요. 고객지원에 문의해 주세요.');
+      throw ContactLocalException(
+          tr('원본 복구 기록을 안전하게 추가할 수 없어 복구를 시작하지 않았어요. 고객지원에 문의해 주세요.'));
     }
     return _changeRaw(id, ContactOpKind.repair, expectedRaw, expectedVersion,
         expectedUid, p);
@@ -221,7 +222,7 @@ class ContactRepo {
     if (op.uid != expectedUid) throw ArgumentError('Contact account mismatch');
     final box = await pendingFor(expectedUid);
     if (box.corruption != null) {
-      throw ContactLocalException('저장 대기 기록이 손상되어 원본을 보존했어요.', box.corruption);
+      throw ContactLocalException(tr('저장 대기 기록이 손상되어 원본을 보존했어요.'), box.corruption);
     }
     if (!box.pending.any((e) => e.id == op.id && e.sameInput(op))) {
       throw ArgumentError('Operation is not in the durable contact outbox');

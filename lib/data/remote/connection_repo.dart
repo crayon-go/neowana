@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../core/lang.dart';
 import '../profile.dart';
 import '../saju_card.dart';
 import 'people_snapshot.dart';
@@ -50,9 +51,9 @@ class InviteException implements Exception {
   String toString() => message;
 }
 
-const _unknown = InviteException('요청 결과를 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.',
+InviteException get _unknown => InviteException(tr('요청 결과를 확인하지 못했어요. 연결 상태를 다시 확인해 주세요.'),
     reason: InviteFailure.responseUnknown);
-const _changed = InviteException('연결 정보가 변경됐어요. 지도를 새로 확인하고 다시 해제를 확인해 주세요.',
+InviteException get _changed => InviteException(tr('연결 정보가 변경됐어요. 지도를 새로 확인하고 다시 해제를 확인해 주세요.'),
     reason: InviteFailure.generationChanged);
 
 /// Bounds read-only work without detaching an already submitted transaction.
@@ -176,7 +177,7 @@ class LinkPerson {
   Map<String, dynamic>? get raw => _freeze(_raw) as Map<String, dynamic>?;
 
   /// 이름은 온보딩에서 선택 입력이라 빈 값이 실제로 온다.
-  String get displayName => name.trim().isEmpty ? '이름 미설정' : name;
+  String get displayName => name.trim().isEmpty ? tr('이름 미설정') : name;
 
   static LinkPerson? fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
@@ -283,7 +284,7 @@ class ConnectionRepo {
 
   void _validatePeer(String me, String otherUid) {
     if (otherUid.isEmpty || otherUid.contains('/') || otherUid == me) {
-      throw const InviteException('연결할 상대 정보를 다시 확인해 주세요.');
+      throw InviteException(tr('연결할 상대 정보를 다시 확인해 주세요.'));
     }
   }
 
@@ -295,7 +296,7 @@ class ConnectionRepo {
       String? expectedUid}) async {
     final me = FirebaseAuth.instance.currentUser?.uid;
     if (me == null) {
-      throw const InviteException('로그인한 뒤 다시 확인해 주세요.',
+      throw InviteException(tr('로그인한 뒤 다시 확인해 주세요.'),
           reason: InviteFailure.accountChanged);
     }
     _requireUser(expectedUid ?? me);
@@ -305,7 +306,7 @@ class ConnectionRepo {
       throw _changed;
     }
     if (baseline == null && expectedCreatedAt == null) {
-      throw const InviteException('최신 연결 정보를 먼저 확인하고 해제를 다시 확인해 주세요.',
+      throw InviteException(tr('최신 연결 정보를 먼저 확인하고 해제를 다시 확인해 주세요.'),
           reason: InviteFailure.generationChanged);
     }
     final key = '$me/$otherUid/${baseline?._key ?? 'stamp:$expectedCreatedAt'}';
@@ -321,12 +322,12 @@ class ConnectionRepo {
     }
     try {
       await native.timeout(const Duration(seconds: 12), onTimeout: () {
-        throw const InviteException(
-            '연결 해제 결과를 아직 확인하지 못했어요. 지도를 새로 확인하고 다시 확인해 주세요.',
+        throw InviteException(
+            tr('연결 해제 결과를 아직 확인하지 못했어요. 지도를 새로 확인하고 다시 확인해 주세요.'),
             reason: InviteFailure.responseUnknown);
       });
     } on FirebaseException {
-      throw const InviteException('연결 상태를 확인하지 못했어요. 지도를 새로 확인한 뒤 다시 확인해 주세요.',
+      throw InviteException(tr('연결 상태를 확인하지 못했어요. 지도를 새로 확인한 뒤 다시 확인해 주세요.'),
           reason: InviteFailure.responseUnknown);
     } finally {
       _requireUser(me);
@@ -335,7 +336,7 @@ class ConnectionRepo {
 
   void _requireUser(String uid) {
     if (FirebaseAuth.instance.currentUser?.uid != uid) {
-      throw const InviteException('계정이 변경됐어요. 다시 확인해 주세요.',
+      throw InviteException(tr('계정이 변경됐어요. 다시 확인해 주세요.'),
           reason: InviteFailure.accountChanged);
     }
   }
@@ -399,8 +400,8 @@ class ConnectionRepo {
         } on FirebaseException catch (error) {
           _requireUser(me);
           if (error.code != 'permission-denied' || attempt == 2) {
-            throw const InviteException(
-                '연결 해제 결과를 확인하지 못했어요. 지도를 새로 확인한 뒤 다시 확인해 주세요.',
+            throw InviteException(
+                tr('연결 해제 결과를 확인하지 못했어요. 지도를 새로 확인한 뒤 다시 확인해 주세요.'),
                 reason: InviteFailure.responseUnknown);
           }
         }

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../core/lang.dart';
 import '../profile.dart';
 import 'connection_repo.dart';
 import 'contact_repo.dart';
@@ -106,7 +107,7 @@ class PeopleSnapshot<T> {
       issues.add(PersonReadIssue(
         id: doc.id,
         safeName: _safeName(raw['name']),
-        label: metadataValid ? '지인 정보를 확인해 주세요.' : '지인 저장 상태를 확인해 주세요.',
+        label: metadataValid ? tr('지인 정보를 확인해 주세요.') : tr('지인 저장 상태를 확인해 주세요.'),
         kind: PersonReadKind.contact,
         raw: raw,
         version: version,
@@ -140,7 +141,7 @@ class PeopleSnapshot<T> {
       issues.add(PersonReadIssue(
         id: doc.id,
         safeName: _safeName(raw['name']),
-        label: '연결된 사람의 카드 정보를 확인할 수 없어요.',
+        label: tr('연결된 사람의 카드 정보를 확인할 수 없어요.'),
         kind: PersonReadKind.link,
         raw: raw,
         createdAt: raw['createdAt'] is Timestamp
@@ -158,7 +159,7 @@ class PeopleSnapshot<T> {
 }
 
 String _safeName(Object? value) {
-  if (value is! String || value.trim().isEmpty) return '이름 확인 필요';
+  if (value is! String || value.trim().isEmpty) return tr('이름 확인 필요');
   return String.fromCharCodes(value.trim().runes.take(12));
 }
 

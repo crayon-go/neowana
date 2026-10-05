@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../data/profile.dart';
 import '../data/remote/connection_repo.dart';
 import '../data/remote/user_repo.dart';
+import 'lang.dart';
 import 'prefs.dart';
 import 'record_store.dart';
 
@@ -99,7 +100,7 @@ class ProfileSession extends ChangeNotifier {
       _initialized = true;
       _profile = null;
       _remote = null;
-      _error = '로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.';
+      _error = tr('로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.');
       notifyListeners();
     });
     return _select(_currentUid());
@@ -149,17 +150,17 @@ class ProfileSession extends ChangeNotifier {
           _remote = failure.remote;
           _hasConflict = true;
           _profile = _validCache;
-          _error = '서버와 기기의 프로필이 달라요. 사용할 프로필을 선택해 주세요.';
+          _error = tr('서버와 기기의 프로필이 달라요. 사용할 프로필을 선택해 주세요.');
         } else {
           _offline = failure is TimeoutException ||
               (failure is FirebaseException &&
                   ['unavailable', 'deadline-exceeded'].contains(failure.code));
           _profile = _offline ? _validCache : null;
           _error = _offline
-              ? '서버에 연결하지 못했어요. 같은 계정의 기기 저장본만 사용합니다.'
+              ? tr('서버에 연결하지 못했어요. 같은 계정의 기기 저장본만 사용합니다.')
               : failure is FormatException
                   ? failure.message
-                  : '프로필을 확인하거나 저장하지 못했어요. 다시 시도해 주세요.';
+                  : tr('프로필을 확인하거나 저장하지 못했어요. 다시 시도해 주세요.');
         }
         if (reportFailure) rethrow;
       } finally {
@@ -340,7 +341,7 @@ class ProfileSession extends ChangeNotifier {
       if (_uid == null) return;
       final local = _prefs.profile;
       if (local == null || !local.isValid) {
-        throw const FormatException('기기 프로필을 먼저 올바르게 입력해 주세요.');
+        throw FormatException(tr('기기 프로필을 먼저 올바르게 입력해 주세요.'));
       }
       final fresh = await _repo.fetchProfile(_uid!);
       if (!_active(generation)) return;
@@ -361,8 +362,8 @@ class ProfileSession extends ChangeNotifier {
     } catch (failure) {
       if (!_active(generation)) return;
       _notice = failure is TimeoutException
-          ? '프로필은 저장됐지만 인연 카드 갱신 여부를 확인하지 못했어요. 새로고침하면 재시도합니다.'
-          : '프로필은 저장됐지만 인연 카드 갱신에 실패했어요. 새로고침하면 재시도합니다.';
+          ? tr('프로필은 저장됐지만 인연 카드 갱신 여부를 확인하지 못했어요. 새로고침하면 재시도합니다.')
+          : tr('프로필은 저장됐지만 인연 카드 갱신에 실패했어요. 새로고침하면 재시도합니다.');
     }
   }
 

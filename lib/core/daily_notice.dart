@@ -3,6 +3,7 @@ import '../data/profile.dart';
 import '../data/relation_role.dart';
 import '../data/saju_card.dart';
 import '../data/weekly_report.dart';
+import 'lang.dart';
 
 /// 알림 문구에 쓸 인연 한 명. [pairKey]는 인연 화면과 같은 값을 써야 문구가 일치한다.
 class NoticePerson {
@@ -19,7 +20,8 @@ class NoticePerson {
 
 typedef NoticeCopy = ({String title, String body});
 
-const genericNotice = (title: '오늘의 운세를 확인해보세요', body: '총운·애정운·금전운을 확인해보세요');
+NoticeCopy get genericNotice =>
+    (title: tr('오늘의 운세를 확인해보세요'), body: tr('총운·애정운·금전운을 확인해보세요'));
 
 /// 인연 문구에 올릴 최소 궁합 점수. 낮은 점수를 알림으로 보내면 열어볼 이유가 없다.
 const noticeMinScore = 70;
@@ -63,7 +65,10 @@ NoticeCopy dailyNotice({
       final list = candidates.toList();
       final pick = list[(day ~/ 2) % list.length];
       return (
-        title: '오늘 ${pick.person.name}님과 궁합 ${pick.relation.score}점',
+        title: tr('오늘 {name}님과 궁합 {score}점', {
+          'name': pick.person.name,
+          'score': pick.relation.score,
+        }),
         body: '${pick.relation.roleLabel} · ${pick.relation.line}',
       );
     }
@@ -72,8 +77,9 @@ NoticeCopy dailyNotice({
   final name = me.name.trim();
   return (
     title: name.isEmpty
-        ? '오늘 총운 ${fortune.total}점'
-        : '$name님, 오늘 총운 ${fortune.total}점',
+        ? tr('오늘 총운 {score}점', {'score': fortune.total})
+        : tr('{name}님, 오늘 총운 {score}점',
+            {'name': name, 'score': fortune.total}),
     body: fortune.headline,
   );
 }
@@ -128,10 +134,15 @@ NoticeCopy weeklyNotice(Profile me, WeeklyReport report) {
   final star = report.star;
   final top = report.top!;
   return (
-    title: name.isEmpty ? '이번 주 인연 리포트가 왔어요' : '$name님의 이번 주 인연 리포트',
+    title: name.isEmpty
+        ? tr('이번 주 인연 리포트가 왔어요')
+        : tr('{name}님의 이번 주 인연 리포트', {'name': name}),
     body: star != null
-        ? '이번 주는 ${star.called} 기운이 오르는 주예요 · '
-            '${star.boostDays.map((i) => weekdayNames[i]).join('·')}요일'
-        : '이번 주 가장 잘 맞는 인연은 ${top.called} · 평균 ${top.average}점',
+        ? tr('이번 주는 {called} 기운이 오르는 주예요 · {days}요일', {
+            'called': star.called,
+            'days': star.boostDays.map((i) => weekdayNames[i]).join('·'),
+          })
+        : tr('이번 주 가장 잘 맞는 인연은 {called} · 평균 {score}점',
+            {'called': top.called, 'score': top.average}),
   );
 }

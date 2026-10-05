@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/profile.dart';
 import 'day_key.dart';
+import 'lang.dart';
 
 /// 로컬 설정과 계정별 프로필 캐시. ProfileSession이 확인한 계정을 선택한다.
 class Prefs {
@@ -57,13 +58,13 @@ class Prefs {
     } else {
       throw StateError('Unsupported preference type');
     }
-    if (!saved) throw StateError('설정을 저장하지 못했어요. 다시 시도해 주세요.');
+    if (!saved) throw StateError(tr('설정을 저장하지 못했어요. 다시 시도해 주세요.'));
     _values[key] = value;
   }
 
   Future<void> _remove(String key) async {
     if (!await _sp.remove(key)) {
-      throw StateError('설정을 저장하지 못했어요. 다시 시도해 주세요.');
+      throw StateError(tr('설정을 저장하지 못했어요. 다시 시도해 주세요.'));
     }
     _values.remove(key);
   }
@@ -141,7 +142,7 @@ class Prefs {
     try {
       return p.validationError;
     } catch (_) {
-      return '프로필 정보를 확인하고 다시 입력해 주세요.';
+      return tr('프로필 정보를 확인하고 다시 입력해 주세요.');
     }
   }
 
@@ -154,7 +155,7 @@ class Prefs {
     if (!hasProfileData) return null;
     final p = profile;
     return p == null
-        ? '저장된 프로필을 읽지 못했어요. 정보를 다시 입력해 주세요.'
+        ? tr('저장된 프로필을 읽지 못했어요. 정보를 다시 입력해 주세요.')
         : _validationError(p);
   }
 
@@ -198,13 +199,13 @@ class Prefs {
         throw const FormatException('Unsupported JSON value');
       });
     } catch (_) {
-      throw const FormatException('프로필 원본에 저장할 수 없는 형식이 있어요.');
+      throw FormatException(tr('프로필 원본에 저장할 수 없는 형식이 있어요.'));
     }
   }
 
   Future<void> _backupProfile(Object raw, String? uid) async {
     if (raw is! String) {
-      throw StateError('저장된 프로필의 형식을 보존할 수 없어요.');
+      throw StateError(tr('저장된 프로필의 형식을 보존할 수 없어요.'));
     }
     final recoveryKey = storageKey(_kProfileRecovery, uid);
     final conflictsKey = storageKey(_kProfileConflicts, uid);
@@ -212,7 +213,7 @@ class Prefs {
     final conflicts = _values[conflictsKey];
     if ((recovery != null && recovery is! String) ||
         (conflicts != null && conflicts is! List<String>)) {
-      throw StateError('프로필 원본보관공간을 확인해 주세요. 저장 형식이 올바르지 않아요.');
+      throw StateError(tr('프로필 원본보관공간을 확인해 주세요. 저장 형식이 올바르지 않아요.'));
     }
     final entries = conflicts as List<String>? ?? const <String>[];
     if (recovery == raw || entries.contains(raw)) return;
@@ -220,7 +221,7 @@ class Prefs {
       await _write(recoveryKey, raw);
     } else {
       if (entries.length >= 10) {
-        throw StateError('프로필 원본보관공간을 확인해 주세요. 기존 원본은 자동 삭제하지 않아요.');
+        throw StateError(tr('프로필 원본보관공간을 확인해 주세요. 기존 원본은 자동 삭제하지 않아요.'));
       }
       await _write(conflictsKey, [...entries, raw]);
     }
@@ -378,7 +379,7 @@ class Prefs {
       await _write(_kUnlockPrefix + featureDetail, legacy);
     }
     if (!await _sp.remove(_kLegacyUnlockedDates)) {
-      throw StateError('잠금 해제 기록을 옮기지 못했어요.');
+      throw StateError(tr('잠금 해제 기록을 옮기지 못했어요.'));
     }
     _values.remove(_kLegacyUnlockedDates);
   }
@@ -407,7 +408,7 @@ class Prefs {
     final raw = _values[key];
     if (raw == null) return const [];
     if (raw is! List<String>) {
-      throw StateError('저장된 상대 목록의 형식을 확인해 주세요.');
+      throw StateError(tr('저장된 상대 목록의 형식을 확인해 주세요.'));
     }
     return raw;
   }

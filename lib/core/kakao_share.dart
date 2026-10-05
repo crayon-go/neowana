@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:kakao_flutter_sdk_share/kakao_flutter_sdk_share.dart';
 
 import 'install_invite.dart';
+import 'lang.dart';
 
 /// 카카오톡 공유. 휴대폰 공유창 대신 그림·버튼이 있는 카드 메시지로 보낸다.
 ///
@@ -99,6 +100,13 @@ class KakaoMessage {
   final String? imageUrl;
   final Size? imageSize;
 
+  /// 공유 문구의 직접 입력 안내 줄 앞부분(지금 언어). 초대 화면·도전장과 같은 문구.
+  static String get _directEntryPrefix {
+    final line = tr('이미 앱이 있다면 인연 탭에서 초대코드 [{code}]를 입력해 주세요.');
+    final slot = line.indexOf('{code}');
+    return slot < 0 ? line : line.substring(0, slot);
+  }
+
   static final _link = RegExp(r'https://play\.google\.com/store/apps/details\?\S+');
 
   /// 앱의 공유 문구에서 만든다. 스토어 링크가 없으면 null(카카오 버튼을 감춘다).
@@ -118,7 +126,10 @@ class KakaoMessage {
         .split('\n')
         .map((line) => line.replaceAll(_link, '').trim())
         // 카카오 메시지는 버튼이 앱을 열어 주므로 직접 입력 안내가 필요 없다.
-        .where((line) => line.isNotEmpty && !line.startsWith('이미 앱이 있다면'))
+        .where((line) =>
+            line.isNotEmpty &&
+            !line.startsWith('이미 앱이 있다면') &&
+            !line.startsWith(_directEntryPrefix))
         .toList();
     if (lines.isEmpty) return null;
     return KakaoMessage(
@@ -151,8 +162,8 @@ class KakaoMessage {
         link: open,
       ),
       buttons: [
-        Button(title: '앱에서 보기', link: open),
-        Button(title: '설치하고 보기', link: install),
+        Button(title: tr('앱에서 보기'), link: open),
+        Button(title: tr('설치하고 보기'), link: install),
       ],
     );
   }
