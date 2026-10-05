@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/ad_service.dart';
 import '../core/day_key.dart';
 import '../core/install_invite.dart';
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
@@ -17,9 +18,14 @@ import '../widgets/tarot_card_view.dart';
 import '../widgets/ui.dart';
 import '../widgets/share_frame.dart';
 
-String tarotShareText(List<String> cardNames) =>
-    '오늘의 타로 세 장: ${cardNames.join(' · ')}\n'
-    '내 카드도 뽑아 보기 ${InstallInvite.storeLink(source: 'tarot_share')}';
+String tarotShareText(List<String> cardNames) => tr(
+      '오늘의 타로 세 장: {cards}\n'
+      '내 카드도 뽑아 보기 {link}',
+      {
+        'cards': cardNames.join(' · '),
+        'link': InstallInvite.storeLink(source: 'tarot_share'),
+      },
+    );
 
 /// 타로 3장 뽑기.
 ///
@@ -85,9 +91,9 @@ class _TarotScreenState extends State<TarotScreen> {
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                '카드는 확인했지만 뽑기 기록을 저장하지 못했어요. 같은 생년 정보로 다시 열면 같은 카드가 나와요.',
+                tr('카드는 확인했지만 뽑기 기록을 저장하지 못했어요. 같은 생년 정보로 다시 열면 같은 카드가 나와요.'),
               ),
             ),
           );
@@ -130,7 +136,7 @@ class _TarotScreenState extends State<TarotScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('해석 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')),
+          SnackBar(content: Text(tr('해석 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.'))),
         );
       }
     } finally {
@@ -153,7 +159,7 @@ class _TarotScreenState extends State<TarotScreen> {
     final allRevealed = _revealed.length == 3;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('오늘의 타로')),
+      appBar: AppBar(title: Text(tr('오늘의 타로'))),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -164,15 +170,15 @@ class _TarotScreenState extends State<TarotScreen> {
                 children: [
                   const SizedBox(height: Sp.sm),
                   Text(
-                    allRevealed ? '오늘의 세 장' : '카드를 눌러 뒤집어보세요',
+                    allRevealed ? tr('오늘의 세 장') : tr('카드를 눌러 뒤집어보세요'),
                     textAlign: TextAlign.center,
                     style: t.headlineSmall,
                   ),
                   const SizedBox(height: Sp.sm),
                   Text(
                     allRevealed
-                        ? '같은 생년 정보로 다시 보면 오늘의 카드는 같아요'
-                        : '세 장의 카드를 눌러 하나씩 확인해 보세요',
+                        ? tr('같은 생년 정보로 다시 보면 오늘의 카드는 같아요')
+                        : tr('세 장의 카드를 눌러 하나씩 확인해 보세요'),
                     textAlign: TextAlign.center,
                     style: t.bodyMedium,
                   ),
@@ -225,9 +231,9 @@ class _TarotScreenState extends State<TarotScreen> {
                           size: 20,
                           color: AppTheme.gold,
                         ),
-                        label: const Text(
-                          '오늘의 카드 공유하기',
-                          style: TextStyle(color: AppTheme.gold),
+                        label: Text(
+                          tr('오늘의 카드 공유하기'),
+                          style: const TextStyle(color: AppTheme.gold),
                         ),
                       ),
                     ),
@@ -248,13 +254,13 @@ class _TarotScreenState extends State<TarotScreen> {
                         accent: true,
                         padding: const EdgeInsets.all(Sp.xxl),
                         child: RewardGate(
-                          title: '세 장의 해석이 준비됐어요',
+                          title: tr('세 장의 해석이 준비됐어요'),
                           previews: [
                             for (final c in _cards)
                               GatePreview(
                                   '${c.position} · ${c.card.name}', c.meaning),
                           ],
-                          benefits: const ['연애·일·돈 풀이', '떠올릴 순간'],
+                          benefits: [tr('연애·일·돈 풀이'), tr('떠올릴 순간')],
                           loading: _loadingAd,
                           onUnlock: _unlockInterpretation,
                           dense: true,
@@ -262,9 +268,9 @@ class _TarotScreenState extends State<TarotScreen> {
                       ),
                   ],
                   const SizedBox(height: Sp.section),
-                  const Footnote(
-                    '과거·현재·미래는 카드를 읽는 관점이에요. '
-                    '문구는 카드의 정·역방향에 따른 공통 해석이며, 실제 미래를 예측하지 않아요.',
+                  Footnote(
+                    tr('과거·현재·미래는 카드를 읽는 관점이에요. '
+                        '문구는 카드의 정·역방향에 따른 공통 해석이며, 실제 미래를 예측하지 않아요.'),
                     center: true,
                   ),
                 ],
@@ -291,7 +297,7 @@ class _DrawnCard {
 
   String get meaning => isReversed ? card.reversed : card.upright;
   TarotSide get side => tarotSideOf(card, reversed: isReversed);
-  String get orientation => isReversed ? '역방향' : '정방향';
+  String get orientation => isReversed ? tr('역방향') : tr('정방향');
 }
 
 /// 카드 한 장. 탭하면 떠올라 3D로 돌며 열린다(연출은 [TarotFlipCard]).
@@ -330,9 +336,13 @@ class _CardTile extends StatelessWidget {
       excludeSemantics: true,
       button: true,
       label: revealed
-          ? '${drawn.position} 카드, ${drawn.card.name}, ${drawn.orientation}'
-          : '${drawn.position} 카드, 공개 전',
-      hint: revealed ? '눌러서 크게 보기' : '눌러서 카드 공개',
+          ? tr('{position} 카드, {name}, {orientation}', {
+              'position': drawn.position,
+              'name': drawn.card.name,
+              'orientation': drawn.orientation,
+            })
+          : tr('{position} 카드, 공개 전', {'position': drawn.position}),
+      hint: revealed ? tr('눌러서 크게 보기') : tr('눌러서 카드 공개'),
       onTap: revealed ? onZoom : onTap,
       child: Material(
         type: MaterialType.transparency,
@@ -387,11 +397,12 @@ class _TarotShareCard extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '${date.year}년 ${date.month}월 ${date.day}일',
+            tr('{y}년 {m}월 {d}일',
+                {'y': date.year, 'm': date.month, 'd': date.day}),
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.sm),
-          Text('오늘의 타로 세 장', style: t.titleMedium),
+          Text(tr('오늘의 타로 세 장'), style: t.titleMedium),
           const SizedBox(height: Sp.xl),
           // 세 장 모두 같은 비율의 그림이라 높이가 저절로 맞는다.
           IntrinsicHeight(
@@ -464,7 +475,8 @@ class _TopicPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('무엇이 궁금하세요?', style: Theme.of(context).textTheme.titleSmall),
+        Text(tr('무엇이 궁금하세요?'),
+            style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: Sp.sm),
         Row(
           children: [
@@ -561,7 +573,7 @@ class _Interpretation extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('오늘 이런 순간에 떠올리세요', style: t.labelMedium),
+                    Text(tr('오늘 이런 순간에 떠올리세요'), style: t.labelMedium),
                     const SizedBox(height: 2),
                     Text(drawn.side.moment, style: t.bodyMedium),
                   ],
@@ -587,7 +599,10 @@ class _TopicReading extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final lines = switch (topic) {
-      TarotTopic.love => [('혼자라면', side.single), ('만나는 사람이 있다면', side.couple)],
+      TarotTopic.love => [
+          (tr('혼자라면'), side.single),
+          (tr('만나는 사람이 있다면'), side.couple),
+        ],
       TarotTopic.work => [(null, side.work)],
       TarotTopic.money => [(null, side.money)],
     };

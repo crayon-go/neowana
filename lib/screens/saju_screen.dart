@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/lang.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
 import '../core/today.dart';
@@ -42,7 +43,7 @@ class SajuScreen extends StatelessWidget {
     final chapters = dayGanChapters[chart.self]!;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('내 사주 원국')),
+      appBar: AppBar(title: Text(tr('내 사주 원국'))),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -54,11 +55,11 @@ class SajuScreen extends StatelessWidget {
                   StaggerIn(index: 0, child: _SelfCard(chart: chart, profile: profile)),
                   const SizedBox(height: Sp.section),
 
-                  const SectionHeader('네 기둥', subtitle: '태어난 해·월·일·시를 간지로 나타낸 값이에요.'),
+                  SectionHeader(tr('네 기둥'), subtitle: tr('태어난 해·월·일·시를 간지로 나타낸 값이에요.')),
                   StaggerIn(index: 1, child: _PillarRow(chart: chart, colors: _ohaengColor)),
                   if (!chart.hourKnown) ...[
                     const SizedBox(height: Sp.md),
-                    const Footnote('설정에서 태어난 시간을 입력하면 시주까지 나옵니다.'),
+                    Footnote(tr('설정에서 태어난 시간을 입력하면 시주까지 나옵니다.')),
                   ],
                   const SizedBox(height: Sp.section),
 
@@ -67,9 +68,9 @@ class SajuScreen extends StatelessWidget {
                   // 01~03은 장마다 다온이 할 일 하나로 끝낸다.
                   _ChapterHeader(
                     no: 1,
-                    title: '나를 닮은 풍경',
-                    subtitle: '${chart.self.label}${chart.self.ohaeng.label} 일간을 '
-                        '그림 한 장으로 보면 이래요.',
+                    title: tr('나를 닮은 풍경'),
+                    subtitle: tr('{gan}{ohaeng} 일간을 그림 한 장으로 보면 이래요.',
+                        {'gan': chart.self.label, 'ohaeng': chart.self.ohaeng.label}),
                   ),
                   _Chapter(
                     text: chapters.scenery,
@@ -78,7 +79,7 @@ class SajuScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: Sp.section),
 
-                  const _ChapterHeader(no: 2, title: '이럴 때 빛나요'),
+                  _ChapterHeader(no: 2, title: tr('이럴 때 빛나요')),
                   _Chapter(
                     text: chapters.strength,
                     pose: MascotPose.daonGood,
@@ -86,7 +87,7 @@ class SajuScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: Sp.section),
 
-                  const _ChapterHeader(no: 3, title: '이럴 때 걸려요'),
+                  _ChapterHeader(no: 3, title: tr('이럴 때 걸려요')),
                   _Chapter(
                     text: chapters.shadow,
                     pose: MascotPose.daonCheer,
@@ -96,14 +97,15 @@ class SajuScreen extends StatelessWidget {
 
                   _ChapterHeader(
                     no: 4,
-                    title: '이런 사람이에요',
-                    subtitle: '${chart.self.label}${chart.self.ohaeng.label} 일간에게 자주 보이는 '
+                    title: tr('이런 사람이에요'),
+                    subtitle: tr('{gan}{ohaeng} 일간에게 자주 보이는 '
                         '장면이에요. 몇 개나 해당되나요?',
+                        {'gan': chart.self.label, 'ohaeng': chart.self.ohaeng.label}),
                   ),
                   StaggerIn(index: 2, child: _SceneCard(self: chart.self)),
                   const SizedBox(height: Sp.section),
 
-                  const _ChapterHeader(no: 5, title: '오행 분포'),
+                  _ChapterHeader(no: 5, title: tr('오행 분포')),
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,8 +118,8 @@ class SajuScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: Sp.sm),
                         Text(
-                          '목 → 화 → 토 → 금 → 수 → 다시 목, 앞의 기운이 뒤의 기운을 '
-                          '살려주는 순서예요. 없는 오행은 점선 구슬이고, 거기서는 기운이 흐르지 않아요.',
+                          tr('목 → 화 → 토 → 금 → 수 → 다시 목, 앞의 기운이 뒤의 기운을 '
+                              '살려주는 순서예요. 없는 오행은 점선 구슬이고, 거기서는 기운이 흐르지 않아요.'),
                           textAlign: TextAlign.center,
                           style: t.bodySmall,
                         ),
@@ -146,7 +148,7 @@ class SajuScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Eyebrow('참고할 한마디'),
+                        Eyebrow(tr('참고할 한마디')),
                         const SizedBox(height: Sp.md),
                         Text(advice, style: t.bodyLarge?.copyWith(color: AppTheme.goldSoft)),
                       ],
@@ -155,7 +157,7 @@ class SajuScreen extends StatelessWidget {
                   const SizedBox(height: Sp.section),
 
                   // 다 읽은 자리에서 멈추지 않게, 내 사주를 그대로 쓰는 다음 화면 둘.
-                  const SectionHeader('다음엔 어디로'),
+                  SectionHeader(tr('다음엔 어디로')),
                   _NextSteps(profile: profile),
                   const SizedBox(height: Sp.section),
 
@@ -193,9 +195,13 @@ class _SelfCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '양력 ${b.year}년 ${b.month}월 ${b.day}일'
-            '${profile.lunar ? (profile.leapMonth ? ' (음력 윤달 입력)' : ' (음력 입력)') : ''}'
-            '${chart.hourKnown ? ' · ${profile.birthTimeLabel} (${profile.sajuHour!.label})' : ' · 시 모름'}',
+            tr('양력 {y}년 {m}월 {d}일', {'y': b.year, 'm': b.month, 'd': b.day}) +
+                (profile.lunar
+                    ? ' ${profile.leapMonth ? tr('(음력 윤달 입력)') : tr('(음력 입력)')}'
+                    : '') +
+                (chart.hourKnown
+                    ? ' · ${profile.birthTimeLabel} (${profile.sajuHour!.label})'
+                    : ' · ${tr('시 모름')}'),
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.md),
@@ -231,7 +237,7 @@ class _SelfCard extends StatelessWidget {
             children: [
               Pill(chapters.archetype, filled: true),
               Pill(text.nature),
-              Pill('${chart.animal}띠'),
+              Pill(tr('{animal}띠', {'animal': chart.animal})),
             ],
           ),
           const SizedBox(height: Sp.lg),
@@ -317,8 +323,8 @@ class _NextSteps extends StatelessWidget {
       children: [
         EntryTile(
           leading: const MascotImage(MascotPose.yeoniHeart, height: 44),
-          title: '궁합 보기',
-          subtitle: '그 사람과 내 사주는 어떻게 만날까요?',
+          title: tr('궁합 보기'),
+          subtitle: tr('그 사람과 내 사주는 어떻게 만날까요?'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -329,8 +335,9 @@ class _NextSteps extends StatelessWidget {
         const SizedBox(height: Sp.md),
         EntryTile(
           leading: const MascotImage(MascotPose.daonScroll, height: 44),
-          title: '$year 신년운세',
-          subtitle: '${yearPillarOf(year).label}년, 이 사주에는 어떤 해일까요?',
+          title: tr('{year} 신년운세', {'year': year}),
+          subtitle: tr('{label}년, 이 사주에는 어떤 해일까요?',
+              {'label': yearPillarOf(year).label}),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -376,11 +383,11 @@ class _SceneCard extends StatelessWidget {
           const SizedBox(height: Sp.lg),
           const Divider(),
           const SizedBox(height: Sp.lg),
-          _SceneLine(label: '이럴 때 힘이 나요', text: s.energized),
+          _SceneLine(label: tr('이럴 때 힘이 나요'), text: s.energized),
           const SizedBox(height: Sp.lg),
-          _SceneLine(label: '이럴 때 지쳐요', text: s.drained),
+          _SceneLine(label: tr('이럴 때 지쳐요'), text: s.drained),
           const SizedBox(height: Sp.lg),
-          const Eyebrow('주변에서 자주 듣는 말'),
+          Eyebrow(tr('주변에서 자주 듣는 말')),
           const SizedBox(height: Sp.sm),
           Text(
             '“${s.heard}”',
@@ -439,7 +446,7 @@ class _MomentBox extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Eyebrow('이런 순간에 티가 나요'),
+          Eyebrow(tr('이런 순간에 티가 나요')),
           const SizedBox(height: Sp.sm),
           for (final line in lines) ...[
             Text(keepWords(line), semanticsLabel: line, style: t.bodyMedium),
@@ -465,18 +472,18 @@ class _PillarRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _PillarCell(label: '연주', pillar: chart.year, colors: colors),
+          _PillarCell(label: tr('연주'), pillar: chart.year, colors: colors),
           const SizedBox(width: Sp.sm),
-          _PillarCell(label: '월주', pillar: chart.month, colors: colors),
+          _PillarCell(label: tr('월주'), pillar: chart.month, colors: colors),
           const SizedBox(width: Sp.sm),
           _PillarCell(
-            label: '일주',
+            label: tr('일주'),
             pillar: chart.day,
             colors: colors,
             self: true,
           ),
           const SizedBox(width: Sp.sm),
-          _PillarCell(label: '시주', pillar: chart.hour, colors: colors),
+          _PillarCell(label: tr('시주'), pillar: chart.hour, colors: colors),
         ],
       ),
     );
@@ -616,29 +623,33 @@ class _NoticeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final lines = <String>[
-      '연주와 월주는 절기(節氣)를 기준으로 바뀝니다. 생일이 입춘(2월 4일경) 전이면 '
-          '사주에서는 앞 해의 간지를 씁니다. 그래서 양력 연도 기준 띠와 다를 수 있습니다.',
+      tr('연주와 월주는 절기(節氣)를 기준으로 바뀝니다. 생일이 입춘(2월 4일경) 전이면 '
+          '사주에서는 앞 해의 간지를 씁니다. 그래서 양력 연도 기준 띠와 다를 수 있습니다.'),
       if (chart.lateNightHour)
-        '밤 11시대(자시) 출생은 기준에 따라 일주가 갈립니다. 이 앱은 자시부터 다음 날 '
-            '일주로 계산합니다. 다른 기준의 만세력과 하루 차이가 날 수 있습니다.',
-      '한국 표준시는 동경 135도 기준이라 실제 해보다 약 30분 빠릅니다. 그래서 일주·시주는 '
+        tr('밤 11시대(자시) 출생은 기준에 따라 일주가 갈립니다. 이 앱은 자시부터 다음 날 '
+            '일주로 계산합니다. 다른 기준의 만세력과 하루 차이가 날 수 있습니다.'),
+      tr('한국 표준시는 동경 135도 기준이라 실제 해보다 약 30분 빠릅니다. 그래서 일주·시주는 '
           '동경 127.5도 기준 시각으로 계산합니다(지금은 30분, 1954~1961년은 보정 없음, '
-          '서머타임 기간은 한 시간 더 당김). 출생지별 경도·균시차는 보정하지 않습니다.',
+          '서머타임 기간은 한 시간 더 당김). 출생지별 경도·균시차는 보정하지 않습니다.'),
       if (chart.solarTime case final t? when chart.solarShift > 0)
-        '입력한 ${profile.birthTimeLabel}${josa(profile.birthTimeLabel!, '을', '를')} ${chart.shiftLabel} 당긴 '
-            '${t.hour}시 ${t.minute}분으로 시주를 정했어요.',
+        tr('입력한 {time|을/를} {shift} 당긴 {h}시 {min}분으로 시주를 정했어요.', {
+          'time': profile.birthTimeLabel,
+          'shift': chart.shiftLabel,
+          'h': t.hour,
+          'min': t.minute,
+        }),
       if (chart.hourKnown && profile.birthMinute == null)
-        '분을 모르면 정시(0분)로 계산합니다. 경계 근처라면 분까지 넣어 주세요.',
-      if (!chart.hourKnown) '시간 모름은 정오를 기준으로 계산하며 시주는 표시하지 않습니다.',
-      '사주 해설은 오락 목적의 창작 콘텐츠이며 어떠한 사실도 예측하거나 '
-          '보장하지 않습니다.',
+        tr('분을 모르면 정시(0분)로 계산합니다. 경계 근처라면 분까지 넣어 주세요.'),
+      if (!chart.hourKnown) tr('시간 모름은 정오를 기준으로 계산하며 시주는 표시하지 않습니다.'),
+      tr('사주 해설은 오락 목적의 창작 콘텐츠이며 어떠한 사실도 예측하거나 '
+          '보장하지 않습니다.'),
     ];
 
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('계산 기준', style: t.titleSmall),
+          Text(tr('계산 기준'), style: t.titleSmall),
           const SizedBox(height: Sp.md),
           for (final line in lines) ...[
             Row(

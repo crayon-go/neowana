@@ -4,6 +4,7 @@ import '../core/analytics.dart';
 import '../core/daily_notice.dart';
 import '../core/day_key.dart';
 import '../core/install_invite.dart';
+import '../core/lang.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
 import '../data/weekly_report.dart';
@@ -17,24 +18,33 @@ import '../widgets/celebration.dart';
 import '../widgets/character_hop.dart';
 
 String _days(List<int> days) =>
-    '${days.map((i) => weekdayNames[i]).join('·')}요일';
+    tr('{days}요일', {'days': days.map((i) => weekdayNames[i]).join('·')});
 
 String weeklyShareText(String name, WeeklyReport r) {
-  final who = name.trim().isEmpty ? '' : '${name.trim()}님의 ';
+  final who =
+      name.trim().isEmpty ? '' : '${tr('{name}님의', {'name': name.trim()})} ';
   final star = r.star;
   final top = r.top!;
   final line = star != null
-      ? '기운이 오르는 인연은 ${star.called} (${_days(star.boostDays)})'
-      : '가장 잘 맞는 인연은 ${top.called} (평균 ${top.average}점)';
-  return '$who이번 주 인연 리포트 — $line\n'
-      '나도 인연 리포트 받아보기 '
-      '${InstallInvite.storeLink(source: 'weekly_share')}';
+      ? tr('기운이 오르는 인연은 {who} ({days})',
+          {'who': star.called, 'days': _days(star.boostDays)})
+      : tr('가장 잘 맞는 인연은 {who} (평균 {score}점)',
+          {'who': top.called, 'score': top.average});
+  return tr(
+    '{who}이번 주 인연 리포트 — {line}\n'
+    '나도 인연 리포트 받아보기 {link}',
+    {
+      'who': who,
+      'line': line,
+      'link': InstallInvite.storeLink(source: 'weekly_share'),
+    },
+  );
 }
 
 String _reasonText(DayPickReason reason) => switch (reason) {
-  DayPickReason.boosts => '기운이 오르는 날',
-  DayPickReason.matches => '같은 기운이 흐르는 날',
-  DayPickReason.score => '궁합이 가장 좋은 날',
+  DayPickReason.boosts => tr('기운이 오르는 날'),
+  DayPickReason.matches => tr('같은 기운이 흐르는 날'),
+  DayPickReason.score => tr('궁합이 가장 좋은 날'),
 };
 
 /// 주간 인연 리포트. 월요일 알림을 누르거나 인연 탭에서 연다.
@@ -89,7 +99,7 @@ class _WeeklyReportScreenState extends State<WeeklyReportScreen> {
     final r = _r;
     final top = r.top;
     return Scaffold(
-      appBar: AppBar(title: const Text('이번 주 인연 리포트')),
+      appBar: AppBar(title: Text(tr('이번 주 인연 리포트'))),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -109,15 +119,15 @@ class _WeeklyReportScreenState extends State<WeeklyReportScreen> {
                             size: 20,
                             color: AppTheme.gold,
                           ),
-                          label: const Text(
-                            '리포트 공유하기',
-                            style: TextStyle(color: AppTheme.gold),
+                          label: Text(
+                            tr('리포트 공유하기'),
+                            style: const TextStyle(color: AppTheme.gold),
                           ),
                         ),
                         const SizedBox(height: Sp.section),
-                        const SectionHeader(
-                          '요일별로 챙기면 좋은 인연',
-                          subtitle: '그날의 일진이 기운을 북돋는 사람이에요',
+                        SectionHeader(
+                          tr('요일별로 챙기면 좋은 인연'),
+                          subtitle: tr('그날의 일진이 기운을 북돋는 사람이에요'),
                         ),
                         AppCard(
                           padding: const EdgeInsets.symmetric(
@@ -138,10 +148,9 @@ class _WeeklyReportScreenState extends State<WeeklyReportScreen> {
                         ),
                         const SizedBox(height: Sp.section),
                         SectionHeader(
-                          '이번 주 나의 흐름',
-                          subtitle:
-                              '오늘의 운세 총운 · 가장 좋은 날은 '
-                              '${r.myBestDay.weekday}요일',
+                          tr('이번 주 나의 흐름'),
+                          subtitle: tr('오늘의 운세 총운 · 가장 좋은 날은 {weekday}요일',
+                              {'weekday': r.myBestDay.weekday}),
                         ),
                         AppCard(
                           padding: const EdgeInsets.fromLTRB(
@@ -156,9 +165,9 @@ class _WeeklyReportScreenState extends State<WeeklyReportScreen> {
                           ),
                         ),
                         const SizedBox(height: Sp.section),
-                        const SectionHeader(
-                          '이번 주 궁합 순위',
-                          subtitle: '월~일 7일 평균 · 지난주와 비교',
+                        SectionHeader(
+                          tr('이번 주 궁합 순위'),
+                          subtitle: tr('월~일 7일 평균 · 지난주와 비교'),
                         ),
                         AppCard(
                           padding: const EdgeInsets.symmetric(
@@ -179,10 +188,10 @@ class _WeeklyReportScreenState extends State<WeeklyReportScreen> {
                           ),
                         ),
                         const SizedBox(height: Sp.md),
-                        const Footnote(
-                          '궁합 점수는 인연 화면과 같아요. 두 사람의 사주 요약에 그날 '
-                          '일진의 오행을 더해 계산하고, 순위는 월요일부터 일요일까지 '
-                          '7일 평균이에요. 결과는 오락용 콘텐츠예요.',
+                        Footnote(
+                          tr('궁합 점수는 인연 화면과 같아요. 두 사람의 사주 요약에 그날 '
+                              '일진의 오행을 더해 계산하고, 순위는 월요일부터 일요일까지 '
+                              '7일 평균이에요. 결과는 오락용 콘텐츠예요.'),
                         ),
                       ],
                     ),
@@ -200,16 +209,16 @@ class _Empty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(Sp.page),
+        padding: const EdgeInsets.all(Sp.page),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             MascotState(
               pose: MascotPose.yeoniLetter,
-              title: '아직 인연이 없어요',
-              body: '친구를 연결하거나 지인을 등록하면\n매주 월요일 제가 인연 리포트를 들고 올게요.',
+              title: tr('아직 인연이 없어요'),
+              body: tr('친구를 연결하거나 지인을 등록하면\n매주 월요일 제가 인연 리포트를 들고 올게요.'),
             ),
           ],
         ),
@@ -244,7 +253,7 @@ class _Hero extends StatelessWidget {
           ),
           const SizedBox(height: Sp.sm),
           Text(
-            star != null ? '이번 주 기운이 오르는 인연' : '이번 주 가장 잘 맞는 인연',
+            star != null ? tr('이번 주 기운이 오르는 인연') : tr('이번 주 가장 잘 맞는 인연'),
             style: t.titleMedium,
           ),
           const SizedBox(height: Sp.xl),
@@ -264,10 +273,12 @@ class _Hero extends StatelessWidget {
           const SizedBox(height: Sp.sm),
           Text(
             star != null
-                ? '${_days(star.boostDays)}, 그날의 일진이 ${p.called}의 '
-                      '기운을 북돋아요. 연락하거나 만나기 좋은 날이에요.'
-                : '이번 주 내내 궁합이 가장 좋아요. '
-                      '${weekdayNames[p.bestDay]}요일에 특히 잘 맞아요.',
+                ? tr('{days}, 그날의 일진이 {who}의 '
+                      '기운을 북돋아요. 연락하거나 만나기 좋은 날이에요.',
+                      {'days': _days(star.boostDays), 'who': p.called})
+                : tr('이번 주 내내 궁합이 가장 좋아요. '
+                      '{weekday}요일에 특히 잘 맞아요.',
+                      {'weekday': weekdayNames[p.bestDay]}),
             textAlign: TextAlign.center,
             style: t.bodyMedium,
           ),
@@ -277,14 +288,19 @@ class _Hero extends StatelessWidget {
             spacing: Sp.sm,
             runSpacing: Sp.sm,
             children: [
-              Pill('이번 주 평균 ${p.average}점', color: AppTheme.goldSoft),
+              Pill(tr('이번 주 평균 {score}점', {'score': p.average}),
+                  color: AppTheme.goldSoft),
               Pill(
-                '${weekdayNames[p.bestDay]}요일 ${best.score}점',
+                tr('{weekday}요일 {score}점', {
+                  'weekday': weekdayNames[p.bestDay],
+                  'score': best.score,
+                }),
                 color: AppTheme.goldSoft,
               ),
               if (p.delta != 0)
                 Pill(
-                  '지난주보다 ${p.delta > 0 ? '+' : ''}${p.delta}',
+                  tr('지난주보다 {delta}',
+                      {'delta': '${p.delta > 0 ? '+' : ''}${p.delta}'}),
                   color: p.delta > 0 ? AppTheme.goldSoft : AppTheme.textDim,
                 ),
             ],
@@ -322,7 +338,7 @@ class _DayRow extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  today ? '오늘' : '${d.date.month}/${d.date.day}',
+                  today ? tr('오늘') : '${d.date.month}/${d.date.day}',
                   style: t.labelSmall?.copyWith(
                     color: today ? AppTheme.gold : null,
                   ),
@@ -342,7 +358,10 @@ class _DayRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${d.pillar.label}일 · ${_reasonText(d.reason)}',
+                  tr('{pillar}일 · {reason}', {
+                    'pillar': d.pillar.label,
+                    'reason': _reasonText(d.reason),
+                  }),
                   style: t.bodySmall,
                 ),
               ],
@@ -380,7 +399,8 @@ class _WeekChart extends StatelessWidget {
         for (final d in report.days)
           Expanded(
             child: Semantics(
-              label: '${d.weekday}요일 ${d.myScore}점',
+              label: tr('{weekday}요일 {score}점',
+                  {'weekday': d.weekday, 'score': d.myScore}),
               excludeSemantics: true,
               child: Column(
                 children: [
@@ -442,8 +462,8 @@ class _RankRow extends StatelessWidget {
     // 가장 좋은 요일은 그날 일진을 다 같이 받아 여럿이 겹치기 쉽다. 사람마다
     // 다른 북돋는 요일을 먼저 보여준다.
     final when = p.boostDays.isNotEmpty
-        ? '${_days(p.boostDays)}에 기운이 올라요'
-        : '${weekdayNames[p.bestDay]}요일이 가장 좋아요';
+        ? tr('{days}에 기운이 올라요', {'days': _days(p.boostDays)})
+        : tr('{weekday}요일이 가장 좋아요', {'weekday': weekdayNames[p.bestDay]});
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: Sp.md),
       child: Row(
@@ -476,7 +496,7 @@ class _RankRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  rising ? '지난주보다 가까워졌어요 · $when' : when,
+                  rising ? tr('지난주보다 가까워졌어요 · {when}', {'when': when}) : when,
                   style: t.bodySmall?.copyWith(
                     color: rising ? AppTheme.gold : null,
                   ),
@@ -526,7 +546,9 @@ class WeeklyShareCard extends StatelessWidget {
     final r = report;
     final star = r.star;
     final p = star ?? r.top!;
-    final who = name.trim().isEmpty ? '나의 이번 주 인연' : '${name.trim()}님의 이번 주 인연';
+    final who = name.trim().isEmpty
+        ? tr('나의 이번 주 인연')
+        : tr('{name}님의 이번 주 인연', {'name': name.trim()});
     final myBest = r.myBestDay;
     return ShareCardFrame(
       theme: ShareTheme.weekly,
@@ -555,7 +577,7 @@ class WeeklyShareCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.md),
           Text(
-            star != null ? '기운이 오르는 인연' : '가장 잘 맞는 인연',
+            star != null ? tr('기운이 오르는 인연') : tr('가장 잘 맞는 인연'),
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.xs),
@@ -567,7 +589,9 @@ class WeeklyShareCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.xs),
           Text(
-            star != null ? _days(star.boostDays) : '평균 ${p.average}점',
+            star != null
+                ? _days(star.boostDays)
+                : tr('평균 {score}점', {'score': p.average}),
             style: t.bodySmall?.copyWith(color: AppTheme.goldSoft),
           ),
           const SizedBox(height: Sp.xl),
@@ -605,7 +629,7 @@ class WeeklyShareCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${q.average}점',
+                          tr('{score}점', {'score': q.average}),
                           style: t.labelLarge?.copyWith(
                             color: AppTheme.tierColor(q.average),
                           ),
@@ -618,7 +642,8 @@ class WeeklyShareCard extends StatelessWidget {
           ),
           const SizedBox(height: Sp.md),
           Pill(
-            '내 최고의 날 · ${myBest.weekday}요일 ${myBest.myScore}점',
+            tr('내 최고의 날 · {weekday}요일 {score}점',
+                {'weekday': myBest.weekday, 'score': myBest.myScore}),
             color: AppTheme.goldSoft,
           ),
           const SizedBox(height: Sp.xl),

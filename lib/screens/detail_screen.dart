@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/ad_service.dart';
 import '../core/daily_notice.dart';
 import '../core/day_key.dart';
+import '../core/lang.dart';
 import '../core/notifications.dart';
 import '../core/prefs.dart';
 import '../core/record_store.dart';
@@ -44,14 +45,14 @@ class DetailScreen extends StatefulWidget {
 
   /// 잠금 안내에 보이는 혜택. 홈의 잠금 카드도 여기서 앞의 셋을 쓴다.
   /// 상세 화면의 잠금 안내는 [lockPreviews]로 보이는 셋을 뺀 나머지를 칩으로 쓴다.
-  static const benefits = [
-    '상황별 가이드',
-    '분야별 경우의 수',
-    '오늘의 사람·말',
-    '시간대별 흐름',
-    '작은 미션',
-    '내일 미리보기',
-  ];
+  static List<String> get benefits => [
+        tr('상황별 가이드'),
+        tr('분야별 경우의 수'),
+        tr('오늘의 사람·말'),
+        tr('시간대별 흐름'),
+        tr('작은 미션'),
+        tr('내일 미리보기'),
+      ];
 
   @override
   State<DetailScreen> createState() => _DetailScreenState();
@@ -60,11 +61,12 @@ class DetailScreen extends StatefulWidget {
 /// 잠금 안내의 미리보기. 아래 화면의 섹션 제목 그대로, 첫 줄은 흐리게 보인다.
 List<GatePreview> lockPreviews(DetailFortune d) => [
       if (d.moments.isNotEmpty)
-        GatePreview('오늘 이런 순간이 오면', d.moments.first.moment),
+        GatePreview(tr('오늘 이런 순간이 오면'), d.moments.first.moment),
       if (d.timeline.isNotEmpty)
-        GatePreview('시간대별 흐름',
+        GatePreview(tr('시간대별 흐름'),
             '${d.timeline.first.slot} · ${d.timeline.first.text}'),
-      if (d.missions.isNotEmpty) GatePreview('오늘의 작은 미션', d.missions.first),
+      if (d.missions.isNotEmpty)
+        GatePreview(tr('오늘의 작은 미션'), d.missions.first),
     ];
 
 class _DetailScreenState extends State<DetailScreen> {
@@ -91,7 +93,7 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('해설 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')));
+            SnackBar(content: Text(tr('해설 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.'))));
       }
     } finally {
       if (mounted) setState(() => _showingAd = false);
@@ -109,7 +111,7 @@ class _DetailScreenState extends State<DetailScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('미션을 저장하지 못했어요. 다시 시도해 주세요.')),
+          SnackBar(content: Text(tr('미션을 저장하지 못했어요. 다시 시도해 주세요.'))),
         );
       }
     }
@@ -131,7 +133,7 @@ class _DetailScreenState extends State<DetailScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('상세 운세')),
+      appBar: AppBar(title: Text(tr('상세 운세'))),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -139,9 +141,9 @@ class _DetailScreenState extends State<DetailScreen> {
             Expanded(
               child: RewardOverlay(
                 unlocked: _unlocked,
-                title: '상세 운세가 준비됐어요',
+                title: tr('상세 운세가 준비됐어요'),
                 previews: lockPreviews(d),
-                benefits: const ['분야별 경우의 수', '오늘의 사람·말', '내일 미리보기'],
+                benefits: [tr('분야별 경우의 수'), tr('오늘의 사람·말'), tr('내일 미리보기')],
                 loading: _showingAd,
                 onUnlock: _unlock,
                 onLater: () => Navigator.pop(context),
@@ -152,14 +154,14 @@ class _DetailScreenState extends State<DetailScreen> {
                       : const NeverScrollableScrollPhysics(), // 잠긴 동안 스크롤 차단
                   children: [
                     _Section(
-                      title: '심층 해설',
+                      title: tr('심층 해설'),
                       child: Text(d.deepDive, style: t.bodyLarge),
                     ),
                     const SizedBox(height: Sp.md),
                     _ReasonSection(fortune: widget.fortune),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '오늘 이런 순간이 오면',
+                      title: tr('오늘 이런 순간이 오면'),
                       child: _Spaced([
                         for (final m in d.moments)
                           _Lead(
@@ -177,31 +179,31 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '분야별 경우의 수',
+                      title: tr('분야별 경우의 수'),
                       child: _Spaced([
                         for (final c in d.cases) _CaseBlock(cases: c),
                       ]),
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '오늘의 사람',
+                      title: tr('오늘의 사람'),
                       child: _Spaced([
                         _Lead(
                           lead: '🤝',
-                          label: '곁에 두면 좋은 사람',
+                          label: tr('곁에 두면 좋은 사람'),
                           title: d.helper.who,
                           body: d.helper.why,
                         ),
                         _Lead(
                           lead: '🚪',
-                          label: '한 걸음 거리를 둘 사람',
+                          label: tr('한 걸음 거리를 둘 사람'),
                           title: d.distant.who,
                           body: d.distant.why,
                         ),
                         if (inyeon != null)
                           _Lead(
                             lead: '💫',
-                            label: '오늘 잘 맞는 인연',
+                            label: tr('오늘 잘 맞는 인연'),
                             title: '${_nameOf(inyeon.person.name)} · '
                                 '${inyeon.relation.roleLabel}',
                             body: inyeon.relation.line,
@@ -210,17 +212,17 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '오늘의 말',
+                      title: tr('오늘의 말'),
                       child: _Spaced([
                         _Lead(
                           lead: '🗣',
-                          label: '하면 좋은 말',
+                          label: tr('하면 좋은 말'),
                           title: '"${d.say.phrase}"',
                           body: d.say.why,
                         ),
                         _Lead(
                           lead: '🤐',
-                          label: '아껴 둘 말',
+                          label: tr('아껴 둘 말'),
                           title: '"${d.hold.phrase}"',
                           body: d.hold.why,
                         ),
@@ -228,7 +230,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '시간대별 흐름',
+                      title: tr('시간대별 흐름'),
                       child: _Spaced([
                         for (final slot in d.timeline) _TimelineRow(slot: slot),
                       ]),
@@ -241,7 +243,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '오늘의 작은 미션',
+                      title: tr('오늘의 작은 미션'),
                       child: _Missions(
                         missions: d.missions,
                         date: date,
@@ -256,7 +258,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '오늘 피해야 할 것',
+                      title: tr('오늘 피해야 할 것'),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -272,7 +274,7 @@ class _DetailScreenState extends State<DetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Eyebrow('오늘의 조언'),
+                          Eyebrow(tr('오늘의 조언')),
                           const SizedBox(height: Sp.md),
                           Text(
                             d.advice,
@@ -284,20 +286,21 @@ class _DetailScreenState extends State<DetailScreen> {
                     ),
                     const SizedBox(height: Sp.md),
                     _Section(
-                      title: '내일 미리보기',
+                      title: tr('내일 미리보기'),
                       child: _Lead(
                         lead: '🌙',
-                        title: '내일은 \'${tomorrow.headline}\'',
+                        title: tr("내일은 '{headline}'",
+                            {'headline': tomorrow.headline}),
                         body: tomorrowTrend(widget.fortune.total, tomorrow.total),
                       ),
                     ),
                     const SizedBox(height: Sp.section),
-                    const SectionHeader('다음엔 어디로'),
+                    SectionHeader(tr('다음엔 어디로')),
                     EntryTile(
                       leading:
                           const MascotImage(MascotPose.daonScroll, height: 44),
-                      title: '내 사주 보기',
-                      subtitle: '날마다 바뀌지 않는 타고난 기운이에요',
+                      title: tr('내 사주 보기'),
+                      subtitle: tr('날마다 바뀌지 않는 타고난 기운이에요'),
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -309,8 +312,8 @@ class _DetailScreenState extends State<DetailScreen> {
                     EntryTile(
                       leading:
                           const MascotImage(MascotPose.yeoniHeart, height: 44),
-                      title: '궁합 보기',
-                      subtitle: '오늘 그 사람과 나는 어떨까요?',
+                      title: tr('궁합 보기'),
+                      subtitle: tr('오늘 그 사람과 나는 어떨까요?'),
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -332,15 +335,15 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   static String _nameOf(String name) =>
-      name.trim().isEmpty ? '이름 미설정' : '${name.trim()}님';
+      name.trim().isEmpty ? tr('이름 미설정') : tr('{name}님', {'name': name.trim()});
 }
 
 /// 내일 미리보기 문장. 점수는 내일 열어 볼 몫으로 남기고 오늘과의 차이만 말한다.
 String tomorrowTrend(int today, int tomorrow) {
   final delta = tomorrow - today;
-  if (delta > 5) return '오늘보다 흐름이 올라가요. 오늘 미룬 일은 내일 꺼내도 좋아요.';
-  if (delta < -5) return '오늘보다 조금 차분해져요. 중요한 일은 오늘 끝내 두세요.';
-  return '오늘과 비슷한 흐름이 이어져요. 오늘 잘된 방식을 내일도 그대로 써 보세요.';
+  if (delta > 5) return tr('오늘보다 흐름이 올라가요. 오늘 미룬 일은 내일 꺼내도 좋아요.');
+  if (delta < -5) return tr('오늘보다 조금 차분해져요. 중요한 일은 오늘 끝내 두세요.');
+  return tr('오늘과 비슷한 흐름이 이어져요. 오늘 잘된 방식을 내일도 그대로 써 보세요.');
 }
 
 /// 이 점수인 이유. 오늘 점수는 사주 계산이 아니라 시드로 정해지므로
@@ -358,12 +361,12 @@ class _ReasonSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Eyebrow('이 점수인 이유', color: AppTheme.goldSoft),
+          Eyebrow(tr('이 점수인 이유'), color: AppTheme.goldSoft),
           const SizedBox(height: Sp.lg),
           Text(keepWords(reason), semanticsLabel: reason, style: t.bodyLarge),
           const SizedBox(height: Sp.sm),
           Disclosure(
-            label: '점수는 어떻게 정해지나요?',
+            label: tr('점수는 어떻게 정해지나요?'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -377,8 +380,8 @@ class _ReasonSection extends StatelessWidget {
                 const SizedBox(height: Sp.lg),
                 const ScoreLimits(lines: fortuneScoreLimits),
                 const SizedBox(height: Sp.md),
-                Footnote(keepWords('타고난 사주 풀이는 \'내 사주\'에서 따로 볼 수 있어요. '
-                    '운세는 재미로 보는 창작 콘텐츠예요.')),
+                Footnote(keepWords(tr("타고난 사주 풀이는 '내 사주'에서 따로 볼 수 있어요. "
+                    '운세는 재미로 보는 창작 콘텐츠예요.'))),
                 const SizedBox(height: Sp.md),
               ],
             ),
@@ -395,12 +398,12 @@ class _TierScale extends StatelessWidget {
   final FortuneTier current;
 
   /// 칸이 좁아 범위는 짧게 쓴다. 문장에는 [tierRange]를 쓴다.
-  static const _short = {
-    FortuneTier.great: '80점~',
-    FortuneTier.good: '65~79점',
-    FortuneTier.fair: '52~64점',
-    FortuneTier.caution: '~51점',
-  };
+  static Map<FortuneTier, String> get _short => {
+        FortuneTier.great: tr('80점~'),
+        FortuneTier.good: tr('65~79점'),
+        FortuneTier.fair: tr('52~64점'),
+        FortuneTier.caution: tr('~51점'),
+      };
 
   /// 구간 색을 고르려고 구간 안의 점수 하나를 댄다.
   static const _floor = {
@@ -511,7 +514,7 @@ class _TimelineRow extends StatelessWidget {
                 children: [
                   Text(slot.slot, style: t.titleSmall),
                   Text(
-                    '${slot.score}점',
+                    tr('{score}점', {'score': slot.score}),
                     style: t.labelMedium?.copyWith(color: color),
                   ),
                 ],
@@ -615,7 +618,7 @@ class _CaseBlock extends StatelessWidget {
               style: t.titleSmall,
             ),
             Text(
-              '${cases.score}점',
+              tr('{score}점', {'score': cases.score}),
               style: t.labelMedium?.copyWith(color: color),
             ),
           ],
@@ -711,9 +714,9 @@ class _Missions extends StatelessWidget {
         const SizedBox(height: Sp.sm),
         Footnote(
           store == null
-              ? '기록을 불러오는 중이라 아직 체크할 수 없어요.'
-              : '체크한 미션은 기록 탭의 오늘 기록에 '
-                    '${done.length}/${DayRecord.missionCount}로 남아요.',
+              ? tr('기록을 불러오는 중이라 아직 체크할 수 없어요.')
+              : tr('체크한 미션은 기록 탭의 오늘 기록에 {done}/{total}로 남아요.',
+                  {'done': done.length, 'total': DayRecord.missionCount}),
         ),
       ],
     );

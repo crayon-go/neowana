@@ -6,6 +6,7 @@ import '../core/auth_service.dart';
 import '../core/day_key.dart';
 import '../core/firebase_boot.dart';
 import '../core/install_invite.dart';
+import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/seed.dart';
 import '../core/theme.dart';
@@ -25,9 +26,16 @@ import 'challenge_screen.dart';
 import 'group_compat_screen.dart';
 
 /// 받은 사람이 이미지만 보고 끝나지 않도록 설치 링크를 붙인다.
-String compatShareText(String me, String partner, int score) =>
-    '$me · $partner 궁합 $score점 — 너와 나의 운세\n'
-    '우리 궁합도 보러 가기 ${InstallInvite.storeLink(source: 'compat_share')}';
+String compatShareText(String me, String partner, int score) => tr(
+      '{me} · {partner} 궁합 {score}점 — 너와 나의 운세\n'
+      '우리 궁합도 보러 가기 {link}',
+      {
+        'me': me,
+        'partner': partner,
+        'score': score,
+        'link': InstallInvite.storeLink(source: 'compat_share'),
+      },
+    );
 
 /// 궁합.
 ///
@@ -101,7 +109,7 @@ class _CompatScreenState extends State<CompatScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('궁합을 저장하지 못했어요. 다시 시도해 주세요.')),
+        SnackBar(content: Text(tr('궁합을 저장하지 못했어요. 다시 시도해 주세요.'))),
       );
     }
   }
@@ -125,7 +133,7 @@ class _CompatScreenState extends State<CompatScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('해설 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.')));
+            SnackBar(content: Text(tr('해설 열기 상태를 저장하지 못했어요. 다시 시도해 주세요.'))));
       }
     } finally {
       if (mounted) setState(() => _showingAd = false);
@@ -171,25 +179,27 @@ class _CompatScreenState extends State<CompatScreen> {
     if (!current) return;
     if (outcome == ShareOutcome.failed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('이미지를 만들거나 공유하지 못했어요. 잠시 후 다시 시도해 주세요.')),
+        SnackBar(content: Text(tr('이미지를 만들거나 공유하지 못했어요. 잠시 후 다시 시도해 주세요.'))),
       );
     } else if (outcome == ShareOutcome.unconfirmed) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('공유 결과를 확인할 수 없어요. 선택한 앱에서 확인해 주세요.')),
+        SnackBar(content: Text(tr('공유 결과를 확인할 수 없어요. 선택한 앱에서 확인해 주세요.'))),
       );
     }
   }
 
   String _myLabel() =>
-      widget.profile.name.trim().isEmpty ? '나' : widget.profile.name.trim();
+      widget.profile.name.trim().isEmpty ? tr('나') : widget.profile.name.trim();
 
   String _partnerLabel(CompatResult r) =>
-      r.partnerName.trim().isEmpty ? '상대' : r.partnerName.trim();
+      r.partnerName.trim().isEmpty ? tr('상대') : r.partnerName.trim();
 
   /// 이름을 넣지 않은 사용자에게 '나님과의 궁합'이 되지 않게 한다.
   String _introTitle() {
     final name = widget.profile.name.trim();
-    return name.isEmpty ? '두 사람의 궁합' : '$name님과의 궁합';
+    return name.isEmpty
+        ? tr('두 사람의 궁합')
+        : tr('{name}님과의 궁합', {'name': name});
   }
 
   @override
@@ -198,11 +208,11 @@ class _CompatScreenState extends State<CompatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('궁합 보기'),
+        title: Text(tr('궁합 보기')),
         actions: [
           if (r != null)
             IconButton(
-              tooltip: '다른 상대',
+              tooltip: tr('다른 상대'),
               icon: const Icon(Icons.person_search_outlined),
               onPressed: () => setState(() => _result = null),
             ),
@@ -234,8 +244,8 @@ class _CompatScreenState extends State<CompatScreen> {
               Text(_introTitle(), style: t.titleMedium),
               const SizedBox(height: Sp.md),
               Text(
-                '상대의 생년월일만 있으면 됩니다. 두 사람의 일간 오행과 띠 관계를 '
-                '실제로 계산해서, 점수가 왜 그렇게 나왔는지까지 보여드립니다.',
+                tr('상대의 생년월일만 있으면 됩니다. 두 사람의 일간 오행과 띠 관계를 '
+                    '실제로 계산해서, 점수가 왜 그렇게 나왔는지까지 보여드립니다.'),
                 style: t.bodyMedium,
               ),
             ],
@@ -250,8 +260,9 @@ class _CompatScreenState extends State<CompatScreen> {
                   padding: const EdgeInsets.only(bottom: Sp.xxl),
                   child: EntryTile(
                     leading: const EmojiBadge('💌'),
-                    title: '${challenge.senderCall}이 보낸 도전장',
-                    subtitle: '오늘 두 사람의 궁합 다시 보기',
+                    title: tr('{sender}이 보낸 도전장',
+                        {'sender': challenge.senderCall}),
+                    subtitle: tr('오늘 두 사람의 궁합 다시 보기'),
                     accent: true,
                     onTap: () => Navigator.push(
                       context,
@@ -268,7 +279,7 @@ class _CompatScreenState extends State<CompatScreen> {
                 ),
         ),
         if (_recent.isNotEmpty) ...[
-          const SectionHeader('최근 본 상대'),
+          SectionHeader(tr('최근 본 상대')),
           for (final p in _recent) ...[
             _RecentRow(
               partner: p,
@@ -282,20 +293,20 @@ class _CompatScreenState extends State<CompatScreen> {
         FilledButton.icon(
           onPressed: _openInput,
           icon: const Icon(Icons.favorite_outline_rounded, size: 20),
-          label: const Text('상대 정보 입력하기'),
+          label: Text(tr('상대 정보 입력하기')),
         ),
         const SizedBox(height: Sp.sm),
         OutlinedButton.icon(
           onPressed: () => sendChallenge(context, widget.profile),
           icon: const Icon(Icons.send_rounded, size: 20, color: AppTheme.gold),
-          label: const Text('생일을 모르면 도전장 보내기',
-              style: TextStyle(color: AppTheme.gold)),
+          label: Text(tr('생일을 모르면 도전장 보내기'),
+              style: const TextStyle(color: AppTheme.gold)),
         ),
         const SizedBox(height: Sp.lg),
-        const Footnote(
-          '궁합 상대는 계정별 기기 목록에 최근 5명까지 저장해요. '
-          '인연에서 가져오기를 선택하면 서버에 비공개 지인으로 등록되며, '
-          '두 목록의 삭제는 별개예요. 기기 백업은 운영체제 설정을 따릅니다.',
+        Footnote(
+          tr('궁합 상대는 계정별 기기 목록에 최근 5명까지 저장해요. '
+              '인연에서 가져오기를 선택하면 서버에 비공개 지인으로 등록되며, '
+              '두 목록의 삭제는 별개예요. 기기 백업은 운영체제 설정을 따릅니다.'),
           center: true,
         ),
       ],
@@ -324,13 +335,13 @@ class _CompatScreenState extends State<CompatScreen> {
               : const Icon(Icons.ios_share_rounded,
                   size: 20, color: AppTheme.gold),
           label: Text(
-            _sharing ? '만드는 중…' : '이미지로 공유',
+            _sharing ? tr('만드는 중…') : tr('이미지로 공유'),
             style: const TextStyle(color: AppTheme.gold),
           ),
         ),
         const SizedBox(height: Sp.section),
 
-        const SectionHeader('이 점수인 이유'),
+        SectionHeader(tr('이 점수인 이유')),
         CompatReasonCard(result: r),
         const SizedBox(height: Sp.md),
         MascotSays(
@@ -344,7 +355,7 @@ class _CompatScreenState extends State<CompatScreen> {
         ),
         const SizedBox(height: Sp.section),
 
-        const SectionHeader('두 사람 이야기'),
+        SectionHeader(tr('두 사람 이야기')),
         _DeepSection(
           result: r,
           unlocked: _unlocked,
@@ -353,18 +364,18 @@ class _CompatScreenState extends State<CompatScreen> {
         ),
         const SizedBox(height: Sp.section),
 
-        const SectionHeader('다음엔 어디로'),
+        SectionHeader(tr('다음엔 어디로')),
         EntryTile(
           leading: const MascotImage(MascotPose.yeoniSendoff, height: 44),
-          title: '도전장 보내기',
-          subtitle: '생일을 몰라도 궁합을 볼 수 있어요',
+          title: tr('도전장 보내기'),
+          subtitle: tr('생일을 몰라도 궁합을 볼 수 있어요'),
           onTap: () => sendChallenge(context, widget.profile),
         ),
         const SizedBox(height: Sp.sm),
         EntryTile(
           leading: const MascotImage(MascotPose.yeoniCelebrate, height: 44),
-          title: '모임 궁합',
-          subtitle: '여럿이 모이면 누구랑 누가 잘 맞을까요?',
+          title: tr('모임 궁합'),
+          subtitle: tr('여럿이 모이면 누구랑 누가 잘 맞을까요?'),
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -376,20 +387,20 @@ class _CompatScreenState extends State<CompatScreen> {
         const SizedBox(height: Sp.sm),
         EntryTile(
           leading: const MascotImage(MascotPose.yeoniHeart, height: 44),
-          title: '다른 사람과 보기',
-          subtitle: '최근 본 상대나 새 상대를 골라요',
+          title: tr('다른 사람과 보기'),
+          subtitle: tr('최근 본 상대나 새 상대를 골라요'),
           onTap: () => setState(() => _result = null),
         ),
         const SizedBox(height: Sp.section),
 
-        const AppCard(
+        AppCard(
           child: Footnote(
-            '• 궁합은 두 사람의 일간 오행 관계와 연지(띠) 관계, 서로의 오행 보완, '
-            '그리고 보는 날의 일진으로 계산합니다.\n'
-            '• 상대의 태어난 시간을 모르면 정오를 기준으로 봅니다. 시간을 넣으면 '
-            '오행 분포가 조금 달라집니다.\n'
-            '• 결과는 오락 목적의 창작 콘텐츠이며 어떠한 관계도 예측하거나 '
-            '보장하지 않습니다.',
+            tr('• 궁합은 두 사람의 일간 오행 관계와 연지(띠) 관계, 서로의 오행 보완, '
+                '그리고 보는 날의 일진으로 계산합니다.\n'
+                '• 상대의 태어난 시간을 모르면 정오를 기준으로 봅니다. 시간을 넣으면 '
+                '오행 분포가 조금 달라집니다.\n'
+                '• 결과는 오락 목적의 창작 콘텐츠이며 어떠한 관계도 예측하거나 '
+                '보장하지 않습니다.'),
           ),
         ),
       ],
@@ -454,7 +465,8 @@ class CompatScoreCard extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            '${date.year}년 ${date.month}월 ${date.day}일',
+            tr('{y}년 {m}월 {d}일',
+                {'y': date.year, 'm': date.month, 'd': date.day}),
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.lg),
@@ -487,7 +499,7 @@ class CompatScoreCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 2),
-              Text('점', style: t.titleSmall?.copyWith(color: AppTheme.textDim)),
+              Text(tr('점'), style: t.titleSmall?.copyWith(color: AppTheme.textDim)),
             ],
           ),
           const SizedBox(height: Sp.sm),
@@ -512,7 +524,8 @@ class CompatScoreCard extends StatelessWidget {
               Pill(ohaengBondLabel[ohaengBond]!, color: AppTheme.goldSoft),
               Pill(zhiBondLabel[zhiBond]!, color: AppTheme.goldSoft),
               if (complementCount > 0)
-                Pill('오행 보완 $complementCount', color: AppTheme.goldSoft),
+                Pill(tr('오행 보완 {n}', {'n': complementCount}),
+                    color: AppTheme.goldSoft),
             ],
           ),
           const SizedBox(height: Sp.xl),
@@ -543,7 +556,7 @@ class _Name extends StatelessWidget {
           style: t.titleSmall,
         ),
         const SizedBox(height: Sp.xs),
-        Text('$sub띠', style: t.labelMedium),
+        Text(tr('{animal}띠', {'animal': sub}), style: t.labelMedium),
       ],
     );
   }
@@ -574,7 +587,7 @@ class CompatReasonCard extends StatelessWidget {
           Text(keepWords(reason), semanticsLabel: reason, style: t.bodyLarge),
           const SizedBox(height: Sp.sm),
           Disclosure(
-            label: '항목별로 보기',
+            label: tr('항목별로 보기'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -586,12 +599,17 @@ class CompatReasonCard extends StatelessWidget {
                 const SizedBox(height: Sp.md),
                 const ScoreLimits(lines: compatScoreLimits),
                 const SizedBox(height: Sp.md),
-                Footnote(keepWords(
-                  '기본 $compatBaseScore점에 위 항목을 더하고 빼며, '
-                  '표시 점수는 $compatMinScore~$compatMaxScore점 범위로 제한해요. '
+                Footnote(keepWords(tr(
+                  '기본 {base}점에 위 항목을 더하고 빼며, '
+                  '표시 점수는 {min}~{max}점 범위로 제한해요. '
                   '오늘의 일진은 보는 날마다 바뀌고, 나머지 셋은 두 사람의 사주로 정해져요. '
                   '점수는 실제 관계의 성공 확률이나 가치를 뜻하지 않아요.',
-                )),
+                  {
+                    'base': compatBaseScore,
+                    'min': compatMinScore,
+                    'max': compatMaxScore,
+                  },
+                ))),
                 const SizedBox(height: Sp.md),
               ],
             ),
@@ -674,19 +692,19 @@ class _DeepSection extends StatelessWidget {
           ],
           // 해설이 "왜"라면 장면은 "그래서 우리한테 생기는 일"이다.
           const SizedBox(height: Sp.xxl),
-          const Eyebrow('이럴 때 부딪혀요', color: AppTheme.goldSoft),
+          Eyebrow(tr('이럴 때 부딪혀요'), color: AppTheme.goldSoft),
           for (final s in result.clashScenes) ...[
             const SizedBox(height: Sp.md),
             CompatSceneTile(scene: s),
           ],
           const SizedBox(height: Sp.xxl),
-          const Eyebrow('이럴 때 잘 맞아요', color: AppTheme.goldSoft),
+          Eyebrow(tr('이럴 때 잘 맞아요'), color: AppTheme.goldSoft),
           for (final s in result.goodScenes) ...[
             const SizedBox(height: Sp.md),
             CompatSceneTile(scene: s),
           ],
           const SizedBox(height: Sp.xxl),
-          const Eyebrow('관계별로 보면', color: AppTheme.goldSoft),
+          Eyebrow(tr('관계별로 보면'), color: AppTheme.goldSoft),
           for (final line in result.roleLines) ...[
             const SizedBox(height: Sp.md),
             Text(line.role, style: t.titleSmall),
@@ -704,7 +722,7 @@ class _DeepSection extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Eyebrow('두 사람에게'),
+                Eyebrow(tr('두 사람에게')),
                 const SizedBox(height: Sp.sm),
                 Text(result.advice,
                     style: t.bodyLarge?.copyWith(color: AppTheme.goldSoft)),
@@ -719,16 +737,16 @@ class _DeepSection extends StatelessWidget {
       unlocked: unlocked,
       radius: Rad.card,
       dense: true,
-      title: '두 사람 이야기가 준비됐어요',
+      title: tr('두 사람 이야기가 준비됐어요'),
       previews: [
         if (result.clashScenes.isNotEmpty)
-          GatePreview('이럴 때 부딪혀요', result.clashScenes.first.scene),
+          GatePreview(tr('이럴 때 부딪혀요'), result.clashScenes.first.scene),
         if (result.goodScenes.isNotEmpty)
-          GatePreview('이럴 때 잘 맞아요', result.goodScenes.first.scene),
+          GatePreview(tr('이럴 때 잘 맞아요'), result.goodScenes.first.scene),
         if (result.roleLines.isNotEmpty)
-          GatePreview('관계별로 보면', result.roleLines.first.text),
+          GatePreview(tr('관계별로 보면'), result.roleLines.first.text),
       ],
-      benefits: const ['화해법', '오행·띠 해설'],
+      benefits: [tr('화해법'), tr('오행·띠 해설')],
       loading: loading,
       onUnlock: onUnlock,
       child: body,
@@ -789,17 +807,25 @@ class _RecentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final b = partner.birth;
-    final name = partner.name.trim().isEmpty ? '이름 없음' : partner.name.trim();
+    final name =
+        partner.name.trim().isEmpty ? tr('이름 없음') : partner.name.trim();
 
     return EntryTile(
       title: name,
-      subtitle: '${partner.lunar ? '음력' : '양력'} '
-          '${b.year}년 ${partner.leapMonth ? '윤' : ''}${b.month}월 ${b.day}일'
-          '${partner.birthTimeLabel == null ? '' : ' · ${partner.birthTimeLabel}'}'
-          '${partner.isValid ? '' : ' · 생일 확인 필요'}',
+      subtitle: tr('{calendar} {y}년 {leap}{m}월 {d}일', {
+            'calendar': partner.lunar ? tr('음력') : tr('양력'),
+            'y': b.year,
+            'leap': partner.leapMonth ? tr('윤') : '',
+            'm': b.month,
+            'd': b.day,
+          }) +
+          (partner.birthTimeLabel == null
+              ? ''
+              : ' · ${partner.birthTimeLabel}') +
+          (partner.isValid ? '' : ' · ${tr('생일 확인 필요')}'),
       onTap: onTap,
       trailing: IconButton(
-        tooltip: '목록에서 지우기',
+        tooltip: tr('목록에서 지우기'),
         icon:
             const Icon(Icons.close_rounded, size: 20, color: AppTheme.textDim),
         onPressed: onDelete,
@@ -815,12 +841,14 @@ class PartnerSheet extends StatefulWidget {
     super.key,
     this.initial,
     required this.onSave,
-    this.submitLabel = '궁합 보기',
+    this.submitLabel,
   });
 
   final Profile? initial;
   final Future<void> Function(Profile) onSave;
-  final String submitLabel;
+
+  /// 버튼 문구. 없으면 '궁합 보기'.
+  final String? submitLabel;
 
   @override
   State<PartnerSheet> createState() => _PartnerSheetState();
@@ -858,7 +886,8 @@ class _PartnerSheetState extends State<PartnerSheet> {
       if (mounted) Navigator.pop(context, profile);
     } catch (_) {
       if (mounted) {
-        setState(() => _saveError = '저장에 실패했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.');
+        setState(() => _saveError =
+            tr('저장에 실패했어요. 입력한 내용은 유지됩니다. 다시 시도해 주세요.'));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -883,19 +912,19 @@ class _PartnerSheetState extends State<PartnerSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('상대 정보', style: t.titleMedium),
+                Text(tr('상대 정보'), style: t.titleMedium),
                 const SizedBox(height: Sp.xxl),
                 BirthInputFields(controller: _birthInput),
                 const SizedBox(height: Sp.xxl),
-                const FieldLabel('이름 또는 별칭'),
+                FieldLabel(tr('이름 또는 별칭')),
                 TextField(
                   controller: _name,
                   onChanged: (_) => _changed(),
                   maxLength: 12,
                   textInputAction: TextInputAction.done,
                   style: t.titleSmall,
-                  decoration: const InputDecoration(
-                    hintText: '비워두어도 괜찮아요',
+                  decoration: InputDecoration(
+                    hintText: tr('비워두어도 괜찮아요'),
                     counterText: '',
                     fillColor: AppTheme.inkLift,
                   ),
@@ -908,7 +937,9 @@ class _PartnerSheetState extends State<PartnerSheet> {
                 FilledButton(
                   onPressed:
                       !_saving && profile?.isValid == true ? _save : null,
-                  child: Text(_saving ? '저장 중' : widget.submitLabel),
+                  child: Text(_saving
+                      ? tr('저장 중')
+                      : widget.submitLabel ?? tr('궁합 보기')),
                 ),
               ],
             ),
@@ -921,8 +952,8 @@ class _PartnerSheetState extends State<PartnerSheet> {
 
 /// 궁합에서는 '대길/길/평/주의'가 어색하다. 관계에 맞는 말로 바꿔 쓴다.
 String compatTierLabel(FortuneTier tier) => switch (tier) {
-      FortuneTier.great => '아주 좋음',
-      FortuneTier.good => '좋음',
-      FortuneTier.fair => '보통',
-      FortuneTier.caution => '조심',
+      FortuneTier.great => tr('아주 좋음'),
+      FortuneTier.good => tr('좋음'),
+      FortuneTier.fair => tr('보통'),
+      FortuneTier.caution => tr('조심'),
     };

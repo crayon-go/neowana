@@ -5,6 +5,7 @@ import '../core/auth_service.dart';
 import '../core/daily_notice.dart';
 import '../core/day_key.dart';
 import '../core/firebase_boot.dart';
+import '../core/lang.dart';
 import '../core/notice_people.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
@@ -42,7 +43,9 @@ class GroupCompatScreen extends StatefulWidget {
 class _GroupCompatScreenState extends State<GroupCompatScreen> {
   late final GroupMember _me = GroupMember(
     id: 'me',
-    name: widget.profile.name.trim().isEmpty ? '나' : widget.profile.name.trim(),
+    name: widget.profile.name.trim().isEmpty
+        ? tr('나')
+        : widget.profile.name.trim(),
     card: SajuCard.of(widget.profile),
     source: GroupSource.me,
   );
@@ -127,7 +130,10 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
     }
     if (_selected.length >= groupMaxOthers) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('나를 빼고 최대 $groupMaxOthers명까지 고를 수 있어요.')),
+        SnackBar(
+          content: Text(tr('나를 빼고 최대 {n}명까지 고를 수 있어요.',
+              {'n': groupMaxOthers})),
+        ),
       );
       return;
     }
@@ -139,7 +145,7 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
       context: context,
       isScrollControlled: true,
       builder: (_) => PartnerSheet(
-        submitLabel: '추가하기',
+        submitLabel: tr('추가하기'),
         onSave: (p) async {
           await Prefs.instance.rememberPartner(p);
           if (!mounted) return;
@@ -188,11 +194,11 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
     final r = _result;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('모임 궁합'),
+        title: Text(tr('모임 궁합')),
         actions: [
           if (r != null)
             IconButton(
-              tooltip: '다시 고르기',
+              tooltip: tr('다시 고르기'),
               icon: const Icon(Icons.group_add_outlined),
               onPressed: () => setState(() => _result = null),
             ),
@@ -221,11 +227,11 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('우리 모임은 누가 누구랑 잘 맞을까', style: t.titleMedium),
+              Text(tr('우리 모임은 누가 누구랑 잘 맞을까'), style: t.titleMedium),
               const SizedBox(height: Sp.md),
               Text(
-                '나를 포함해 3~6명의 오늘 궁합을 한 번에 계산해요. '
-                '최고의 짝꿍, 분위기 메이커, 티격태격 콤비를 뽑아 드려요.',
+                tr('나를 포함해 3~6명의 오늘 궁합을 한 번에 계산해요. '
+                    '최고의 짝꿍, 분위기 메이커, 티격태격 콤비를 뽑아 드려요.'),
                 style: t.bodyMedium,
               ),
             ],
@@ -233,8 +239,8 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
         ),
         const SizedBox(height: Sp.section),
         SectionHeader(
-          '함께 볼 사람',
-          subtitle: '$groupMinOthers명 이상 골라 주세요',
+          tr('함께 볼 사람'),
+          subtitle: tr('{n}명 이상 골라 주세요', {'n': groupMinOthers}),
           trailing: Text(
             '${_selected.length}/$groupMaxOthers',
             style: t.labelLarge?.copyWith(
@@ -245,7 +251,7 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
         EntryTile(
           leading: const EmojiBadge('🙂'),
           title: _me.name,
-          subtitle: '나 · ${_me.card.animal}띠',
+          subtitle: tr('나 · {animal}띠', {'animal': _me.card.animal}),
           accent: true,
           trailing: const Icon(
             Icons.check_circle_rounded,
@@ -263,7 +269,7 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
         ],
         if (_loadingInyeon) ...[
           const SizedBox(height: Sp.md),
-          const Footnote('인연 목록을 불러오는 중이에요…', center: true),
+          Footnote(tr('인연 목록을 불러오는 중이에요…'), center: true),
         ],
         const SizedBox(height: Sp.xl),
         OutlinedButton.icon(
@@ -273,7 +279,8 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
             size: 20,
             color: AppTheme.gold,
           ),
-          label: const Text('사람 추가하기', style: TextStyle(color: AppTheme.gold)),
+          label: Text(tr('사람 추가하기'),
+              style: const TextStyle(color: AppTheme.gold)),
         ),
         const SizedBox(height: Sp.md),
         FilledButton.icon(
@@ -281,14 +288,14 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
           icon: const Icon(Icons.groups_rounded, size: 20),
           label: Text(
             ready
-                ? '${_selected.length + 1}명 궁합표 보기'
-                : '$groupMinOthers명 이상 골라 주세요',
+                ? tr('{n}명 궁합표 보기', {'n': _selected.length + 1})
+                : tr('{n}명 이상 골라 주세요', {'n': groupMinOthers}),
           ),
         ),
         const SizedBox(height: Sp.lg),
-        const Footnote(
-          '직접 추가한 사람은 궁합 보기의 최근 상대 목록(최대 5명)에 함께 저장돼요. '
-          '인연은 서버의 내 인연 목록을 읽기만 하고 바꾸지 않아요.',
+        Footnote(
+          tr('직접 추가한 사람은 궁합 보기의 최근 상대 목록(최대 5명)에 함께 저장돼요. '
+              '인연은 서버의 내 인연 목록을 읽기만 하고 바꾸지 않아요.'),
           center: true,
         ),
       ],
@@ -309,12 +316,16 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
           child: Column(
             children: [
               Text(
-                '${g.date.month}월 ${g.date.day}일 · '
-                '${g.members.length}명 · ${g.pairs.length}쌍',
+                tr('{m}월 {d}일 · {members}명 · {pairs}쌍', {
+                  'm': g.date.month,
+                  'd': g.date.day,
+                  'members': g.members.length,
+                  'pairs': g.pairs.length,
+                }),
                 style: t.labelMedium,
               ),
               const SizedBox(height: Sp.sm),
-              Text('우리 모임 궁합표', style: t.headlineSmall),
+              Text(tr('우리 모임 궁합표'), style: t.headlineSmall),
               const SizedBox(height: Sp.md),
               Text(
                 g.members.map((m) => m.name).join(' · '),
@@ -328,34 +339,35 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
         FilledButton.icon(
           onPressed: () => _share(g),
           icon: const Icon(Icons.ios_share_rounded, size: 20),
-          label: const Text('궁합표 이미지로 공유'),
+          label: Text(tr('궁합표 이미지로 공유')),
         ),
         const SizedBox(height: Sp.section),
-        const SectionHeader('오늘의 수상'),
+        SectionHeader(tr('오늘의 수상')),
         _AwardTile(
           emoji: '💞',
-          title: '최고의 짝꿍',
+          title: tr('최고의 짝꿍'),
           names: g.best.names,
           score: g.best.score,
         ),
         const SizedBox(height: Sp.sm),
         _AwardTile(
           emoji: '🎉',
-          title: '분위기 메이커',
-          names: '${g.maker.name} · 모두와의 평균',
+          title: tr('분위기 메이커'),
+          names: tr('{name} · 모두와의 평균', {'name': g.maker.name}),
           score: g.makerAverage,
         ),
         if (rival != null) ...[
           const SizedBox(height: Sp.sm),
           _AwardTile(
             emoji: '⚡',
-            title: '티격태격 콤비',
+            title: tr('티격태격 콤비'),
             names: rival.names,
             score: rival.score,
           ),
         ],
         const SizedBox(height: Sp.section),
-        SectionHeader('모든 조합', subtitle: '${g.pairs.length}쌍을 점수 순으로'),
+        SectionHeader(tr('모든 조합'),
+            subtitle: tr('{n}쌍을 점수 순으로', {'n': g.pairs.length})),
         AppCard(
           padding: const EdgeInsets.symmetric(
             horizontal: Sp.lg,
@@ -371,10 +383,10 @@ class _GroupCompatScreenState extends State<GroupCompatScreen> {
           ),
         ),
         const SizedBox(height: Sp.md),
-        const Footnote(
-          '두 사람씩 궁합 보기와 같은 방식(일간 오행·띠 관계·오행 보완·오늘 일진)으로 '
-          '계산해요. 분위기 메이커는 다른 사람들과의 평균 점수가 가장 높은 사람이에요. '
-          '결과는 오락용 콘텐츠이며 실제 관계를 예측하지 않아요.',
+        Footnote(
+          tr('두 사람씩 궁합 보기와 같은 방식(일간 오행·띠 관계·오행 보완·오늘 일진)으로 '
+              '계산해요. 분위기 메이커는 다른 사람들과의 평균 점수가 가장 높은 사람이에요. '
+              '결과는 오락용 콘텐츠이며 실제 관계를 예측하지 않아요.'),
         ),
       ],
     );
@@ -394,13 +406,15 @@ class _CandidateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final from = member.source == GroupSource.inyeon ? '내 인연' : '최근 궁합 상대';
+    final from =
+        member.source == GroupSource.inyeon ? tr('내 인연') : tr('최근 궁합 상대');
     return Semantics(
       selected: selected,
       child: EntryTile(
         leading: EmojiBadge(member.source == GroupSource.inyeon ? '🤝' : '💞'),
         title: member.name,
-        subtitle: '$from · ${member.card.animal}띠',
+        subtitle: tr('{from} · {animal}띠',
+            {'from': from, 'animal': member.card.animal}),
         onTap: onTap,
         trailing: Icon(
           selected
@@ -436,7 +450,7 @@ class _AwardTile extends StatelessWidget {
       subtitle: names,
       subtitleMaxLines: 1,
       trailing: Text(
-        '$score점',
+        tr('{score}점', {'score': score}),
         style: t.titleMedium?.copyWith(color: AppTheme.tierColor(score)),
       ),
     );
@@ -521,33 +535,35 @@ class GroupShareCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xxl, Sp.lg, Sp.xl),
       child: Column(
         children: [
-          Text('${d.year}년 ${d.month}월 ${d.day}일', style: t.labelMedium),
+          Text(tr('{y}년 {m}월 {d}일', {'y': d.year, 'm': d.month, 'd': d.day}),
+              style: t.labelMedium),
           const SizedBox(height: Sp.sm),
-          Text('우리 모임 궁합표', style: t.titleMedium),
+          Text(tr('우리 모임 궁합표'), style: t.titleMedium),
           const SizedBox(height: Sp.xs),
           Text(
-            '${g.members.length}명 · ${g.pairs.length}쌍',
+            tr('{members}명 · {pairs}쌍',
+                {'members': g.members.length, 'pairs': g.pairs.length}),
             style: t.labelSmall,
           ),
           const SizedBox(height: Sp.xl),
           _ShareAward(
             emoji: '💞',
-            title: '최고의 짝꿍',
+            title: tr('최고의 짝꿍'),
             names: g.best.names,
             score: g.best.score,
           ),
           const SizedBox(height: Sp.sm),
           _ShareAward(
             emoji: '🎉',
-            title: '분위기 메이커',
-            names: '${g.maker.name} (평균)',
+            title: tr('분위기 메이커'),
+            names: tr('{name} (평균)', {'name': g.maker.name}),
             score: g.makerAverage,
           ),
           if (rival != null) ...[
             const SizedBox(height: Sp.sm),
             _ShareAward(
               emoji: '⚡',
-              title: '티격태격 콤비',
+              title: tr('티격태격 콤비'),
               names: rival.names,
               score: rival.score,
             ),
@@ -622,7 +638,7 @@ class _ShareAward extends StatelessWidget {
           ),
           const SizedBox(width: Sp.sm),
           Text(
-            '$score점',
+            tr('{score}점', {'score': score}),
             style: t.titleSmall?.copyWith(
               color: AppTheme.tierColor(score),
               fontWeight: FontWeight.w700,

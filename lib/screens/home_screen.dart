@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/ad_service.dart';
 import '../core/day_key.dart';
+import '../core/lang.dart';
 import '../core/seed.dart';
 import '../core/invite_pass.dart';
 import '../core/notifications.dart';
@@ -108,8 +109,8 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     } catch (_) {
       if (mounted && identical(store, RecordStore.instance)) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('기록을 저장하지 못했어요. 다시 시도해 주세요.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('기록을 저장하지 못했어요. 다시 시도해 주세요.')),
         ));
       }
     }
@@ -180,7 +181,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final year = newYearOf(today);
     return (
       year: year,
-      name: '${yearPillarOf(year).label}년',
+      name: tr('{label}년', {'label': yearPillarOf(year).label}),
       season: today.month >= 10 || today.month <= 2,
     );
   }
@@ -287,7 +288,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// 총운 링. 운이 아주 좋은 날은 링이 다 차오를 때쯤 금빛 가루가 한 번 터진다.
   Widget _ring() {
-    final ring = Center(child: ScoreRing(score: _fortune.total, label: '총운'));
+    final ring =
+        Center(child: ScoreRing(score: _fortune.total, label: tr('총운')));
     if (_fortune.total < 85) return ring;
     return CelebrationBurst(
       strength: 0.75,
@@ -301,7 +303,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final now = Today.instance.date;
-    final greeting = _profile.name.isEmpty ? '오늘의 운세' : '${_profile.name}님의 운세';
+    final greeting = _profile.name.isEmpty
+        ? tr('오늘의 운세')
+        : tr('{name}님의 운세', {'name': _profile.name});
 
     return Scaffold(
       body: Stack(
@@ -341,7 +345,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${now.month}월 ${now.day}일 ${_weekday(now)}',
+                              tr('{m}월 {d}일 {weekday}', {
+                                'm': now.month,
+                                'd': now.day,
+                                'weekday': _weekday(now),
+                              }),
                               style: t.labelMedium,
                             ),
                             const SizedBox(height: Sp.xs),
@@ -352,7 +360,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       if (_streak > 1) ...[
                         Semantics(
                           button: true,
-                          label: '$_streak일 연속, 기념 카드 보기',
+                          label: tr('{n}일 연속, 기념 카드 보기', {'n': _streak}),
                           excludeSemantics: true,
                           child: InkWell(
                             key: const ValueKey('streak-pill'),
@@ -362,7 +370,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 48),
                               child: Center(
-                                child: Pill('🔥 $_streak일 연속',
+                                child: Pill(tr('🔥 {n}일 연속', {'n': _streak}),
                                     color: AppTheme.goldSoft),
                               ),
                             ),
@@ -371,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: Sp.xs),
                       ],
                       IconButton(
-                        tooltip: '설정',
+                        tooltip: tr('설정'),
                         icon: const Icon(Icons.settings_outlined,
                             color: AppTheme.textDim, size: 24),
                         onPressed: () async {
@@ -430,8 +438,8 @@ class _HomeScreenState extends State<HomeScreen> {
                       onPressed: _shareToday,
                       icon: const Icon(Icons.ios_share_rounded,
                           size: 20, color: AppTheme.gold),
-                      label: const Text('오늘 운세 공유하기',
-                          style: TextStyle(color: AppTheme.gold)),
+                      label: Text(tr('오늘 운세 공유하기'),
+                          style: const TextStyle(color: AppTheme.gold)),
                     ),
                   )),
 
@@ -466,7 +474,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: Sp.section),
 
                   // ── 카테고리 ──────────────────────────────
-                  const SectionHeader('세부 운세'),
+                  SectionHeader(tr('세부 운세')),
                   for (final c in _fortune.categories) ...[
                     _CategoryCard(category: c),
                     if (c != _fortune.categories.last)
@@ -476,27 +484,28 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: Sp.section),
 
                   // ── 행운 아이템 ────────────────────────────
-                  const SectionHeader('오늘의 행운'),
+                  SectionHeader(tr('오늘의 행운')),
                   _LuckyCard(lucky: _fortune.lucky),
 
                   const SizedBox(height: Sp.section),
 
                   // ── 더 보기 ───────────────────────────────
-                  const SectionHeader('더 보기'),
+                  SectionHeader(tr('더 보기')),
                   EntryTile(
                     leading: const EmojiBadge('🎍'),
-                    title: '${_newYear.year} 신년운세',
-                    subtitle: '${_newYear.name} · 나에게 어떤 해일까',
+                    title: tr('{year} 신년운세', {'year': _newYear.year}),
+                    subtitle: tr('{name} · 나에게 어떤 해일까',
+                        {'name': _newYear.name}),
                     highlight: _newYear.season,
                     onTap: _openNewYear,
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('🃏'),
-                    title: '타로 3장 뽑기',
+                    title: tr('타로 3장 뽑기'),
                     subtitle: Prefs.instance.canDrawTarot(Today.instance.date)
-                        ? '오늘 아직 뽑지 않았어요'
-                        : '오늘의 카드 다시 보기',
+                        ? tr('오늘 아직 뽑지 않았어요')
+                        : tr('오늘의 카드 다시 보기'),
                     highlight: Prefs.instance.canDrawTarot(Today.instance.date),
                     onTap: () async {
                       await Navigator.push(
@@ -511,50 +520,50 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('📖'),
-                    title: '내 운세 기록',
+                    title: tr('내 운세 기록'),
                     subtitle: _recordSubtitle(),
                     onTap: _openRecords,
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('🧭'),
-                    title: '내 사주 원국',
+                    title: tr('내 사주 원국'),
                     subtitle: _sajuSubtitle(),
                     onTap: _openSaju,
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('💞'),
-                    title: '궁합 보기',
+                    title: tr('궁합 보기'),
                     subtitle: _compatSubtitle(),
                     onTap: _openCompat,
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('💌'),
-                    title: '궁합 도전장',
-                    subtitle: '생일을 몰라도 링크 하나로 궁합 확인',
+                    title: tr('궁합 도전장'),
+                    subtitle: tr('생일을 몰라도 링크 하나로 궁합 확인'),
                     onTap: () => sendChallenge(context, _profile),
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('👯'),
-                    title: '모임 궁합',
-                    subtitle: '친구 여럿의 궁합을 한 장에',
+                    title: tr('모임 궁합'),
+                    subtitle: tr('친구 여럿의 궁합을 한 장에'),
                     onTap: _openGroupCompat,
                   ),
                   const SizedBox(height: Sp.sm),
                   EntryTile(
                     leading: const EmojiBadge('🐉'),
-                    title: '띠·별자리 운세',
+                    title: tr('띠·별자리 운세'),
                     subtitle: _zodiacSubtitle(),
                     onTap: _openZodiac,
                   ),
 
                   const SizedBox(height: Sp.section),
-                  const Footnote(
-                      '오늘의 운세는 생년 정보와 날짜에 따라 구성한 오락용 콘텐츠예요. '
-                      '총운은 세부 점수의 평균이 아니며, 사주 원국 계산과는 별개예요.',
+                  Footnote(
+                      tr('오늘의 운세는 생년 정보와 날짜에 따라 구성한 오락용 콘텐츠예요. '
+                          '총운은 세부 점수의 평균이 아니며, 사주 원국 계산과는 별개예요.'),
                       center: true),
                 ],
               ),
@@ -572,36 +581,49 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String _sajuSubtitle() {
     final self = SajuChart.of(_profile).self;
-    return '${self.label}${self.ohaeng.label} 일간 · 네 기둥과 오행';
+    return tr('{gan}{ohaeng} 일간 · 네 기둥과 오행',
+        {'gan': self.label, 'ohaeng': self.ohaeng.label});
   }
 
   /// 내 띠의 오늘 순위를 미리 보여준다. 순위가 궁금해서 눌리는 항목이라
   /// "띠별 운세 보기"보다 이쪽이 훨씬 많이 열린다.
   String _zodiacSubtitle() {
-    final label = '${_profile.animalZhi.animal}띠';
+    // 순위표의 열쇠는 원문 라벨이다(번역하지 않는다).
+    final animal = _profile.animalZhi.animal;
     final rank = ZodiacEngine.boardOf(SignKind.animal, Today.instance.date)
-        .rankOf(label);
-    return '$label 오늘 $rank위 · 12개 순위 보기';
+        .rankOf('$animal띠');
+    return tr('{animal}띠 오늘 {rank}위 · 12개 순위 보기',
+        {'animal': animal, 'rank': rank});
   }
 
   String _compatSubtitle() {
     final recent = Prefs.instance.partners;
-    if (recent.isEmpty) return '상대 생년월일로 오행·띠 관계 계산';
+    if (recent.isEmpty) return tr('상대 생년월일로 오행·띠 관계 계산');
     final name = recent.first.name.trim();
-    return name.isEmpty ? '최근 본 상대 다시 보기' : '$name님과 다시 보기';
+    return name.isEmpty
+        ? tr('최근 본 상대 다시 보기')
+        : tr('{name}님과 다시 보기', {'name': name});
   }
 
   String _recordSubtitle() {
     final stats = RecordStore.instance.stats;
-    if (stats.recordedDays == 0) return '운세가 맞았는지 기록해보세요';
+    if (stats.recordedDays == 0) return tr('운세가 맞았는지 기록해보세요');
     if (stats.hitPercent != null) {
-      return '${stats.recordedDays}일 기록 · 내 평가 일치도 ${stats.hitPercent}%';
+      return tr('{days}일 기록 · 내 평가 일치도 {percent}%',
+          {'days': stats.recordedDays, 'percent': stats.hitPercent});
     }
-    return '${stats.recordedDays}일 기록했어요';
+    return tr('{days}일 기록했어요', {'days': stats.recordedDays});
   }
 
-  String _weekday(DateTime d) =>
-      const ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'][d.weekday - 1];
+  String _weekday(DateTime d) => [
+        tr('월요일'),
+        tr('화요일'),
+        tr('수요일'),
+        tr('목요일'),
+        tr('금요일'),
+        tr('토요일'),
+        tr('일요일'),
+      ][d.weekday - 1];
 }
 
 /// 리워드 광고 유도 카드. 여기서는 광고를 틀지 않고 상세 화면으로 보낸다.
@@ -642,23 +664,24 @@ class _UnlockCard extends StatelessWidget {
                   runSpacing: Sp.xs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(unlocked ? '상세 운세 보기' : '오늘의 상세 운세',
+                    Text(unlocked ? tr('상세 운세 보기') : tr('오늘의 상세 운세'),
                         style: t.titleSmall),
                     if (passDay != null)
-                      const Pill('🎟 초대 이용권', color: AppTheme.goldSoft)
+                      Pill(tr('🎟 초대 이용권'), color: AppTheme.goldSoft)
                     else if (unlocked)
-                      const Pill('열림', color: AppTheme.tierGood),
+                      Pill(tr('열림'), color: AppTheme.tierGood),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
                   passDay != null
-                      ? '상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기\n'
-                          '${passUntilLabel(passDay)}까지 광고 없이 열려요'
+                      ? tr('상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기\n'
+                          '{until}까지 광고 없이 열려요',
+                          {'until': passUntilLabel(passDay)})
                       : unlocked
-                      ? '상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기'
-                      : '상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기\n'
-                          '광고 후 이 해설을 오늘 자정까지 볼 수 있어요',
+                      ? tr('상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기')
+                      : tr('상황별 가이드 · 오늘의 사람 · 작은 미션 · 내일 미리보기\n'
+                          '광고 후 이 해설을 오늘 자정까지 볼 수 있어요'),
                   style: t.bodySmall,
                 ),
               ],
@@ -770,21 +793,22 @@ class _LuckyCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _LuckyItem(
-                  label: '색',
+                  label: tr('색'),
                   value: lucky.color.name,
                   swatch: Color(lucky.color.hex),
                 ),
               ),
               Expanded(
-                  child: _LuckyItem(label: '숫자', value: '${lucky.number}')),
-              Expanded(child: _LuckyItem(label: '방향', value: lucky.direction)),
+                  child: _LuckyItem(label: tr('숫자'), value: '${lucky.number}')),
+              Expanded(
+                  child: _LuckyItem(label: tr('방향'), value: lucky.direction)),
             ],
           ),
           const SizedBox(height: Sp.xl),
           Row(
             children: [
-              Expanded(child: _LuckyItem(label: '아이템', value: lucky.item)),
-              Expanded(child: _LuckyItem(label: '음식', value: lucky.food)),
+              Expanded(child: _LuckyItem(label: tr('아이템'), value: lucky.item)),
+              Expanded(child: _LuckyItem(label: tr('음식'), value: lucky.food)),
             ],
           ),
         ],
@@ -871,10 +895,15 @@ class _YesterdayPrompt extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('어제 운세는 어땠나요?', style: t.titleSmall),
+          Text(tr('어제 운세는 어땠나요?'), style: t.titleSmall),
           const SizedBox(height: Sp.sm),
           Text(
-            '${d.month}월 ${d.day}일 · ${fortune.total}점 · "${fortune.headline}"',
+            tr('{m}월 {d}일 · {score}점 · "{headline}"', {
+              'm': d.month,
+              'd': d.day,
+              'score': fortune.total,
+              'headline': fortune.headline,
+            }),
             style: t.bodySmall,
           ),
           const SizedBox(height: Sp.lg),
@@ -899,8 +928,10 @@ class _Answered extends StatelessWidget {
         Expanded(
           child: Text(
             stats.hitPercent != null
-                ? '기록했어요 · 나의 적중률 ${stats.hitPercent}%'
-                : '기록했어요 · $remaining일 더 쌓으면 적중률이 나와요',
+                ? tr('기록했어요 · 나의 적중률 {percent}%',
+                    {'percent': stats.hitPercent})
+                : tr('기록했어요 · {n}일 더 쌓으면 적중률이 나와요',
+                    {'n': remaining}),
             style: t.titleSmall,
           ),
         ),
