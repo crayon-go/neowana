@@ -5,14 +5,20 @@ const STALE = new Set([
 ]);
 const MAX_TOKENS = 10;
 
-export const noticeCopy = (name) => ({
-  title: '새 인연이 연결됐어요',
-  body: `${name}님이 내 초대로 연결했어요. 오늘 둘의 궁합을 확인해 보세요.`,
-});
+// The app stores the inviter's language on the token doc only when it is not Korean.
+export const noticeCopy = (name, lang = 'ko') => (lang === 'ja'
+  ? {
+    title: '新しいご縁がつながりました',
+    body: `${name}さんがあなたの招待でつながりました。今日のふたりの相性をチェックしてみましょう。`,
+  }
+  : {
+    title: '새 인연이 연결됐어요',
+    body: `${name}님이 내 초대로 연결했어요. 오늘 둘의 궁합을 확인해 보세요.`,
+  });
 
-const cleanName = (value) => {
+const cleanName = (value, lang = 'ko') => {
   const name = typeof value === 'string' ? value.trim() : '';
-  return name && name.length <= 12 ? name : '친구';
+  return name && name.length <= 12 ? name : (lang === 'ja' ? '友だち' : '친구');
 };
 
 export function createConnectionNotice({ db, messaging }) {
@@ -51,10 +57,11 @@ export function createConnectionNotice({ db, messaging }) {
       .filter((t) => typeof t === 'string' && t).slice(0, MAX_TOKENS);
     if (tokens.length === 0) return 'no-tokens';
 
-    const name = cleanName(link.exists ? link.data().name : undefined);
+    const lang = stored.exists && stored.data().lang === 'ja' ? 'ja' : 'ko';
+    const name = cleanName(link.exists ? link.data().name : undefined, lang);
     const result = await messaging.sendEachForMulticast({
       tokens,
-      notification: noticeCopy(name),
+      notification: noticeCopy(name, lang),
       android: {
         priority: 'high',
         notification: { channelId: 'connections', visibility: 'private' },

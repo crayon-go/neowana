@@ -40,6 +40,16 @@ test('only the invite owner gets the push, naming the friend who connected', asy
   assert.deepEqual(message.data, { type: 'connection' });
 });
 
+test('a Japanese inviter gets the push in Japanese', async () => {
+  const f = fixture();
+  f.db.seed('pushTokens/owner', { tokens: ['a'], lang: 'ja' });
+  assert.equal(await f.notify(f.connection), 'sent');
+  const [message] = f.messaging.sent;
+  assert.deepEqual(message.notification, noticeCopy('민지', 'ja'));
+  assert.match(message.notification.body, /^민지さんがあなたの招待でつながりました/);
+  assert.equal(noticeCopy('x', 'fr').title, '새 인연이 연결됐어요');
+});
+
 test('a rotated code still finds the owner through the profile', async () => {
   const f = fixture();
   f.db.documents.delete('inviteCodes/ABCDEF');

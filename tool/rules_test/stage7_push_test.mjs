@@ -20,6 +20,10 @@ const tokens = (n) => Array.from({ length: n }, (_, i) => `t${i}`);
     { tokens: ['x'], updatedAt: serverTimestamp() })));
   await check('push token extra field denied', () => denied(() => updateDoc(ref(a),
     { note: 'x', updatedAt: serverTimestamp() })));
+  await check('push token lang ja', () => setDoc(ref(a),
+    { tokens: arrayUnion('t0'), updatedAt: serverTimestamp(), lang: 'ja' }, { merge: true }));
+  await check('push token lang unknown denied', () => denied(() => setDoc(ref(a),
+    { tokens: arrayUnion('t0'), updatedAt: serverTimestamp(), lang: 'fr' }, { merge: true })));
   await check('push token client time denied', () => denied(() => updateDoc(ref(a),
     { tokens: ['t0'], updatedAt: Timestamp.now() })));
   await check('push token non-list denied', () => denied(() => setDoc(ref(a),

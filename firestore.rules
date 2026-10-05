@@ -51,6 +51,7 @@ service cloud.firestore {
         && (!('leapMonth' in data) || (data.leapMonth is bool
           && (!data.leapMonth || data.get('lunar', false) == true)))
         && (!('birthTimeNeedsReview' in data) || data.birthTimeNeedsReview is bool)
+        && (!('birthCountry' in data) || data.birthCountry in ['KR', 'JP'])
         && (!('profileRevision' in data)
           || (data.profileRevision is int && data.profileRevision > 0))
         && (!('profileUpdatedAt' in data) || data.profileUpdatedAt is timestamp);
@@ -64,7 +65,7 @@ service cloud.firestore {
       let changed = after.diff(before).affectedKeys();
       let profileChanged = changed.hasAny([
         'name', 'birth', 'gender', 'birthHour', 'birthMinute', 'lunar', 'leapMonth',
-        'birthTimeNeedsReview', 'card'
+        'birthTimeNeedsReview', 'birthCountry', 'card'
       ]);
       let metadataChanged = changed.hasAny(['profileRevision', 'profileUpdatedAt']);
       let oldRevision = before.get('profileRevision', 0);
@@ -237,7 +238,8 @@ service cloud.firestore {
       allow read: if false;
       allow create, update: if signedIn() && request.auth.uid == uid && activeAfter(uid)
         && request.resource.data.keys().hasAll(['tokens', 'updatedAt'])
-        && request.resource.data.keys().hasOnly(['tokens', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['tokens', 'updatedAt', 'lang'])
+        && (!('lang' in request.resource.data) || request.resource.data.lang in ['ko', 'ja'])
         && request.resource.data.tokens is list
         && request.resource.data.tokens.size() <= 10
         && request.resource.data.updatedAt == request.time;

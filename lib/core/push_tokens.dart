@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
 import 'firebase_boot.dart';
+import 'lang.dart';
 import 'notifications.dart';
 
 /// 친구가 내 초대로 연결되면 서버가 보낼 푸시의 기기 토큰. iOS는 APNs 설정 전이라 Android만.
@@ -66,6 +67,8 @@ class PushTokens {
       await _doc(uid).set({
         'tokens': FieldValue.arrayUnion([token]),
         'updatedAt': FieldValue.serverTimestamp(),
+        // 연결 알림 문구의 언어. 한국어는 적지 않는다(이전 규칙·서버와 그대로 맞는다).
+        'lang': L.current == AppLang.ko ? FieldValue.delete() : L.current.code,
       }, SetOptions(merge: true));
     } on FirebaseException catch (e) {
       // The list is capped by rules; start over with only this device.

@@ -83,6 +83,7 @@ const protectedChanges = [
   ['lunar', { lunar: false, leapMonth: false }],
   ['leapMonth', { leapMonth: false }],
   ['birthTimeNeedsReview', { birthTimeNeedsReview: true }],
+  ['birthCountry', { birthCountry: 'JP' }],
   ['card', { card: { ...card(), gan: 1 } }],
 ];
 for (const [field, changes] of protectedChanges) {
@@ -96,7 +97,8 @@ for (const [field, changes] of protectedChanges) {
     await updateDoc(ref, { ...changes, ...metadata(2) });
     assert.equal((await getDoc(ref)).data().profileRevision, 2);
   });
-  await check(`stage3 ${field} removal cannot bypass version protection`, async () => {
+  // birthCountry is absent from the base profile (Korea is never stored), so there is nothing to remove.
+  if (field !== 'birthCountry') await check(`stage3 ${field} removal cannot bypass version protection`, async () => {
     const a = await versionedUser(); const ref = doc(db(a), 'users', a);
     const changes = { [field]: deleteField() };
     if (field === 'name') changes.card = deleteField();
@@ -158,6 +160,8 @@ for (const [label, fields] of [
   ['solar leap month', { lunar: false, leapMonth: true }],
   ['review string', { birthTimeNeedsReview: 'false' }],
   ['review null', { birthTimeNeedsReview: null }],
+  ['country unknown', { birthCountry: 'US' }],
+  ['country lowercase', { birthCountry: 'jp' }],
   ['hour negative', { birthHour: -1 }],
   ['hour overflow', { birthHour: 24 }],
   ['hour fraction', { birthHour: 1.5 }],
