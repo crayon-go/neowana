@@ -42,7 +42,8 @@ void main() {
   group('일본어 문구 묶음', () {
     test('번역문의 자리 이름이 원문과 같다', () {
       for (final MapEntry(:key, :value) in jaCatalog.entries) {
-        expect(slotsOf(value), slotsOf(key), reason: key);
+        // 번역문은 원문의 자리만 쓴다(일본어가 한자 이름만 남기듯 일부를 빼는 건 괜찮다).
+        expect(slotsOf(key).containsAll(slotsOf(value)), isTrue, reason: key);
         expect(value.contains(RegExp(r'\{[^}]*\|')), isFalse,
             reason: '일본어에는 조사 자리를 쓰지 않는다: $value');
       }

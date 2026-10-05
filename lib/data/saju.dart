@@ -23,7 +23,7 @@ library;
 
 import 'package:lunar/lunar.dart' as lc;
 
-import '../core/lang.dart' show josaOf, tr;
+import '../core/lang.dart' show L, josaOf, tr;
 
 import 'profile.dart';
 
@@ -42,7 +42,10 @@ enum Ohaeng {
   final String hanja;
 
   /// 화면에 보이는 이름(지금 언어).
-  String get label => switch (this) {
+  String get label => L.ja ? hanja : _koLabelShown;
+
+  // 일본어는 한자로 쓴다(辛·申처럼 한국어 이름이 같은 글자도 갈린다).
+  String get _koLabelShown => switch (this) {
     Ohaeng.wood => tr('목'),
     Ohaeng.fire => tr('화'),
     Ohaeng.earth => tr('토'),
@@ -78,7 +81,10 @@ enum Gan {
   final bool yang;
 
   /// 화면에 보이는 이름(지금 언어).
-  String get label => switch (this) {
+  String get label => L.ja ? hanja : _koLabelShown;
+
+  // 일본어는 한자로 쓴다(辛·申처럼 한국어 이름이 같은 글자도 갈린다).
+  String get _koLabelShown => switch (this) {
     Gan.gap => tr('갑'),
     Gan.eul => tr('을'),
     Gan.byeong => tr('병'),
@@ -120,7 +126,10 @@ enum Zhi {
   final String koAnimal;
 
   /// 화면에 보이는 이름(지금 언어).
-  String get label => switch (this) {
+  String get label => L.ja ? hanja : _koLabelShown;
+
+  // 일본어는 한자로 쓴다(辛·申처럼 한국어 이름이 같은 글자도 갈린다).
+  String get _koLabelShown => switch (this) {
     Zhi.ja => tr('자'),
     Zhi.chuk => tr('축'),
     Zhi.inn => tr('인'),

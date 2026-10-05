@@ -52,7 +52,8 @@ class KakaoShare {
   static Future<bool> available() async {
     final fake = debugAvailable;
     if (fake != null) return fake();
-    if (!_ready) return false;
+    // 카카오톡은 한국 메신저다. 다른 언어에서는 휴대폰 공유창(LINE 등)만 쓴다.
+    if (L.current != AppLang.ko || !_ready) return false;
     try {
       return await ShareClient.instance.isKakaoTalkSharingAvailable();
     } catch (_) {
