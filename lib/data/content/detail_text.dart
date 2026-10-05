@@ -8,7 +8,9 @@
 /// 둘로 나눠서 누구든 자기 쪽을 골라 읽게 한다. 문체는 해요체.
 library;
 
+import '../../core/lang.dart';
 import '../fortune.dart';
+import 'ja/detail_text_ja.dart';
 
 /// 점수가 높은 쪽(대길·길)과 낮은 쪽(평·주의). 장면은 네 등급까지 나누면
 /// 차이가 미묘해져서 둘로만 가른다.
@@ -17,7 +19,10 @@ enum DetailMood { bright, watch }
 /// 분야마다 오늘 생기기 쉬운 장면. 심층 해설의 "이를테면" 뒤에 붙는다.
 /// 가장 높은 분야는 [DetailMood.bright], 가장 낮은 분야는 [DetailMood.watch]에서
 /// 고른다 — 낮은 분야가 길 등급이어도 상대적인 약점이라 조심할 장면이 맞다.
-const categoryScenes = <CategoryKind, Map<DetailMood, List<String>>>{
+Map<CategoryKind, Map<DetailMood, List<String>>> get categoryScenes =>
+    L.pick(ko: _categoryScenesKo, ja: categoryScenesJa);
+
+const _categoryScenesKo = <CategoryKind, Map<DetailMood, List<String>>>{
   CategoryKind.love: {
     DetailMood.bright: [
       '오랜만에 떠오른 사람에게 먼저 안부를 건네면 대화가 생각보다 길게 이어질 수 있어요.',
@@ -85,7 +90,10 @@ const categoryScenes = <CategoryKind, Map<DetailMood, List<String>>>{
 };
 
 /// 분야별 경우의 수. 처지가 갈리는 두 갈래 이름.
-const caseBranchLabels = <CategoryKind, (String, String)>{
+Map<CategoryKind, (String, String)> get caseBranchLabels =>
+    L.pick(ko: _caseBranchLabelsKo, ja: caseBranchLabelsJa);
+
+const _caseBranchLabelsKo = <CategoryKind, (String, String)>{
   CategoryKind.love: ('혼자라면', '만나는 사람이 있다면'),
   CategoryKind.money: ('쓸 일이 있다면', '모으는 중이라면'),
   CategoryKind.work: ('일하는 중이라면', '공부하는 중이라면'),
@@ -93,7 +101,10 @@ const caseBranchLabels = <CategoryKind, (String, String)>{
 };
 
 /// [caseBranchLabels]의 두 갈래 순서대로 문장을 둔다.
-const categoryCases = <CategoryKind, Map<DetailMood, (List<String>, List<String>)>>{
+Map<CategoryKind, Map<DetailMood, (List<String>, List<String>)>> get categoryCases =>
+    L.pick(ko: _categoryCasesKo, ja: categoryCasesJa);
+
+const _categoryCasesKo = <CategoryKind, Map<DetailMood, (List<String>, List<String>)>>{
   CategoryKind.love: {
     DetailMood.bright: (
       [
@@ -203,7 +214,10 @@ const categoryCases = <CategoryKind, Map<DetailMood, (List<String>, List<String>
 /// 오늘 이런 순간이 오면. 누구에게나 오는 일상 장면과, 총운에 따라 갈리는 대처.
 typedef Moment = ({String emoji, String moment, String bright, String watch});
 
-const moments = <Moment>[
+List<Moment> get moments =>
+    L.pick(ko: _momentsKo, ja: momentsJa);
+
+const _momentsKo = <Moment>[
   (
     emoji: '💬',
     moment: '단톡방에서 내 말에 아무도 답이 없을 때',
@@ -305,7 +319,10 @@ const moments = <Moment>[
 /// 오늘의 사람. [who]는 장면으로 떠올릴 수 있는 사람, [why]는 그 이유.
 typedef PersonHint = ({String who, String why});
 
-const helperPeople = <PersonHint>[
+List<PersonHint> get helperPeople =>
+    L.pick(ko: _helperPeopleKo, ja: helperPeopleJa);
+
+const _helperPeopleKo = <PersonHint>[
   (who: '점심 메뉴를 먼저 정해 주는 사람', why: '결정을 대신해 주는 사람이 오늘 내 에너지를 아껴 줘요.'),
   (who: '말수는 적어도 약속은 꼭 지키는 사람', why: '오늘 맡겨야 할 일이 있다면 이 사람에게 맡기면 안심이에요.'),
   (who: '오랜만에 먼저 연락해 온 사람', why: '좋은 소식이나 기회를 들고 왔을 가능성이 커요.'),
@@ -320,7 +337,10 @@ const helperPeople = <PersonHint>[
   (who: '일을 빨리 끝내고 먼저 일어나는 사람', why: '그 사람의 방식을 따라 하면 오늘 효율이 올라요.'),
 ];
 
-const distantPeople = <PersonHint>[
+List<PersonHint> get distantPeople =>
+    L.pick(ko: _distantPeopleKo, ja: distantPeopleJa);
+
+const _distantPeopleKo = <PersonHint>[
   (who: '말끝마다 "근데"를 붙이는 사람', why: '오늘은 그 대화가 내 기운을 빼앗기 쉬워요.'),
   (who: '남 이야기를 자주 꺼내는 사람', why: '맞장구 한 번이 엉뚱한 소문으로 번질 수 있어요.'),
   (who: '"이번 한 번만"을 자주 말하는 사람', why: '오늘 들어준 부탁은 다음 부탁을 불러요.'),
@@ -338,7 +358,10 @@ const distantPeople = <PersonHint>[
 /// 오늘 하면 좋은 말과 아낄 말. [phrase]는 따옴표 없이 둔다(화면이 붙인다).
 typedef WordTip = ({String phrase, String why});
 
-const sayWords = <WordTip>[
+List<WordTip> get sayWords =>
+    L.pick(ko: _sayWordsKo, ja: sayWordsJa);
+
+const _sayWordsKo = <WordTip>[
   (phrase: '고마워, 덕분이야', why: '작은 공을 나누면 두 배로 돌아와요.'),
   (phrase: '천천히 해도 괜찮아', why: '상대가 마음을 놓으면 일도 관계도 빨라져요.'),
   (phrase: '그거 좋은 생각이다', why: '먼저 인정해 주면 내 의견도 쉽게 받아들여져요.'),
@@ -353,7 +376,10 @@ const sayWords = <WordTip>[
   (phrase: '오늘은 여기까지 할게', why: '선을 그어야 내일의 나를 지킬 수 있어요.'),
 ];
 
-const holdWords = <WordTip>[
+List<WordTip> get holdWords =>
+    L.pick(ko: _holdWordsKo, ja: holdWordsJa);
+
+const _holdWordsKo = <WordTip>[
   (phrase: '원래 그래', why: '대화를 닫아 버리고 오해를 남기기 쉬워요.'),
   (phrase: '아무거나', why: '정작 고른 것에 서운해지기 쉬운 날이에요.'),
   (phrase: '내가 그럴 줄 알았어', why: '맞는 말이어도 상대 마음에는 오래 남아요.'),
@@ -369,7 +395,10 @@ const holdWords = <WordTip>[
 ];
 
 /// 시간대마다 해 볼 일. 시간대 이름은 `timeSlots`와 같은 순서다.
-const timeSlotActions = <Map<DetailMood, List<String>>>[
+List<Map<DetailMood, List<String>>> get timeSlotActions =>
+    L.pick(ko: _timeSlotActionsKo, ja: timeSlotActionsJa);
+
+const _timeSlotActionsKo = <Map<DetailMood, List<String>>>[
   // 아침
   {
     DetailMood.bright: [
@@ -438,7 +467,10 @@ const timeSlotActions = <Map<DetailMood, List<String>>>[
 ];
 
 /// 오늘의 작은 미션. 하나는 오늘의 행운에서([luckyMissions]), 둘은 여기서 뽑는다.
-const smallMissions = <String>[
+List<String> get smallMissions =>
+    L.pick(ko: _smallMissionsKo, ja: smallMissionsJa);
+
+const _smallMissionsKo = <String>[
   '칭찬 한 번 먼저 하기',
   '물 다섯 잔 마시기',
   '고마운 사람에게 메시지 보내기',
@@ -467,7 +499,9 @@ const smallMissions = <String>[
 
 /// 오늘의 행운을 미션으로 바꾼다. 무료 영역의 행운이 "그래서 뭘 하라고?"로
 /// 끝나지 않게 한다.
-List<String> luckyMissions(LuckySet lucky) => [
+List<String> luckyMissions(LuckySet lucky) => L.ja
+    ? luckyMissionsJa(lucky)
+    : [
   '${lucky.color.name}색 물건 하나 지니고 다니기',
   '행운의 음식 \'${lucky.food}\' 챙겨 먹기',
   '${lucky.item} 챙겨 나가기',
