@@ -26,10 +26,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.android:
         return android;
       case TargetPlatform.iOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for ios - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return ios;
       case TargetPlatform.macOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for macos - '
@@ -58,5 +55,17 @@ class DefaultFirebaseOptions {
     messagingSenderId: '823986284991',
     projectId: 'neowana-2b09b',
     storageBucket: 'neowana-2b09b.firebasestorage.app',
+  );
+
+  // ios/Runner/GoogleService-Info.plist와 같은 값(Firebase 콘솔의 iOS 앱 1:823986284991:ios:…).
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: 'AIzaSyDqptAHmQkzUWPZymQMXVvxJDgW1U84IZ0',
+    appId: '1:823986284991:ios:7a84d43b973e0e8cd3990a',
+    messagingSenderId: '823986284991',
+    projectId: 'neowana-2b09b',
+    storageBucket: 'neowana-2b09b.firebasestorage.app',
+    iosClientId:
+        '823986284991-b2gbo7qckdecjnq51qlql9kob555joj5.apps.googleusercontent.com',
+    iosBundleId: 'com.mintchoco.neowana',
   );
 }

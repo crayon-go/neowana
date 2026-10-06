@@ -49,13 +49,11 @@ class AdIds {
   static const _liveInterstitialAndroid = 'ca-app-pub-7394067648690237/2403489364';
   static const _liveRewardedAndroid = 'ca-app-pub-7394067648690237/9155127794';
 
-  // iOS는 AdMob에서 별도의 앱으로 등록해야 하고 광고 단위도 따로 발급받는다.
-  // 아직 발급받지 않았으므로 비워둔다. 빈 문자열이면 아래 _pick이 테스트 ID로
-  // 되돌리므로, 잘못된 ID로 요청을 날려 계정에 오류 지표를 남기지 않는다.
-  // TODO(iOS 출시): AdMob에 iOS 앱 등록 → 광고 단위 3개 생성 → 아래 값 채우기
-  static const _liveBannerIos = '';
-  static const _liveInterstitialIos = '';
-  static const _liveRewardedIos = '';
+  // iOS 앱 ID: ca-app-pub-7394067648690237~2491545275 (AdMob '너와 나의 운세 (iOS)', 2026-10-06)
+  // (앱 ID는 코드가 아니라 ios/Runner/Info.plist의 GADApplicationIdentifier에 들어간다)
+  static const _liveBannerIos = 'ca-app-pub-7394067648690237/3884517991';
+  static const _liveInterstitialIos = 'ca-app-pub-7394067648690237/8482238553';
+  static const _liveRewardedIos = 'ca-app-pub-7394067648690237/7062090535';
 
   static String _pick(String testAndroid, String testIos, String liveAndroid, String liveIos) {
     final android = Platform.isAndroid;
