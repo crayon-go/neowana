@@ -17,7 +17,7 @@
 | 약관 HTML 생성 | Python 3 표준 라이브러리 |
 | iOS | macOS/Xcode 필요. 아래 출시 차단 조건을 별도로 해결해야 함 |
 
-잠금 파일은 함께 관리한다. CI와 로컬에서는 의존성을 임의로 올리지 말고 아래 명령을 사용한다.
+잠금 파일은 함께 관리한다. 의존성을 임의로 올리지 말고 아래 명령을 사용한다.
 
 ```sh
 flutter pub get --enforce-lockfile
@@ -42,31 +42,27 @@ Firebase CLI가 없다면 `npm install --global --ignore-scripts firebase-tools@
 - `npm --prefix tool/rules_test test`는 CLI 버전과 포트 점유를 확인하고, 로그인 정보가 없는 임시 HOME에서 **demo-neowana** Firestore만 실행한다. 환경의 Firebase/GCP 자격정보 경로·프로젝트 충돌 값을 전달하지 않으며, 테스트가 끝나면 자신이 시작한 에뮬레이터와 임시 HOME을 정리한다.
 - 8080·4400·4500·4000·9150 포트가 사용 중이면 중단한다. 다른 작업자의 프로세스를 종료하거나 기존 에뮬레이터에 테스트를 실행하지 않는다.
 - 규칙 실행에는 대상 검증 가드, 기본·2/3단계 회귀, 6단계 연락처 회귀가 모두 포함된다.
-- 실제 Functions callable·Auth·Firestore trigger의 통합 검증은 [계정 삭제 문서](ACCOUNT_DELETION.md#local-verification-and-ports)의 별도 격리 절차다. CI의 서버 단위 테스트가 이 통합 검증이나 운영 Scheduler/IAM 검증을 대신하지 않는다.
+- 실제 Functions callable·Auth·Firestore trigger의 통합 검증은 [계정 삭제 문서](ACCOUNT_DELETION.md#local-verification-and-ports)의 별도 격리 절차다. 서버 단위 테스트가 이 통합 검증이나 운영 Scheduler/IAM 검증을 대신하지 않는다.
 - 운영 명령은 릴리스 담당자의 별도 승인과 명시적 프로젝트 선택이 필요하다. 개발 환경의 기본 프로젝트에 의존하지 않는다.
 
-## CI
+## 커밋 전 로컬 검사
 
-`.github/workflows/ci.yml`은 main push, main 대상 PR, 수동 실행에 대응한다.
+GitHub은 커밋·푸시 보관용으로만 쓴다. GitHub Actions CI는 2026-10-13 사용자 결정으로 없앴다(혼자 쓰는 저장소에 과하고 실패 메일만 쌓였음). 같은 검사를 커밋 전에 로컬에서 돌린다.
 
-- `Flutter checks and debug APK`: 잠금 파일 복원, 정적 분석, 전체 Flutter 테스트, debug APK 빌드. 약관 본문과 HTML 일치도 기존 테스트가 확인한다.
-- `Functions and Firestore rules`: 잠금 파일 복원, 서버 구문·단위 테스트, 격리된 Firestore 규칙 테스트.
-- Actions는 커밋 SHA로 고정한다. `contents: read`만 허용하고 checkout 자격정보를 남기지 않는다. `pull_request_target`, 배포 명령, 운영 비밀·서명 키·OIDC 권한은 사용하지 않는다.
-- Android 작업은 Gradle heap 3GB·worker 2개로 제한한다. 캐시는 속도 개선용이며 잠금 파일을 대체하지 않는다.
-- debug 산출물은 컴파일 확인용이다. Play 배포용 AAB 생성·서명·업로드와 iOS archive는 CI 범위가 아니다.
+- 항상: `flutter analyze`, `flutter test`(약관 본문과 HTML 일치 포함).
+- Android 네이티브·Gradle·의존성을 건드렸으면: `flutter build apk --debug`.
+- `functions/`를 고쳤으면: `npm --prefix functions run build && npm --prefix functions test`.
+- `firestore.rules`를 고쳤으면: `npm --prefix tool/rules_test test`.
 
-이미지 비교는 [운영체제별 golden 기준](../test/goldens/README.md)을 사용한다. macOS와 Linux의 글자 렌더링 차이를 분리하되 정확 픽셀 비교를 유지한다. CI는 기준 이미지를 자동 갱신하거나 실패를 무시하지 않는다. 합성 화면의 실패 이미지 산출물은 7일간 보존한다.
-
-`5f015ca`의 [GitHub CI](https://github.com/crayon-go/neowana/actions/runs/35674306708)에서 두 job이 모두 성공했다. 2026-09-22 브랜치 보호·ruleset API는 관리자 권한에도 비공개 저장소의 요금제 제한으로 403을 반환했다. 사용자는 현재 GitHub 요금제와 비공개 상태를 유지하기로 했다.
+이미지 비교는 [운영체제별 golden 기준](../test/goldens/README.md)의 `macos/`만 갱신한다. 기준 이미지를 자동 갱신하거나 실패를 무시하지 않는다.
 
 ### 커밋과 푸시
 
-혼자 개발하는 저장소라 PR 없이 main에 바로 커밋·푸시한다(2026-09-28 결정). CI는 테스트만 돌리고 아무것도 배포하지 않으므로, main 푸시는 사용자에게 닿지 않는다.
+혼자 개발하는 저장소라 PR 없이 main에 바로 커밋·푸시한다(2026-09-28 결정). main 푸시는 아무것도 배포하지 않으므로 사용자에게 닿지 않는다.
 
-1. 푸시 전에 로컬에서 `flutter analyze`와 `flutter test`를 통과시킨다. 판정은 종료 코드로 한다. rules·Functions를 고쳤으면 `tool/rules_test`와 `functions` 테스트도 돌린다.
+1. 위 로컬 검사를 통과시킨다. 판정은 종료 코드로 한다.
 2. staged 내용에 비밀 파일(`android/key.properties`, `*.jks` 등)이 없는지 확인한다. 강제 push·이력 재작성은 하지 않는다.
-3. 푸시 후 main CI 두 job을 확인하고, 실패하면 바로 고쳐서 다시 푸시한다.
-4. 운영 반영(`firebase deploy`, AAB 업로드·제출)은 푸시와 별개다. 반영 직전 커밋의 CI 성공을 확인한다.
+3. 운영 반영(`firebase deploy`, AAB 업로드·제출)은 푸시와 별개다. 반영 직전 커밋에서 로컬 검사를 다시 통과시킨다.
 
 ## Android 서명
 
@@ -78,7 +74,7 @@ Gradle 명령은 `android/`에서 실행한다.
 ./gradlew :app:validateReleaseSigning --console=plain
 ```
 
-`-PneowanaSigningProperties=<path>`는 기본 파일을 완전히 대체한다. 상대 경로는 `android/` 기준이며 없는 경로를 지정해도 기본 키로 돌아가지 않는다. CI나 격리 검증에서 사용할 수 있고, 실제 비밀번호를 명령 인자에 넣어서는 안 된다.
+`-PneowanaSigningProperties=<path>`는 기본 파일을 완전히 대체한다. 상대 경로는 `android/` 기준이며 없는 경로를 지정해도 기본 키로 돌아가지 않는다. 격리 검증에서 사용할 수 있고, 실제 비밀번호를 명령 인자에 넣어서는 안 된다.
 
 검증은 설정 파일·필수 값·키 파일의 존재와 읽기 가능 여부만 확인한다. 비밀번호, 업로드 인증서 일치, Play 수락 여부는 실제 서명·배포 준비 시 별도로 확인한다. 릴리스는 설정이 없거나 불완전하면 실패하며 debug 키로 자동 서명하지 않는다. debug 빌드는 릴리스 비밀 없이 가능하다.
 
@@ -96,4 +92,4 @@ Gradle 명령은 `android/`에서 실행한다.
 3. 운영 규칙의 실제 적용, 계정 삭제 완료, 로그인, 알림·광고 동의·공유를 실기기에서 승인된 계정으로 확인한다. 테스트용 데이터도 운영에 자동 생성하지 않는다.
 4. Android 업로드 키 인증서·버전 코드·스토어 문구·공개 약관을 확인한다. 커밋·push·서명 릴리스 빌드·업로드는 담당자의 명시적 승인 단계다.
 5. iOS는 이번 출시 범위에서 제외한다. 향후 진행 시 Dart Firebase 옵션의 iOS 미지원, Xcode Firebase plist 연결·Google URL scheme·Apple capability/entitlements·서명 team을 해결하고 실제 로그인과 삭제를 검증해야 한다.
-6. 출시 대상 커밋의 GitHub/Linux CI 성공을 확인한다. 아직 커밋하지 않은 파일을 검증·반영 완료로 간주하지 않으며 전체 작업 트리를 무조건 stage하지 않는다.
+6. 출시 대상 커밋에서 로컬 검사를 통과시킨다. 아직 커밋하지 않은 파일을 검증·반영 완료로 간주하지 않으며 전체 작업 트리를 무조건 stage하지 않는다.

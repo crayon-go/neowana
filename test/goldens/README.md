@@ -10,8 +10,9 @@ fonts, but macOS and Linux still rasterize text differently.
   and again that day for the living map and constellation layout, and once
   more when the constellation became the only layout (with direction
   dividers), and when it stopped mapping score to distance.
-- `linux/`: Flutter 3.47.0 on the Ubuntu 24.04 GitHub runner. Review the actual
-  and diff images before accepting a changed baseline.
+- `linux/`: Flutter 3.47.0 on the Ubuntu 24.04 GitHub runner. **Frozen since
+  2026-10-13, when GitHub CI was removed** — only `macos/` is kept current. If
+  Linux runs come back, regenerate these first.
 - Other host operating systems have no approved baselines yet; missing files
   fail rather than silently skipping the image checks.
 

@@ -22,7 +22,7 @@
 | [보류한 실기기 검증](docs/DEFERRED_CHECKS.md) | 사용자 요청 시 다시 안내할 Android 휴대폰 검증 목록 |
 | [Firebase 운영 반영 결과](docs/DEPLOYMENT_2026-09-22.md) | 보강 규칙·삭제 서버·TTL 배포 상태와 남은 실기기/알림 검증 |
 | [실제 삭제 서버 검증](docs/PRODUCTION_E2E_2026-09-22.md) | 전용 시험 계정 정리·재생성 차단과 Android 에뮬레이터 업데이트 결과 |
-| **[개발·배포 준비](docs/DEVELOPMENT.md)** | 현재 도구 버전, 안전한 검증, CI 및 출시 차단 조건 |
+| **[개발·배포 준비](docs/DEVELOPMENT.md)** | 현재 도구 버전, 안전한 검증, 커밋 전 로컬 검사 및 출시 차단 조건 |
 | [서버 계정 삭제](docs/ACCOUNT_DELETION.md) | 규칙·Functions·클라이언트의 동시 출시 조건과 운영 절차 |
 | [RELEASE.md](RELEASE.md) | 과거 출시 작업 안내. 완료 표시는 현재 상태를 재확인해야 함 |
 | [DONE.md](DONE.md) | 과거 작업 이력. 단계별 감사 문서와 대조할 것 |
