@@ -18,14 +18,24 @@ import '../widgets/tarot_card_view.dart';
 import '../widgets/ui.dart';
 import '../widgets/share_frame.dart';
 
-String tarotShareText(List<String> cardNames) => tr(
-      '오늘의 타로 세 장: {cards}\n'
-      '내 카드도 뽑아 보기 {link}',
-      {
-        'cards': cardNames.join(' · '),
-        'link': InstallInvite.storeLink(source: 'tarot_share'),
-      },
-    );
+String tarotShareText(List<String> cardNames, {DateTime? date}) {
+  final args = {
+    'cards': cardNames.join(' · '),
+    'link': InstallInvite.storeLink(source: 'tarot_share'),
+  };
+  if (date != null && dayKey(date) != Today.instance.key) {
+    return tr('{m}월 {d}일의 타로 세 장: {cards}\n내 카드도 뽑아 보기 {link}', {
+      ...args,
+      'm': date.month,
+      'd': date.day,
+    });
+  }
+  return tr(
+    '오늘의 타로 세 장: {cards}\n'
+    '내 카드도 뽑아 보기 {link}',
+    args,
+  );
+}
 
 /// 타로 3장 뽑기.
 ///
@@ -57,6 +67,34 @@ class _TarotScreenState extends State<TarotScreen> {
 
   /// 해석을 어떤 질문으로 읽을지. 세 장에 함께 적용된다.
   TarotTopic _topic = TarotTopic.love;
+
+  bool get _isToday => dayKey(_today) == Today.instance.key;
+
+  @override
+  void initState() {
+    super.initState();
+    // 이 화면의 결과는 열었던 날에 고정하고, 새 날짜로 바꿀지는 사용자가 고른다.
+    Today.instance.addListener(_dayChanged);
+  }
+
+  void _dayChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    Today.instance.removeListener(_dayChanged);
+    super.dispose();
+  }
+
+  void _openToday() {
+    if (_loadingAd || _isToday) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => TarotScreen(profile: widget.profile),
+      ),
+    );
+  }
 
   /// 오늘의 카드는 시드로 정해진다 — 다시 들어와도 같은 카드가 나온다.
   List<_DrawnCard> _draw() {
@@ -129,9 +167,9 @@ class _TarotScreenState extends State<TarotScreen> {
       if (!mounted) return;
       setState(() => _interpretUnlocked = true);
       if (!earned) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(RewardGate.loadFailText)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(RewardGate.loadFailText)));
       }
     } catch (_) {
       if (mounted) {
@@ -149,7 +187,7 @@ class _TarotScreenState extends State<TarotScreen> {
     context,
     card: _TarotShareCard(date: _today, cards: _cards),
     fileName: 'neowana_tarot_${dayKey(_today)}',
-    text: tarotShareText([for (final c in _cards) c.card.name]),
+    text: tarotShareText([for (final c in _cards) c.card.name], date: _today),
     type: 'tarot',
   );
 
@@ -159,7 +197,13 @@ class _TarotScreenState extends State<TarotScreen> {
     final allRevealed = _revealed.length == 3;
 
     return Scaffold(
-      appBar: AppBar(title: Text(tr('오늘의 타로'))),
+      appBar: AppBar(
+        title: Text(
+          _isToday
+              ? tr('오늘의 타로')
+              : tr('{m}월 {d}일의 타로', {'m': _today.month, 'd': _today.day}),
+        ),
+      ),
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -168,15 +212,41 @@ class _TarotScreenState extends State<TarotScreen> {
               child: ListView(
                 padding: Sp.pageInsets,
                 children: [
+                  if (!_isToday) ...[
+                    AppCard(
+                      key: const ValueKey('tarot-new-day'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(tr('날짜가 바뀌었어요'), style: t.titleSmall),
+                          const SizedBox(height: Sp.sm),
+                          Text(
+                            tr('보고 있던 카드는 그대로 두었어요. 준비되면 오늘의 카드를 펼쳐보세요.'),
+                            style: t.bodyMedium,
+                          ),
+                          const SizedBox(height: Sp.md),
+                          FilledButton(
+                            onPressed: _loadingAd ? null : _openToday,
+                            child: Text(tr('오늘 카드 보기')),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: Sp.lg),
+                  ],
                   const SizedBox(height: Sp.sm),
                   Text(
-                    allRevealed ? tr('오늘의 세 장') : tr('카드를 눌러 뒤집어보세요'),
+                    allRevealed
+                        ? (_isToday ? tr('오늘의 세 장') : tr('뽑아 둔 세 장'))
+                        : tr('카드를 눌러 뒤집어보세요'),
                     textAlign: TextAlign.center,
                     style: t.headlineSmall,
                   ),
                   const SizedBox(height: Sp.sm),
                   Text(
-                    allRevealed
+                    !_isToday
+                        ? tr('이날의 카드를 계속 살펴볼 수 있어요')
+                        : allRevealed
                         ? tr('같은 생년 정보로 다시 보면 오늘의 카드는 같아요')
                         : tr('세 장의 카드를 눌러 하나씩 확인해 보세요'),
                     textAlign: TextAlign.center,
@@ -232,7 +302,7 @@ class _TarotScreenState extends State<TarotScreen> {
                           color: AppTheme.gold,
                         ),
                         label: Text(
-                          tr('오늘의 카드 공유하기'),
+                          _isToday ? tr('오늘의 카드 공유하기') : tr('이 카드 공유하기'),
                           style: const TextStyle(color: AppTheme.gold),
                         ),
                       ),
@@ -258,7 +328,9 @@ class _TarotScreenState extends State<TarotScreen> {
                           previews: [
                             for (final c in _cards)
                               GatePreview(
-                                  '${c.position} · ${c.card.name}', c.meaning),
+                                '${c.position} · ${c.card.name}',
+                                c.meaning,
+                              ),
                           ],
                           benefits: [tr('연애·일·돈 풀이'), tr('떠올릴 순간')],
                           loading: _loadingAd,
@@ -269,8 +341,10 @@ class _TarotScreenState extends State<TarotScreen> {
                   ],
                   const SizedBox(height: Sp.section),
                   Footnote(
-                    tr('과거·현재·미래는 카드를 읽는 관점이에요. '
-                        '문구는 카드의 정·역방향에 따른 공통 해석이며, 실제 미래를 예측하지 않아요.'),
+                    tr(
+                      '과거·현재·미래는 카드를 읽는 관점이에요. '
+                      '문구는 카드의 정·역방향에 따른 공통 해석이며, 실제 미래를 예측하지 않아요.',
+                    ),
                     center: true,
                   ),
                 ],
@@ -397,12 +471,20 @@ class _TarotShareCard extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            tr('{y}년 {m}월 {d}일',
-                {'y': date.year, 'm': date.month, 'd': date.day}),
+            tr('{y}년 {m}월 {d}일', {
+              'y': date.year,
+              'm': date.month,
+              'd': date.day,
+            }),
             style: t.labelMedium,
           ),
           const SizedBox(height: Sp.sm),
-          Text(tr('오늘의 타로 세 장'), style: t.titleMedium),
+          Text(
+            dayKey(date) == Today.instance.key
+                ? tr('오늘의 타로 세 장')
+                : tr('타로 세 장'),
+            style: t.titleMedium,
+          ),
           const SizedBox(height: Sp.xl),
           // 세 장 모두 같은 비율의 그림이라 높이가 저절로 맞는다.
           IntrinsicHeight(
@@ -475,8 +557,7 @@ class _TopicPicker extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(tr('무엇이 궁금하세요?'),
-            style: Theme.of(context).textTheme.titleSmall),
+        Text(tr('무엇이 궁금하세요?'), style: Theme.of(context).textTheme.titleSmall),
         const SizedBox(height: Sp.sm),
         Row(
           children: [
@@ -600,9 +681,9 @@ class _TopicReading extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final lines = switch (topic) {
       TarotTopic.love => [
-          (tr('혼자라면'), side.single),
-          (tr('만나는 사람이 있다면'), side.couple),
-        ],
+        (tr('혼자라면'), side.single),
+        (tr('만나는 사람이 있다면'), side.couple),
+      ],
       TarotTopic.work => [(null, side.work)],
       TarotTopic.money => [(null, side.money)],
     };

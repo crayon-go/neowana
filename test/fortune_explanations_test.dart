@@ -30,7 +30,9 @@ void main() {
       expect(fortune.detail.deepDive, contains('${scores.last}점'));
       expect(fortune.detail.deepDive, contains('${scores.first}점'));
       expect(fortune.detail.deepDive,
-          contains(scores.first == scores.last ? '모두' : '상대적으로'));
+          contains(scores.first == scores.last
+              ? '모두'
+              : scores.first >= 65 ? '좋은 편이에요' : '상대적으로'));
       expect(fortune.detail.deepDive, isNot(contains('힘이 약합니다')));
     }
     expect(timeSlotCopy.any((line) => line.contains('가장 좋')), isFalse);

@@ -21,11 +21,13 @@ class InstallInvite {
     String? invite,
     Map<String, String> extra = const {},
   }) {
-    final referrer = Uri(queryParameters: {
-      'utm_source': source,
-      if (invite != null) 'invite': invite,
-      ...extra,
-    }).query;
+    final referrer = Uri(
+      queryParameters: {
+        'utm_source': source,
+        if (invite != null) 'invite': invite,
+        ...extra,
+      },
+    ).query;
     return '$_store&referrer=${Uri.encodeComponent(referrer)}';
   }
 
@@ -33,7 +35,8 @@ class InstallInvite {
     if (referrer == null) return null;
     try {
       final code = InviteRepo.normalize(
-          Uri.splitQueryString(referrer)['invite'] ?? '');
+        Uri.splitQueryString(referrer)['invite'] ?? '',
+      );
       return InviteRepo.isValidCode(code) ? code : null;
     } catch (_) {
       return null;
@@ -63,6 +66,7 @@ class InstallInvite {
 
   /// 카카오톡 링크로 온 도전장. 설치 기록과 달리 이번에 한 번 바로 띄운다.
   bool _challengeFromLink = false;
+  bool _receivedLink = false;
 
   /// 카카오톡 링크로 초대코드가 왔다. 숫자가 바뀔 때마다 인연 탭으로 간다.
   final _linkInvites = ValueNotifier<int>(0);
@@ -74,6 +78,7 @@ class InstallInvite {
   void receiveLink(String query) {
     final challenge = parseChallenge(query);
     if (challenge != null) {
+      _receivedLink = true;
       _challengeLanded = false;
       _challengeFromLink = true;
       _challenge.value = challenge;
@@ -81,12 +86,22 @@ class InstallInvite {
     }
     final code = parse(query);
     if (code == null) return;
+    _receivedLink = true;
     _pending.value = code;
     _linkLanding = true;
     _linkInvites.value++;
   }
 
   bool _linkLanding = false;
+
+  /// 결과에서 '인연 맺기'를 선택한 도전장의 코드를 다음 입력 화면에 넘긴다.
+  /// 링크 수신 이벤트는 발생시키지 않는다. 결과 화면이 닫힌 뒤 셸이 이동한다.
+  void useChallengeInvite(CompatChallenge challenge) {
+    final code = InviteRepo.normalize(challenge.invite ?? '');
+    if (!InviteRepo.isValidCode(code)) return;
+    _receivedLink = true;
+    _pending.value = code;
+  }
 
   /// 카카오톡 초대 링크로 열린 뒤 아직 인연 탭으로 가지 않았으면 true(한 번만).
   /// 앱이 링크로 처음 켜지면 첫 화면이 그려지기 전에 링크가 먼저 온다.
@@ -110,6 +125,7 @@ class InstallInvite {
   Future<void> capture({Future<String?> Function()? read}) async {
     final stored = Prefs.instance.installInvite;
     if (stored != null) {
+      if (_receivedLink) return;
       _pending.value = stored.isEmpty ? null : stored;
       _challenge.value = _storedChallenge();
       return;
@@ -129,6 +145,7 @@ class InstallInvite {
     }
     await Prefs.instance.setInstallInvite(code);
     // 기다리는 사이 카카오톡 링크로 받은 코드·도전장이 있으면 지우지 않는다.
+    if (_receivedLink) return;
     if (code.isNotEmpty) _pending.value = code;
     if (challenge != null) _challenge.value = challenge;
   }
@@ -145,7 +162,9 @@ class InstallInvite {
       return c;
     }
     // 저장은 비동기라 끝나기 전 두 번 불려도 한 번만 띄우도록 메모리에도 남긴다.
-    if (c == null || _challengeLanded || Prefs.instance.installChallengeLanded) {
+    if (c == null ||
+        _challengeLanded ||
+        Prefs.instance.installChallengeLanded) {
       return null;
     }
     _challengeLanded = true;
@@ -175,6 +194,7 @@ class InstallInvite {
     _challenge.value = null;
     _challengeLanded = false;
     _challengeFromLink = false;
+    _receivedLink = false;
     _linkLanding = false;
     _linkInvites.value = 0;
   }

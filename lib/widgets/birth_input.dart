@@ -115,13 +115,12 @@ class BirthInputFields extends StatelessWidget {
     final picked = await showModalBottomSheet<(int, int)?>(
       context: context,
       isScrollControlled: true,
-      builder: (_) =>
-          _TimeSheet(
-            hour: controller.hour,
-            minute: controller.minute,
-            date: controller.solarDate,
-            country: controller.country,
-          ),
+      builder: (_) => _TimeSheet(
+        hour: controller.hour,
+        minute: controller.minute,
+        date: controller.solarDate,
+        country: controller.country,
+      ),
     );
     if (!context.mounted || picked == null) return;
     // (-1, -1)은 '모름'.
@@ -168,26 +167,22 @@ class BirthInputFields extends StatelessWidget {
                 ),
             ],
           ),
-          // 한국어로 쓰는 사람은 거의 한국 출생이라, 일본어이거나 이미 일본으로 고른 때만 묻는다.
-          if (L.ja || c.country != BirthCountry.kr) ...[
-            const SizedBox(height: Sp.md),
-            Wrap(
-              spacing: Sp.sm,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(tr('태어난 나라'), style: Theme.of(context).textTheme.labelMedium),
-                for (final country in BirthCountry.values)
-                  SegmentChip(
-                    label: country.label,
-                    selected: c.country == country,
-                    onTap: () {
-                      c.country = country;
-                      c.changed();
-                    },
-                  ),
-              ],
-            ),
-          ],
+          const SizedBox(height: Sp.md),
+          FieldLabel(tr('태어난 나라')),
+          Row(
+            spacing: Sp.sm,
+            children: [
+              for (final country in BirthCountry.values)
+                SegmentChip(
+                  label: country.label,
+                  selected: c.country == country,
+                  onTap: () {
+                    c.country = country;
+                    c.changed();
+                  },
+                ),
+            ],
+          ),
           if (b == null)
             Padding(
               padding: const EdgeInsets.only(top: Sp.sm),
@@ -197,8 +192,9 @@ class BirthInputFields extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: Sp.sm),
               child: Text(
-                tr('{error}\n입력된 원본을 표시하고 있어요. 직접 다시 선택해 주세요.',
-                    {'error': error}),
+                tr('{error}\n입력된 원본을 표시하고 있어요. 직접 다시 선택해 주세요.', {
+                  'error': error,
+                }),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
@@ -208,7 +204,10 @@ class BirthInputFields extends StatelessWidget {
             text: c.hour == null
                 ? tr('모름')
                 : c.minute == null
-                ? tr('{h}시 · {block}', {'h': c.hour, 'block': c.sajuHour!.label})
+                ? tr('{h}시 · {block}', {
+                    'h': c.hour,
+                    'block': c.sajuHour!.label,
+                  })
                 : tr('{h}시 {m}분 · {block}', {
                     'h': c.hour,
                     'm': c.minute,
@@ -224,17 +223,21 @@ class BirthInputFields extends StatelessWidget {
             ),
             const SizedBox(height: Sp.xs),
           ],
-          Footnote(keepWords(c.country == BirthCountry.kr
-              ? tr(
-                  '한국 표준시는 해보다 30분 빨라서 시주는 30분 늦춰 나눠요(9시 30분부터 사시). '
-                  '분까지 넣으면 경계 근처나 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. '
-                  '모르면 모름을 선택해 주세요.',
-                )
-              : tr(
-                  '일본 표준시(동경 135도) 그대로 시주를 나눠요. 서머타임(1948~1951년)에 '
-                  '태어났다면 한 시간을 되돌려 계산해요. 분까지 넣으면 경계 근처나 절기가 '
-                  '바뀌는 날에 태어난 경우도 정확하게 계산해요. 모르면 모름을 선택해 주세요.',
-                ))),
+          Footnote(
+            keepWords(
+              c.country == BirthCountry.kr
+                  ? tr(
+                      '한국 표준시는 해보다 30분 빨라서 시주는 30분 늦춰 나눠요(9시 30분부터 사시). '
+                      '분까지 넣으면 경계 근처나 절기가 바뀌는 날에 태어난 경우도 정확하게 계산해요. '
+                      '모르면 모름을 선택해 주세요.',
+                    )
+                  : tr(
+                      '일본 표준시(동경 135도) 그대로 시주를 나눠요. 서머타임(1948~1951년)에 '
+                      '태어났다면 한 시간을 되돌려 계산해요. 분까지 넣으면 경계 근처나 절기가 '
+                      '바뀌는 날에 태어난 경우도 정확하게 계산해요. 모르면 모름을 선택해 주세요.',
+                    ),
+            ),
+          ),
         ],
       );
     },

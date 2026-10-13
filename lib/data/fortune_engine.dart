@@ -116,7 +116,8 @@ class FortuneEngine {
     ],
   };
 
-  String _headline(FortuneTier tier, math.Random rng) => rng.pick(_headlines[tier]!);
+  String _headline(FortuneTier tier, math.Random rng) =>
+      rng.pick(_headlines[tier]!);
 
   LuckySet _lucky(Profile profile, DateTime date) {
     final rng = _rng(profile, date, 'lucky');
@@ -174,15 +175,31 @@ class FortuneEngine {
           'score': best.score,
         }),
         tr('이를테면 {scene}', {
-          'scene': sceneRng.pick(categoryScenes[best.kind]![DetailMood.bright]!),
+          'scene': sceneRng.pick(
+            categoryScenes[best.kind]![_mood(best.score)]!,
+          ),
         }),
-        tr('{kind}은 {score}점으로 상대적으로 낮아요.', {
-          'kind': worst.kind.label,
-          'score': worst.score,
-        }),
-        tr('{scene} 이 분야를 조금 더 세심하게 챙겨보세요.', {
-          'scene': sceneRng.pick(categoryScenes[worst.kind]![DetailMood.watch]!),
-        }),
+        worst.score >= 65
+            ? tr('{kind}도 {score}점으로 좋은 편이에요.', {
+                'kind': worst.kind.label,
+                'score': worst.score,
+              })
+            : tr('{kind}은 {score}점으로 상대적으로 낮아요.', {
+                'kind': worst.kind.label,
+                'score': worst.score,
+              }),
+        if (worst.score >= 65)
+          tr('{scene} 지금의 페이스를 이어가 보세요.', {
+            'scene': sceneRng.pick(
+              categoryScenes[worst.kind]![DetailMood.bright]!,
+            ),
+          })
+        else
+          tr('{scene} 이 분야를 조금 더 세심하게 챙겨보세요.', {
+            'scene': sceneRng.pick(
+              categoryScenes[worst.kind]![DetailMood.watch]!,
+            ),
+          }),
       ],
       _closing(totalTier, rng),
     ]);
@@ -197,13 +214,18 @@ class FortuneEngine {
     for (var i = 0; i < timeSlots.length; i++) {
       final slotRng = _rng(profile, date, 'slot$i');
       final score = slotRng.rollScore();
-      timeline.add(TimeSlotFortune(
-        slot: timeSlots[i],
-        score: score,
-        text: timeSlotCopy[copyOrder[i]],
-        action: _rng(profile, date, 'slotaction$i')
-            .pick(timeSlotActions[i][_mood(score)]!),
-      ));
+      timeline.add(
+        TimeSlotFortune(
+          slot: timeSlots[i],
+          score: score,
+          text: timeSlotCopy[copyOrder[i]],
+          action: _rng(
+            profile,
+            date,
+            'slotaction$i',
+          ).pick(timeSlotActions[i][_mood(score)]!),
+        ),
+      );
     }
 
     final mood = _moodOf(totalTier);

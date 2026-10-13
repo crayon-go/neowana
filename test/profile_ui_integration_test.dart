@@ -605,6 +605,7 @@ void main() {
       await tester.pump();
       repo.fetch = (_) async => throw TimeoutException('first save offline');
       await tester.ensureVisible(find.text('내 운세 보기'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('내 운세 보기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('맞아요, 이대로 볼게요'));
@@ -712,6 +713,7 @@ void main() {
     await refreshing;
     expect(tester.widget<OnboardingScreen>(form).onSave, same(originalSave));
     await tester.ensureVisible(find.text('내 운세 보기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('내 운세 보기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('맞아요, 이대로 볼게요'));

@@ -41,8 +41,9 @@ class SajuLivePreview extends StatelessWidget {
     if (!chart.hourKnown) return tr('태어난 시간을 넣으면 마지막 칸(시주)도 채워져요.');
     final self = chart.self;
     // 괄호 안 한자는 조사를 고를 때 빼고 본다(josaOf).
-    return tr('테두리 친 일주의 {gan|이/가} 나를 나타내는 글자예요.',
-        {'gan': '${self.label}(${self.hanja})'});
+    return tr('테두리 친 일주의 {gan|이/가} 나를 나타내는 글자예요.', {
+      'gan': '${self.label}(${self.hanja})',
+    });
   }
 
   @override
@@ -71,9 +72,11 @@ class SajuLivePreview extends StatelessWidget {
           const SizedBox(height: Sp.md),
           OhaengStrip(balance: chart?.elements),
           const SizedBox(height: Sp.md),
-          Text(keepWords(guide),
-              semanticsLabel: guide,
-              style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            keepWords(guide),
+            semanticsLabel: guide,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );
@@ -128,25 +131,28 @@ class _Cell extends StatelessWidget {
             children: [
               // 채워졌을 때처럼 천간·지지 두 줄 자리를 같이 비워 둔다.
               for (var i = 0; i < 2; i++)
-                Text('?',
-                    style: glyph?.copyWith(color: AppTheme.textDim)),
+                Text('?', style: glyph?.copyWith(color: AppTheme.textDim)),
               Text(empty ? ' ' : tr('모름'), style: t.labelSmall),
             ],
           )
         : Column(
             key: ValueKey(p.hanja),
             children: [
-              Text(p.gan.hanja,
-                  style: glyph?.copyWith(color: ohaengColors[p.gan.ohaeng])),
-              Text(p.zhi.hanja,
-                  style: glyph?.copyWith(color: ohaengColors[p.zhi.ohaeng])),
+              Text(
+                p.gan.hanja,
+                style: glyph?.copyWith(color: ohaengColors[p.gan.ohaeng]),
+              ),
+              Text(
+                p.zhi.hanja,
+                style: glyph?.copyWith(color: ohaengColors[p.zhi.ohaeng]),
+              ),
               Text(p.label, style: t.labelSmall),
             ],
           );
     final semantics = p == null
         ? (empty
-            ? tr('{label} 계산 전', {'label': label})
-            : tr('{label} 모름', {'label': label}))
+              ? tr('{label} 계산 전', {'label': label})
+              : tr('{label} 모름', {'label': label}))
         : '$label ${p.label}';
     return Expanded(
       child: Semantics(
@@ -161,9 +167,12 @@ class _Cell extends StatelessWidget {
           ),
           child: Column(
             children: [
-              Text(label,
-                  style: t.labelSmall?.copyWith(
-                      color: self ? AppTheme.gold : AppTheme.textDim)),
+              Text(
+                label,
+                style: t.labelSmall?.copyWith(
+                  color: self ? AppTheme.gold : AppTheme.textDim,
+                ),
+              ),
               const SizedBox(height: Sp.xs),
               AnimatedSwitcher(
                 duration: InyeonMotion.enabledOf(context)
@@ -172,11 +181,16 @@ class _Cell extends StatelessWidget {
                 transitionBuilder: (child, animation) => FadeTransition(
                   opacity: animation,
                   child: SlideTransition(
-                    position: Tween(
-                      begin: const Offset(0, 0.12),
-                      end: Offset.zero,
-                    ).animate(CurvedAnimation(
-                        parent: animation, curve: Curves.easeOutCubic)),
+                    position:
+                        Tween(
+                          begin: const Offset(0, 0.12),
+                          end: Offset.zero,
+                        ).animate(
+                          CurvedAnimation(
+                            parent: animation,
+                            curve: Curves.easeOutCubic,
+                          ),
+                        ),
                     child: child,
                   ),
                 ),
@@ -205,31 +219,36 @@ class OhaengStrip extends StatelessWidget {
       children: [
         for (final e in Ohaeng.values)
           Expanded(
-            child: Builder(builder: (context) {
-              final n = balance?[e];
-              final on = n != null && n > 0;
-              final color = ohaengColors[e]!;
-              return Container(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                decoration: BoxDecoration(
-                  color: on ? color.withValues(alpha: 0.16) : AppTheme.inkLift,
-                  borderRadius: BorderRadius.circular(Rad.pill),
-                ),
-                alignment: Alignment.center,
-                // 큰 글씨에서도 '목 2'가 두 줄로 갈라지지 않게 줄여서 넣는다.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${e.label} ${n ?? '·'}',
-                    semanticsLabel: n == null
-                        ? null
-                        : tr('{element} {n}개', {'element': e.label, 'n': n}),
-                    style: t.labelMedium
-                        ?.copyWith(color: on ? color : AppTheme.textDim),
+            child: Builder(
+              builder: (context) {
+                final n = balance?[e];
+                final on = n != null && n > 0;
+                final color = ohaengColors[e]!;
+                return Container(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: BoxDecoration(
+                    color: on
+                        ? color.withValues(alpha: 0.16)
+                        : AppTheme.inkLift,
+                    borderRadius: BorderRadius.circular(Rad.pill),
                   ),
-                ),
-              );
-            }),
+                  alignment: Alignment.center,
+                  // 큰 글씨에서도 '목 2'가 두 줄로 갈라지지 않게 줄여서 넣는다.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${e.label} ${n ?? '·'}',
+                      semanticsLabel: n == null
+                          ? null
+                          : tr('{element} {n}개', {'element': e.label, 'n': n}),
+                      style: t.labelMedium?.copyWith(
+                        color: on ? color : AppTheme.textDim,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
       ],
     );
@@ -244,26 +263,27 @@ Future<bool?> showBirthConfirmSheet(
   BuildContext context, {
   required Profile profile,
   bool editing = false,
-}) =>
-    showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      constraints: BoxConstraints(
-        maxWidth: 600,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.92,
-      ),
-      builder: (_) => BirthConfirmSheet(profile: profile, editing: editing),
-    );
+}) => showModalBottomSheet<bool>(
+  context: context,
+  isScrollControlled: true,
+  constraints: BoxConstraints(
+    maxWidth: 600,
+    maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+  ),
+  builder: (_) => BirthConfirmSheet(profile: profile, editing: editing),
+);
 
 class BirthConfirmSheet extends StatelessWidget {
-  const BirthConfirmSheet(
-      {super.key, required this.profile, this.editing = false});
+  const BirthConfirmSheet({
+    super.key,
+    required this.profile,
+    this.editing = false,
+  });
 
   final Profile profile;
   final bool editing;
 
-  static String get mascotLine =>
-      tr('생일이 하루만 달라도 일주가 바뀌어요. 한 번만 같이 봐 주세요!');
+  static String get mascotLine => tr('생일이 하루만 달라도 일주가 바뀌어요. 한 번만 같이 봐 주세요!');
 
   static String birthLine(Profile p) {
     final b = p.birth;
@@ -302,7 +322,9 @@ class BirthConfirmSheet extends StatelessWidget {
             const SizedBox(height: Sp.md),
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: Sp.lg, vertical: Sp.sm),
+                horizontal: Sp.lg,
+                vertical: Sp.sm,
+              ),
               decoration: BoxDecoration(
                 color: AppTheme.inkSoft,
                 borderRadius: BorderRadius.circular(Rad.inner),
@@ -312,6 +334,7 @@ class BirthConfirmSheet extends StatelessWidget {
                 children: [
                   _Row(tr('이름'), profile.name),
                   _Row(tr('생년월일'), birthLine(profile)),
+                  _Row(tr('태어난 나라'), profile.birthCountry.label),
                   _Row(tr('태어난 시간'), timeLine(profile)),
                   _Row(tr('성별'), profile.gender.label),
                 ],
@@ -358,12 +381,17 @@ class _Row extends StatelessWidget {
         children: [
           SizedBox(
             width: 84,
-            child: Text(label,
-                style: t.labelMedium?.copyWith(color: AppTheme.textDim)),
+            child: Text(
+              label,
+              style: t.labelMedium?.copyWith(color: AppTheme.textDim),
+            ),
           ),
           Expanded(
-            child: Text(keepWords(value),
-                semanticsLabel: value, style: t.titleSmall),
+            child: Text(
+              keepWords(value),
+              semanticsLabel: value,
+              style: t.titleSmall,
+            ),
           ),
         ],
       ),

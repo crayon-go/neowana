@@ -92,9 +92,9 @@ class _RootShellState extends State<RootShell> {
     if (!mounted || news == null) return;
     InvitePass.instance.news.value = null;
     Analytics.log('invite_pass_grant', {'others': news.others});
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('🎟 ${news.message}')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('🎟 ${news.message}')));
   }
 
   /// 잠금 화면에서 '친구 초대'를 누르면 떠 있는 화면을 닫고 인연 탭으로 간다.
@@ -118,8 +118,8 @@ class _RootShellState extends State<RootShell> {
 
   Future<void> _landChallenge() async {
     if (!mounted) return;
-    final CompatChallenge? challenge =
-        InstallInvite.instance.takeChallengeLanding();
+    final CompatChallenge? challenge = InstallInvite.instance
+        .takeChallengeLanding();
     if (challenge == null) return;
     final connect = await Navigator.push<bool>(
       context,
@@ -154,8 +154,10 @@ class _RootShellState extends State<RootShell> {
                 ProfileNotice(message: widget.notice!, session: widget.session),
               if (_index == 2 && Prefs.instance.activeUid != null)
                 ProfileNotice(
-                  message: tr('기록은 계정별로 구분해요. 이전 버전이나 로그인 없이 남긴 기록은 '
-                      '로그아웃한 상태에서 확인할 수 있어요.'),
+                  message: tr(
+                    '기록은 계정별로 구분해요. 이전 버전이나 로그인 없이 남긴 기록은 '
+                    '로그아웃한 상태에서 확인할 수 있어요.',
+                  ),
                 ),
               Expanded(
                 child: IndexedStack(
@@ -168,7 +170,9 @@ class _RootShellState extends State<RootShell> {
                         child: Theme(
                           data: baseTheme,
                           child: HomeScreen(
-                            key: ValueKey('home:$profileKey'),
+                            key: ValueKey(
+                              'home:$profileKey:${Today.instance.key}',
+                            ),
                             onProfileChanged: widget.onProfileChanged,
                           ),
                         ),
@@ -179,7 +183,9 @@ class _RootShellState extends State<RootShell> {
                       child: TickerMode(
                         enabled: _index == 1,
                         child: InyeonMapScreen(
-                          key: ValueKey('map:$profileKey'),
+                          key: ValueKey(
+                            'map:$profileKey:${Today.instance.key}',
+                          ),
                         ),
                       ),
                     ),
@@ -217,10 +223,7 @@ class _RootShellState extends State<RootShell> {
                   color: AppTheme.textDim,
                 ),
                 selectedIcon: const PopIn(
-                  child: Icon(
-                    Icons.auto_awesome,
-                    color: AppTheme.goldSoft,
-                  ),
+                  child: Icon(Icons.auto_awesome, color: AppTheme.goldSoft),
                 ),
                 label: tr('오늘'),
               ),

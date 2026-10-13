@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -5,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/widgets/share_card.dart';
+import 'package:neowana/core/prefs.dart';
+import 'package:neowana/core/kakao_share.dart';
+import 'package:neowana/core/theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
 // ignore: depend_on_referenced_packages
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart'
@@ -40,7 +45,7 @@ class _Image extends Fake implements ui.Image {
 
 class _CaptureBoundary extends SingleChildRenderObjectWidget {
   const _CaptureBoundary({super.key, required this.capture})
-      : super(child: const SizedBox(width: 80, height: 40));
+    : super(child: const SizedBox(width: 80, height: 40));
 
   final Future<ui.Image> Function() capture;
 
@@ -70,18 +75,140 @@ void main() {
     platform.status = ShareResultStatus.success;
   });
 
+  Future<void> preview(WidgetTester tester, FutureOr<String> text) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.init();
+    KakaoShare.debugAvailable = () async => false;
+    addTearDown(() => KakaoShare.debugAvailable = null);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        home: Scaffold(
+          body: SharePreviewSheet(
+            card: const SizedBox(width: 100, height: 100),
+            fileName: 'test',
+            text: text,
+            type: 'test',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('text failure before the sheet first frame is handled', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.init();
+    final text = Completer<String>();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSharePreview(
+                context,
+                card: const SizedBox(height: 100),
+                fileName: 'early',
+                text: text.future,
+                type: 'test',
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    expect(find.byType(SharePreviewSheet), findsNothing);
+    text.completeError(StateError('failed before builder runs'));
+    await tester.idle();
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('공유 내용을 준비하지 못했어요'), findsOneWidget);
+    expect(platform.calls, isEmpty);
+  });
+
+  testWidgets('failed text before tapping is handled and button recovers', (
+    tester,
+  ) async {
+    final text = Completer<String>();
+    await preview(tester, text.future);
+    text.completeError(StateError('invite unavailable'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('공유 내용을 준비하지 못했어요'), findsOneWidget);
+    await tester.tap(find.text('공유하기'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    expect(find.text('만드는 중…'), findsNothing);
+    expect(platform.calls, isEmpty);
+  });
+
+  testWidgets('pending text times out without launching native sharing', (
+    tester,
+  ) async {
+    final text = Completer<String>();
+    await preview(tester, text.future);
+    await tester.tap(find.text('공유하기'));
+    await tester.pump();
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+    await tester.pump(const Duration(seconds: 13));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('공유 내용을 준비하지 못했어요'), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    text.complete('late text');
+    await tester.pumpAndSettle();
+    expect(platform.calls, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('sheet cannot adopt account switched before share tap', (
+    tester,
+  ) async {
+    await preview(tester, 'old account card');
+    await Prefs.instance.activateAccount('another');
+    await tester.tap(find.text('공유하기'));
+    await tester.pumpAndSettle();
+    expect(platform.calls, isEmpty);
+    expect(find.text('만드는 중…'), findsNothing);
+  });
+
+  testWidgets('text completion after closing the sheet has no side effects', (
+    tester,
+  ) async {
+    final text = Completer<String>();
+    await preview(tester, text.future);
+    await tester.tap(find.text('공유하기'));
+    await tester.pumpWidget(const SizedBox());
+    text.completeError(StateError('late failure'));
+    await tester.pumpAndSettle();
+    expect(platform.calls, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   Future<ShareOutcome> share(
     GlobalKey key, {
     Rect origin = fallbackOrigin,
     bool Function()? isCurrent,
-  }) =>
-      shareBoundaryImage(
-        boundaryKey: key,
-        fileName: 'card',
-        text: 'Visible test card',
-        sharePositionOrigin: origin,
-        isCurrent: isCurrent ?? () => true,
-      );
+  }) => shareBoundaryImage(
+    boundaryKey: key,
+    fileName: 'card',
+    text: 'Visible test card',
+    sharePositionOrigin: origin,
+    isCurrent: isCurrent ?? () => true,
+  );
 
   Future<Rect> paint(
     WidgetTester tester,
@@ -89,28 +216,32 @@ void main() {
     Future<ui.Image> Function()? capture,
   }) async {
     final buttonKey = GlobalKey();
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Column(children: [
-          if (capture == null)
-            RepaintBoundary(
-              key: key,
-              child: const SizedBox(
-                width: 80,
-                height: 40,
-                child: ColoredBox(color: Colors.blue, child: Text('Card')),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              if (capture == null)
+                RepaintBoundary(
+                  key: key,
+                  child: const SizedBox(
+                    width: 80,
+                    height: 40,
+                    child: ColoredBox(color: Colors.blue, child: Text('Card')),
+                  ),
+                )
+              else
+                _CaptureBoundary(key: key, capture: capture),
+              OutlinedButton(
+                key: buttonKey,
+                onPressed: () {},
+                child: const Text('Share'),
               ),
-            )
-          else
-            _CaptureBoundary(key: key, capture: capture),
-          OutlinedButton(
-            key: buttonKey,
-            onPressed: () {},
-            child: const Text('Share'),
+            ],
           ),
-        ]),
+        ),
       ),
-    ));
+    );
     await tester.pump();
     return tester.getRect(find.byKey(buttonKey));
   }
@@ -120,12 +251,15 @@ void main() {
     expect(platform.calls, isEmpty);
   });
 
-  testWidgets('visible boundary sends memory PNG and actual button origin',
-      (tester) async {
+  testWidgets('visible boundary sends memory PNG and actual button origin', (
+    tester,
+  ) async {
     final key = GlobalKey();
     final origin = await paint(tester, key);
-    expect(await tester.runAsync(() => share(key, origin: origin)),
-        ShareOutcome.shared);
+    expect(
+      await tester.runAsync(() => share(key, origin: origin)),
+      ShareOutcome.shared,
+    );
     final params = platform.calls.single;
     expect(params.sharePositionOrigin, origin);
     expect(origin.isEmpty, isFalse);
@@ -149,16 +283,18 @@ void main() {
     ]) {
       platform.status = status;
       expect(
-          await tester.runAsync(() => share(key)),
-          status == ShareResultStatus.dismissed
-              ? ShareOutcome.dismissed
-              : ShareOutcome.unconfirmed);
+        await tester.runAsync(() => share(key)),
+        status == ShareResultStatus.dismissed
+            ? ShareOutcome.dismissed
+            : ShareOutcome.unconfirmed,
+      );
     }
     expect(platform.calls, hasLength(2));
   });
 
-  testWidgets('invalid scope at entry or any await aborts silently',
-      (tester) async {
+  testWidgets('invalid scope at entry or any await aborts silently', (
+    tester,
+  ) async {
     final key = GlobalKey();
     await paint(tester, key);
     // Entry, capture, encoding, immediately before share, and share result.
@@ -166,8 +302,9 @@ void main() {
       platform.calls.clear();
       var checks = 0;
       expect(
-        await tester
-            .runAsync(() => share(key, isCurrent: () => ++checks < invalidAt)),
+        await tester.runAsync(
+          () => share(key, isCurrent: () => ++checks < invalidAt),
+        ),
         ShareOutcome.dismissed,
       );
       expect(platform.calls, hasLength(invalidAt == 5 ? 1 : 0));
@@ -176,15 +313,19 @@ void main() {
 
   testWidgets('capture errors fail without sharing', (tester) async {
     final key = GlobalKey();
-    await paint(tester, key,
-        capture: () async => throw StateError('mock capture failure'));
+    await paint(
+      tester,
+      key,
+      capture: () async => throw StateError('mock capture failure'),
+    );
     expect(await tester.runAsync(() => share(key)), ShareOutcome.failed);
     expect(platform.calls, isEmpty);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('null or throwing PNG encoding always disposes image',
-      (tester) async {
+  testWidgets('null or throwing PNG encoding always disposes image', (
+    tester,
+  ) async {
     for (final fail in [false, true]) {
       final image = _Image(fail: fail);
       final key = GlobalKey();

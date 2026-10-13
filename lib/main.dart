@@ -26,12 +26,13 @@ import 'screens/profile_gate.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: AppTheme.ink,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: AppTheme.ink,
+    ),
+  );
 
   // 저장소는 첫 프레임 전에 준비돼야 한다 (온보딩 여부를 즉시 판단해야 함).
   await Prefs.init();
@@ -40,7 +41,11 @@ Future<void> main() async {
   // 날짜 형식도 앱 언어에 맞춘다.
   applyLang(L.resolve(Prefs.instance.appLang));
   await RecordStore.init();
-  unawaited(InstallInvite.instance.capture());
+  unawaited(
+    InstallInvite.instance.capture().catchError((Object _) {
+      debugPrint('설치 초대 정보를 저장하지 못했어요. 다음 실행에서 다시 확인해요.');
+    }),
+  );
   // 카카오톡 링크로 켜졌으면 초대코드·도전장을 받는다. 설치 기록 확인과 별개다.
   unawaited(KakaoShare.init());
 
@@ -49,15 +54,18 @@ Future<void> main() async {
   unawaited(Analytics.init());
 
   // Reconcile existing schedules without prompting or blocking the first frame.
-  unawaited(Notifications.instance
-      .scheduleDaily()
-      .then<void>((_) {})
-      .catchError((Object _) {
-    debugPrint('알림 예약 확인 실패: 앱은 계속 사용할 수 있어요.');
-  }));
-  unawaited(Notifications.instance.checkLaunch().catchError((Object _) {
-    debugPrint('알림으로 열었는지 확인하지 못했어요.');
-  }));
+  unawaited(
+    Notifications.instance.scheduleDaily().then<void>((_) {}).catchError((
+      Object _,
+    ) {
+      debugPrint('알림 예약 확인 실패: 앱은 계속 사용할 수 있어요.');
+    }),
+  );
+  unawaited(
+    Notifications.instance.checkLaunch().catchError((Object _) {
+      debugPrint('알림으로 열었는지 확인하지 못했어요.');
+    }),
+  );
 
   // 동의 → 광고 초기화 순서를 지켜야 한다.
   // 반대로 하면 EEA 사용자에게 동의 없이 맞춤 광고가 나가 정책 위반이 된다.
@@ -85,7 +93,8 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
   int _accountGeneration = 0;
   bool _resettingNavigation = false;
   final _navigatorKey = GlobalKey<NavigatorState>();
-  late final ProfileSession? _session = widget.profileSession ??
+  late final ProfileSession? _session =
+      widget.profileSession ??
       (FirebaseBoot.ready ? ProfileSession.instance : null);
   String? _uid;
 
@@ -152,8 +161,9 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
     var people = const <NoticePerson>[];
     if (uid != null && FirebaseBoot.ready) {
       try {
-        people =
-            await fetchNoticePeople(uid).timeout(const Duration(seconds: 15));
+        people = await fetchNoticePeople(
+          uid,
+        ).timeout(const Duration(seconds: 15));
       } catch (_) {
         debugPrint('알림용 인연 목록을 읽지 못했어요.');
       }
@@ -174,16 +184,19 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
       navigatorKey: _navigatorKey,
       builder: (context, child) => ProfileSessionScope(
         session: _session,
-        child: Stack(children: [
-          Offstage(
-            offstage: _resettingNavigation ||
-                (_session != null && !_session.initialized),
-            child: child!,
-          ),
-          if (_resettingNavigation ||
-              (_session != null && !_session.initialized))
-            const Scaffold(body: Center(child: CircularProgressIndicator())),
-        ]),
+        child: Stack(
+          children: [
+            Offstage(
+              offstage:
+                  _resettingNavigation ||
+                  (_session != null && !_session.initialized),
+              child: child!,
+            ),
+            if (_resettingNavigation ||
+                (_session != null && !_session.initialized))
+              const Scaffold(body: Center(child: CircularProgressIndicator())),
+          ],
+        ),
       ),
       title: appName,
       debugShowCheckedModeBanner: false,
@@ -196,8 +209,9 @@ class _NeowanaAppState extends State<NeowanaApp> with WidgetsBindingObserver {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: ProfileGate(
-        // 언어가 바뀌면 열려 있던 화면의 문구까지 새로 만든다.
-        key: ValueKey((_uid, Today.instance.date, L.current)),
+        // 날짜 변경은 입력 초안과 선택한 탭을 버리지 않는다.
+        // 날짜별 결과는 RootShell 안에서 갱신한다.
+        key: ValueKey((_uid, L.current)),
         session: _session,
         onProfileChanged: _refresh,
       ),

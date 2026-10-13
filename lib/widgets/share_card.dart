@@ -128,22 +128,25 @@ Future<void> showSharePreview(
   String? footnote,
   String? title,
 }) {
+  // Future는 시트의 첫 프레임보다 먼저 실패할 수 있다. 위젯을 지금 만들어
+  // 오류 처리를 즉시 연결한다(빌더가 호출될 때까지 기다리지 않는다).
+  final sheet = SharePreviewSheet(
+    card: card,
+    fileName: fileName,
+    text: text,
+    type: type,
+    footnote: footnote,
+    title: title,
+  );
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => SharePreviewSheet(
-      card: card,
-      fileName: fileName,
-      text: text,
-      type: type,
-      footnote: footnote,
-      title: title,
-    ),
+    builder: (_) => sheet,
   );
 }
 
 class SharePreviewSheet extends StatefulWidget {
-  const SharePreviewSheet({
+  SharePreviewSheet({
     super.key,
     required this.card,
     required this.fileName,
@@ -151,7 +154,17 @@ class SharePreviewSheet extends StatefulWidget {
     required this.type,
     this.footnote,
     this.title,
-  });
+  }) : _preparedText = _prepareText(text);
+
+  static Future<String?> _prepareText(FutureOr<String> text) =>
+      Future<String>.value(text)
+          .timeout(const Duration(seconds: 12))
+          .then<String?>(
+            (value) => value,
+            onError: (Object _, StackTrace __) => null,
+          );
+
+  final Future<String?> _preparedText;
 
   final Widget card;
 
@@ -175,6 +188,9 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
   final _cardKey = GlobalKey();
   final _buttonKey = GlobalKey();
   bool _sharing = false;
+  late final Prefs _prefs;
+  late final String? _uid;
+  late final Future<String?> _text;
 
   /// 카카오톡이 깔려 있으면 카드 메시지 버튼을 먼저 보인다.
   bool _kakao = false;
@@ -182,10 +198,23 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
   @override
   void initState() {
     super.initState();
-    KakaoShare.available().then((ok) {
-      if (mounted && ok) setState(() => _kakao = true);
+    // 시트가 열린 계정에 묶는다. 누르기 전 계정이 바뀌어도 옛 카드를 보내지 않는다.
+    _prefs = Prefs.instance;
+    _uid = _prefs.activeUid;
+    // 버튼을 누르기 전에 Future가 실패해도 처리한다. 공유 시트를 켜 둔 채
+    // 초대코드 응답을 기다리다가 무한 대기하는 일도 없도록 한다.
+    _text = widget._preparedText.then((text) {
+      if (text == null && mounted) setState(() => _notice = _textFailure);
+      return text;
     });
+    KakaoShare.available()
+        .then((ok) {
+          if (mounted && ok) setState(() => _kakao = true);
+        })
+        .catchError((Object _) {});
   }
+
+  String get _textFailure => tr('공유 내용을 준비하지 못했어요. 창을 닫고 다시 열어 주세요.');
 
   bool _isCurrent(Prefs prefs, String? uid) {
     try {
@@ -199,27 +228,32 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
   }
 
   Future<void> _shareKakao() async {
-    if (_sharing) return;
-    final prefs = Prefs.instance;
-    final uid = prefs.activeUid;
+    if (_sharing || !_isCurrent(_prefs, _uid)) return;
     setState(() {
       _sharing = true;
       _notice = null;
     });
     var sent = false;
     try {
-      final text = await widget.text;
+      final text = await _text;
+      if (!_isCurrent(_prefs, _uid)) return;
+      if (text == null) {
+        setState(() => _notice = _textFailure);
+        return;
+      }
       final shot = await captureForKakao(_cardKey);
       final message = KakaoMessage.fromShareText(text, imageSize: shot?.$2);
-      if (!_isCurrent(prefs, uid)) return;
+      if (!_isCurrent(_prefs, _uid)) return;
       if (message != null && shot != null) {
         await KakaoShare.send(message, image: shot.$1);
         sent = true;
       }
     } catch (_) {
       // 아래에서 안내한다.
+    } finally {
+      if (mounted) setState(() => _sharing = false);
     }
-    if (!mounted) return;
+    if (!mounted || !_isCurrent(_prefs, _uid)) return;
     if (sent) {
       Analytics.share(widget.type);
       Navigator.pop(context);
@@ -235,10 +269,8 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
   String? _notice;
 
   Future<void> _share() async {
-    if (_sharing) return;
-    final prefs = Prefs.instance;
-    final uid = prefs.activeUid;
-    bool isCurrent() => _isCurrent(prefs, uid);
+    if (_sharing || !_isCurrent(_prefs, _uid)) return;
+    bool isCurrent() => _isCurrent(_prefs, _uid);
 
     final box = _buttonKey.currentContext?.findRenderObject();
     final origin = box is RenderBox && box.attached && box.hasSize
@@ -248,15 +280,25 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
       _sharing = true;
       _notice = null;
     });
-    final text = await widget.text;
-    if (!mounted) return;
-    final outcome = await shareBoundaryImage(
-      boundaryKey: _cardKey,
-      fileName: widget.fileName,
-      text: text,
-      sharePositionOrigin: origin,
-      isCurrent: isCurrent,
-    );
+    ShareOutcome outcome;
+    try {
+      final text = await _text;
+      if (!isCurrent()) return;
+      if (text == null) {
+        setState(() => _notice = _textFailure);
+        return;
+      }
+      outcome = await shareBoundaryImage(
+        boundaryKey: _cardKey,
+        fileName: widget.fileName,
+        text: text,
+        sharePositionOrigin: origin,
+        isCurrent: isCurrent,
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+    if (!isCurrent()) return;
     if (outcome == ShareOutcome.shared) Analytics.share(widget.type);
     if (!mounted) return;
     if (outcome == ShareOutcome.shared) {
@@ -300,9 +342,12 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
               ],
               if (_notice != null) ...[
                 const SizedBox(height: Sp.md),
-                Text(_notice!,
-                    style: t.bodySmall
-                        ?.copyWith(color: Theme.of(context).colorScheme.error)),
+                Text(
+                  _notice!,
+                  style: t.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                ),
               ],
               const SizedBox(height: Sp.xl),
               if (_kakao) ...[
@@ -318,10 +363,15 @@ class _SharePreviewSheetState extends State<SharePreviewSheet> {
                 OutlinedButton.icon(
                   key: _buttonKey,
                   onPressed: _sharing ? null : _share,
-                  icon: const Icon(Icons.ios_share_rounded,
-                      size: 20, color: AppTheme.gold),
-                  label: Text(tr('다른 앱으로 공유'),
-                      style: const TextStyle(color: AppTheme.gold)),
+                  icon: const Icon(
+                    Icons.ios_share_rounded,
+                    size: 20,
+                    color: AppTheme.gold,
+                  ),
+                  label: Text(
+                    tr('다른 앱으로 공유'),
+                    style: const TextStyle(color: AppTheme.gold),
+                  ),
                 ),
               ] else
                 FilledButton.icon(

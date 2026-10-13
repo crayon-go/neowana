@@ -77,7 +77,8 @@ void main() {
       await tester.tap(lunarChip);
       await tester.pumpAndSettle();
       final save = find.byType(FilledButton);
-      await tester.scrollUntilVisible(save, 300);
+      await tester.scrollUntilVisible(save, 300,
+          scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       expect(save.hitTestable(), findsOneWidget);
       expect(tester.widget<FilledButton>(save).onPressed, isNull);

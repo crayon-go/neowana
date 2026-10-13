@@ -17,27 +17,34 @@ void main() {
     await Prefs.init();
   });
 
-  Future<void> mount(WidgetTester tester, Widget home,
-      {Size size = const Size(1080, 3600), double ratio = 2, double scale = 1}) async {
+  Future<void> mount(
+    WidgetTester tester,
+    Widget home, {
+    Size size = const Size(1080, 3600),
+    double ratio = 2,
+    double scale = 1,
+  }) async {
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = ratio;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.build(),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(textScaler: TextScaler.linear(scale)),
-        child: child!,
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.build(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: home,
       ),
-      home: home,
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
-  BirthInputController birthOf(WidgetTester tester) => tester
-      .widget<BirthInputFields>(find.byType(BirthInputFields))
-      .controller;
+  BirthInputController birthOf(WidgetTester tester) =>
+      tester.widget<BirthInputFields>(find.byType(BirthInputFields)).controller;
 
   Profile p(BirthDate birth, {int? hour, int? minute, bool lunar = false}) =>
       Profile.fromBirthDate(
@@ -51,8 +58,11 @@ void main() {
 
   Future<void> tapSave(WidgetTester tester, String label) async {
     final save = find.text(label);
-    await tester.scrollUntilVisible(save, 300,
-        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      save,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(save);
     await tester.pumpAndSettle();
   }
@@ -61,8 +71,10 @@ void main() {
     await mount(tester, OnboardingScreen(onDone: () {}));
     expect(find.text('내 사주 미리보기'), findsOneWidget);
     expect(find.text('?'), findsNWidgets(8));
-    expect(find.text(keepWords(SajuLivePreview.guideOf(null, null))),
-        findsOneWidget);
+    expect(
+      find.text(keepWords(SajuLivePreview.guideOf(null, null))),
+      findsOneWidget,
+    );
 
     final birth = birthOf(tester);
     birth.birth = const BirthDate(1994, 8, 9);
@@ -73,8 +85,9 @@ void main() {
     expect(find.text(noHour.day.label), findsWidgets);
     expect(find.text('모름'), findsWidgets);
     expect(
-        find.text(keepWords('태어난 시간을 넣으면 마지막 칸(시주)도 채워져요.')),
-        findsOneWidget);
+      find.text(keepWords('태어난 시간을 넣으면 마지막 칸(시주)도 채워져요.')),
+      findsOneWidget,
+    );
     for (final e in Ohaeng.values) {
       expect(find.text('${e.label} ${noHour.elements[e]}'), findsOneWidget);
     }
@@ -93,25 +106,31 @@ void main() {
     birth.minute = 30;
     birth.changed();
     await tester.pumpAndSettle();
-    final full = SajuChart.of(p(const BirthDate(1994, 8, 10), hour: 9, minute: 30));
+    final full = SajuChart.of(
+      p(const BirthDate(1994, 8, 10), hour: 9, minute: 30),
+    );
     expect(find.text(full.hour!.label), findsWidgets);
     expect(
-        find.text(keepWords(SajuLivePreview.guideOf(
-            p(const BirthDate(1994, 8, 10), hour: 9), full))),
-        findsOneWidget);
+      find.text(
+        keepWords(
+          SajuLivePreview.guideOf(
+            p(const BirthDate(1994, 8, 10), hour: 9),
+            full,
+          ),
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('처음 저장할 때 확인 시트: 고칠게요는 입력을 두고, 맞아요는 저장한다',
-      (tester) async {
+  testWidgets('처음 저장할 때 확인 시트: 고칠게요는 입력을 두고, 맞아요는 저장한다', (tester) async {
     Profile? saved;
     var done = 0;
     await mount(
-        tester,
-        OnboardingScreen(
-          onDone: () => done++,
-          onSave: (p) async => saved = p,
-        ));
+      tester,
+      OnboardingScreen(onDone: () => done++, onSave: (p) async => saved = p),
+    );
     final birth = birthOf(tester);
     birth.birth = const BirthDate(1994, 8, 9);
     birth.lunar = true;
@@ -128,15 +147,19 @@ void main() {
     Finder inSheet(String text) =>
         find.descendant(of: sheet, matching: find.text(keepWords(text)));
     expect(inSheet('하늘'), findsOneWidget);
-    expect(inSheet('음력 1994년 8월 9일\n(양력 ${s.year}년 ${s.month}월 ${s.day}일)'),
-        findsOneWidget);
+    expect(
+      inSheet('음력 1994년 8월 9일\n(양력 ${s.year}년 ${s.month}월 ${s.day}일)'),
+      findsOneWidget,
+    );
     expect(inSheet('모름 · 시주 없이 볼게요'), findsOneWidget);
     expect(inSheet(Gender.female.label), findsOneWidget);
     expect(
-        find.descendant(
-            of: sheet,
-            matching: find.text(SajuChart.of(draft).day.label)),
-        findsOneWidget);
+      find.descendant(
+        of: sheet,
+        matching: find.text(SajuChart.of(draft).day.label),
+      ),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('고칠게요'));
     await tester.pumpAndSettle();
@@ -158,12 +181,13 @@ void main() {
     final initial = p(const BirthDate(1994, 8, 9), hour: 9, minute: 0);
     final saves = <Profile>[];
     await mount(
-        tester,
-        OnboardingScreen(
-          initial: initial,
-          onDone: () {},
-          onSave: (p) async => saves.add(p),
-        ));
+      tester,
+      OnboardingScreen(
+        initial: initial,
+        onDone: () {},
+        onSave: (p) async => saves.add(p),
+      ),
+    );
     await tester.enterText(find.byType(TextField), '새 이름');
     await tapSave(tester, '저장하기');
     expect(find.byType(BirthConfirmSheet), findsNothing);
@@ -176,42 +200,91 @@ void main() {
     await tester.pumpAndSettle();
     await tapSave(tester, '저장하기');
     expect(find.byType(BirthConfirmSheet), findsOneWidget);
-    expect(find.text('태어난 시각을 30분 당기면 밤 11시대(자시)라 다음 날 일주로 계산해요.'),
-        findsOneWidget);
+    expect(
+      find.text('태어난 시각을 30분 당기면 밤 11시대(자시)라 다음 날 일주로 계산해요.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('맞아요, 저장할게요'));
     await tester.pumpAndSettle();
     expect(saves.length, 2);
     expect(saves.last.birthHour, 23);
   });
 
+  testWidgets('나라 변경도 확인하고 빠르게 두 번 눌러도 확인 시트는 하나다', (tester) async {
+    final saves = <Profile>[];
+    await mount(
+      tester,
+      OnboardingScreen(
+        initial: p(const BirthDate(1994, 8, 9), hour: 9, minute: 0),
+        onDone: () {},
+        onSave: (profile) async => saves.add(profile),
+      ),
+    );
+    birthOf(tester)
+      ..country = BirthCountry.jp
+      ..changed();
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, '저장하기');
+    await tester.ensureVisible(save);
+    // Reuse the same callback to model two taps before the next frame.
+    final submit = tester.widget<FilledButton>(save).onPressed!;
+    submit();
+    submit();
+    await tester.pumpAndSettle();
+    expect(find.byType(BirthConfirmSheet), findsOneWidget);
+    expect(saves, isEmpty);
+    await tester.tap(find.text('맞아요, 저장할게요'));
+    await tester.pumpAndSettle();
+    expect(saves.single.birthCountry, BirthCountry.jp);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('좁은 화면에서도 미리보기와 시트가 넘치지 않는다($scale)', (tester) async {
-      await mount(tester, OnboardingScreen(onDone: () {}, onSave: (_) async {}),
-          size: const Size(320, 640), ratio: 1, scale: scale);
-      await tester.scrollUntilVisible(find.byType(BirthInputFields), 200,
-          scrollable: find.byType(Scrollable).first);
+      await mount(
+        tester,
+        OnboardingScreen(onDone: () {}, onSave: (_) async {}),
+        size: const Size(320, 640),
+        ratio: 1,
+        scale: scale,
+      );
+      await tester.scrollUntilVisible(
+        find.byType(BirthInputFields),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       final birth = birthOf(tester);
       birth.birth = const BirthDate(2001, 12, 31);
       birth.hour = 23;
       birth.minute = 59;
       birth.changed();
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('내 사주 미리보기'), 200,
-          scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.text('내 사주 미리보기'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(find.byType(TextField), 200,
-          scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.byType(TextField),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.enterText(find.byType(TextField), '열두글자이름열두글자이름');
       await tester.pumpAndSettle();
       await tapSave(tester, '내 운세 보기');
       expect(find.byType(BirthConfirmSheet), findsOneWidget);
       final ok = find.text('맞아요, 이대로 볼게요');
-      await tester.scrollUntilVisible(ok, 200,
-          scrollable: find
-              .descendant(
-                  of: find.byType(BirthConfirmSheet),
-                  matching: find.byType(Scrollable))
-              .first);
+      await tester.scrollUntilVisible(
+        ok,
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(BirthConfirmSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(ok.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

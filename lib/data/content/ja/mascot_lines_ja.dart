@@ -21,9 +21,9 @@ const mascotOpenersJa = <FortuneTier, List<String>>{
     'こんな日は、出し惜しみしないでくださいね！',
   ],
   FortuneTier.good: [
-    '今日は流れがおだやかです。',
+    '今日は、ひとつずつ進めるのによい日です。',
     'いい風が吹いています。',
-    '笑えることが、きっとひとつはある日です。',
+    '小さな楽しみを、ひとつ見つけてみてください。',
     '足どりが軽くなる日です。',
   ],
   FortuneTier.fair: [
@@ -36,7 +36,7 @@ const mascotOpenersJa = <FortuneTier, List<String>>{
     '今日はひと休みの日です。大丈夫ですよ！',
     'ちょっと曇り空の日ですが、わたしがそばにいますね。',
     '悪いことばかりの日なんて、ありません。',
-    '今日はそっと慎重に。そのぶん明日が軽くなります。',
+    '急がなくても大丈夫です。ひとつずつ進めましょう。',
   ],
 };
 
@@ -50,7 +50,7 @@ const mascotBestTipsJa = <CategoryKind, List<String>>{
   CategoryKind.money: [
     '後回しにしていた精算・返金を、今日済ませてみてください。',
     '家計簿を一度開くと、もれているお金が見えてきます。',
-    '少しずつ貯めたお金が、気持ちよくふくらむ日です。',
+    '貯めたお金で何をしたいか、書いてみてください。',
     'クーポンやポイントを、一度チェックしてみてください。',
   ],
   CategoryKind.work: [
@@ -71,7 +71,7 @@ const mascotCautionTipsJa = <CategoryKind, List<String>>{
   CategoryKind.love: [
     'さみしかったことを伝えるのは、明日にしておきましょう。',
     '送る前に、一度だけ読み返してみましょう。',
-    '今日は聞き役にまわるほうがうまくいく日です。',
+    '相手の話を最後まで聞いて、自分の気持ちも伝えましょう。',
   ],
   CategoryKind.money: [
     '購入ボタンの前で、ひと呼吸！',
@@ -97,18 +97,19 @@ String homeMascotLineJa(
   CategoryFortune worst,
   String opener,
   String tip,
-) =>
-    switch (tier) {
-      FortuneTier.great || FortuneTier.good =>
-        '$opener${mascotCategoryLabelJa[best.kind]}が${best.score}点で'
-            'いちばん好調です。$tip',
-      FortuneTier.fair =>
-        '$openerまずは${mascotCategoryLabelJa[best.kind]}'
-            '（${best.score}点）から整えてみてください。$tip',
-      FortuneTier.caution =>
-        '$opener${mascotCategoryLabelJa[worst.kind]}だけは、'
-            'そっと扱いましょう。$tip',
-    };
+) => switch (tier) {
+  FortuneTier.great || FortuneTier.good =>
+    best.score >= 65
+        ? '$opener${mascotCategoryLabelJa[best.kind]}が${best.score}点でいちばん好調です。$tip'
+        : '${opener}4つの中では、${mascotCategoryLabelJa[best.kind]}が${best.score}点で最も高めです。$tip',
+  FortuneTier.fair =>
+    '$openerまずは${mascotCategoryLabelJa[best.kind]}'
+        '（${best.score}点）から整えてみてください。$tip',
+  FortuneTier.caution =>
+    worst.score >= 65
+        ? '$openerそれでも、${mascotCategoryLabelJa[worst.kind]}は${worst.score}点と好調です。$tip'
+        : '$opener${mascotCategoryLabelJa[worst.kind]}だけは、そっと扱いましょう。$tip',
+};
 
 const detailMomentsTipJa = '寝る前に、このうちどの瞬間が本当に来たか思い返してみてください。';
 const detailMissionTipJa = '全部できなくても大丈夫です。ひとつチェックするだけで、今日の記録に残ります。';

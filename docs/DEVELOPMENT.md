@@ -2,7 +2,8 @@
 
 이 문서는 현재 소스의 준비 절차다. `RELEASE.md`와 `DONE.md`의 완료 표시는 과거 이력이며, 운영 상태나 출시 승인을 뜻하지 않는다.
 
-현재 출시 판정과 남은 항목의 완료 기준은 [12단계 최종 판정·인수인계](AUDIT_STAGE12.md)를 따른다.
+최신 진행 상태와 남은 작업은 [2026-10-14 출시 준비 상태](RELEASE_READINESS_2026-10-14.md)를 본다.
+[12단계 최종 판정·인수인계](AUDIT_STAGE12.md)는 이전 감사 시점의 기록이다.
 
 현재 출시 대상은 Android뿐이다. iOS 작업은 사용자 결정으로 추후 진행하며 아래 iOS 조건은 향후 참고용이다.
 
@@ -40,8 +41,8 @@ Firebase CLI가 없다면 `npm install --global --ignore-scripts firebase-tools@
 - 일반 `flutter run`은 저장소의 운영 Firebase 클라이언트 설정을 읽는다. 기기 에뮬레이터에서 실행한다고 Firebase까지 로컬로 바뀌지는 않는다.
 - 위 Flutter 위젯 테스트는 fake/mock을 사용한다. 로그인된 실제 앱에서 같은 조작을 대신 수행하지 않는다.
 - `npm --prefix tool/rules_test test`는 CLI 버전과 포트 점유를 확인하고, 로그인 정보가 없는 임시 HOME에서 **demo-neowana** Firestore만 실행한다. 환경의 Firebase/GCP 자격정보 경로·프로젝트 충돌 값을 전달하지 않으며, 테스트가 끝나면 자신이 시작한 에뮬레이터와 임시 HOME을 정리한다.
-- 8080·4400·4500·4000·9150 포트가 사용 중이면 중단한다. 다른 작업자의 프로세스를 종료하거나 기존 에뮬레이터에 테스트를 실행하지 않는다.
-- 규칙 실행에는 대상 검증 가드, 기본·2/3단계 회귀, 6단계 연락처 회귀가 모두 포함된다.
+- 규칙 검사는 `firebase.rules-test.json`의 전용 포트 18080(Firestore)·14400(hub)·14500(logging)·19150(websocket)을 사용한다. 개발용 8080 등과 분리하며, 전용 포트가 사용 중이면 중단한다. 기존 프로세스를 종료하거나 다른 에뮬레이터를 재사용하지 않는다.
+- 규칙 실행에는 대상 검증 가드, 기본·1/2/3단계 회귀, 6단계 연락처·7단계 푸시 회귀가 모두 포함된다.
 - 실제 Functions callable·Auth·Firestore trigger의 통합 검증은 [계정 삭제 문서](ACCOUNT_DELETION.md#local-verification-and-ports)의 별도 격리 절차다. 서버 단위 테스트가 이 통합 검증이나 운영 Scheduler/IAM 검증을 대신하지 않는다.
 - 운영 명령은 릴리스 담당자의 별도 승인과 명시적 프로젝트 선택이 필요하다. 개발 환경의 기본 프로젝트에 의존하지 않는다.
 
@@ -91,5 +92,5 @@ Gradle 명령은 `android/`에서 실행한다.
 2. Functions v2 관련 요금제·API·IAM·Eventarc·Scheduler·예산 경보를 확인한다. 실제 완료 작업의 30일 보존과 TTL, 실패 재시도·모니터링을 검증한다. 무료 운영을 보장하지 않는다.
 3. 운영 규칙의 실제 적용, 계정 삭제 완료, 로그인, 알림·광고 동의·공유를 실기기에서 승인된 계정으로 확인한다. 테스트용 데이터도 운영에 자동 생성하지 않는다.
 4. Android 업로드 키 인증서·버전 코드·스토어 문구·공개 약관을 확인한다. 커밋·push·서명 릴리스 빌드·업로드는 담당자의 명시적 승인 단계다.
-5. iOS는 이번 출시 범위에서 제외한다. 향후 진행 시 Dart Firebase 옵션의 iOS 미지원, Xcode Firebase plist 연결·Google URL scheme·Apple capability/entitlements·서명 team을 해결하고 실제 로그인과 삭제를 검증해야 한다.
+5. iOS는 이번 출시 범위에서 제외한다. 소스의 Firebase iOS 옵션·plist·URL scheme·entitlements 준비는 실제 Xcode 빌드·서명·로그인·삭제 검증 완료를 뜻하지 않는다. 향후 실제 기기에서 별도로 확인한다.
 6. 출시 대상 커밋에서 로컬 검사를 통과시킨다. 아직 커밋하지 않은 파일을 검증·반영 완료로 간주하지 않으며 전체 작업 트리를 무조건 stage하지 않는다.

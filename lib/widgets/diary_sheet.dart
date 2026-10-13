@@ -37,8 +37,9 @@ class _DiarySheet extends StatefulWidget {
 }
 
 class _DiarySheetState extends State<_DiarySheet> {
-  late final TextEditingController _text =
-      TextEditingController(text: widget.initial ?? '');
+  late final TextEditingController _text = TextEditingController(
+    text: widget.initial ?? '',
+  );
   bool _saving = false;
   String? _error;
 
@@ -77,9 +78,11 @@ class _DiarySheetState extends State<_DiarySheet> {
       canPop: !_saving,
       child: SafeArea(
         child: Padding(
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: sheetInsets,
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -97,6 +100,7 @@ class _DiarySheetState extends State<_DiarySheet> {
                   textCapitalization: TextCapitalization.sentences,
                   style: t.bodyLarge,
                   decoration: InputDecoration(
+                    labelText: tr('한 줄 기록'),
                     hintText: tr('오늘 어떤 일이 있었나요?'),
                     fillColor: AppTheme.inkLift,
                   ),
@@ -105,9 +109,12 @@ class _DiarySheetState extends State<_DiarySheet> {
                 Footnote(tr('기록은 이 기기에만 저장되고 어디에도 전송되지 않습니다.')),
                 const SizedBox(height: Sp.xl),
                 if (_error != null)
-                  Text(_error!,
-                      style: TextStyle(
-                          color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 FilledButton(
                   onPressed: _saving ? null : _save,
                   child: Text(_saving ? tr('저장 중...') : tr('저장하기')),

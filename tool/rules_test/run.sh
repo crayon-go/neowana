@@ -8,12 +8,14 @@ if [[ "$(firebase --version)" != "15.28.2" ]]; then
   exit 1
 fi
 
-# Never reuse or stop another developer's emulator.
-if lsof -nP -iTCP:8080 -iTCP:4400 -iTCP:4500 -iTCP:4000 -iTCP:9150 -sTCP:LISTEN; then
+node tool/rules_test/guard_test.mjs
+
+# Dedicated fixed ports avoid the usual app-development emulators. Never reuse
+# or stop another process, even when it occupies one of our test ports.
+if lsof -nP -iTCP:18080 -iTCP:14400 -iTCP:14500 -iTCP:19150 -sTCP:LISTEN; then
   printf '%s\n' 'Emulator ports are occupied; stop here and check ownership.' >&2
   exit 1
 fi
-node tool/rules_test/guard_test.mjs
 
 # Reuse binaries, not a Firebase/gcloud login or application-default credentials.
 EMULATOR_HOME="$(mktemp -d "${TMPDIR:-/tmp/}neowana-rules.XXXXXX")"
@@ -30,5 +32,5 @@ env -u GOOGLE_APPLICATION_CREDENTIALS -u FIREBASE_TOKEN -u GCP_PROJECT \
   FIREBASE_EMULATORS_PATH="${FIREBASE_EMULATORS_PATH:-$HOME/.cache/firebase/emulators}" \
   GCLOUD_PROJECT=demo-neowana GOOGLE_CLOUD_PROJECT=demo-neowana \
   NO_PROXY=127.0.0.1,localhost,::1 \
-  firebase emulators:exec --only firestore --project demo-neowana \
-  'node tool/rules_test/test.mjs && node tool/rules_test/stage6_contacts_test.mjs'
+  firebase emulators:exec --config firebase.rules-test.json --only firestore --project demo-neowana \
+  'node tool/rules_test/test.mjs && node tool/rules_test/audit_stage1.mjs && node tool/rules_test/stage6_contacts_test.mjs'

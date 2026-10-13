@@ -6,7 +6,7 @@ import { doc, setDoc, writeBatch, serverTimestamp, setLogLevel } from 'firebase/
 
 const projectId = 'demo-neowana';
 assert.equal(process.env.GCLOUD_PROJECT, projectId);
-assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:8080');
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:18080');
 for (const key of ['GOOGLE_CLOUD_PROJECT', 'FIREBASE_PROJECT_ID']) {
   if (process.env[key] !== undefined) assert.equal(process.env[key], projectId);
 }
@@ -16,14 +16,14 @@ if (process.env.FIREBASE_CONFIG !== undefined) {
   catch { throw new Error('FIREBASE_CONFIG must be valid JSON (value redacted)'); }
   assert.equal(config.projectId, projectId);
 }
-if (process.env.FIREBASE_EMULATOR_HUB !== undefined) assert.equal(process.env.FIREBASE_EMULATOR_HUB, '127.0.0.1:4400');
-console.log('TARGET VERIFIED: demo-neowana / 127.0.0.1:8080');
+if (process.env.FIREBASE_EMULATOR_HUB !== undefined) assert.equal(process.env.FIREBASE_EMULATOR_HUB, '127.0.0.1:14400');
+console.log('TARGET VERIFIED: demo-neowana / 127.0.0.1:18080');
 if (process.argv.includes('--check-target')) process.exit(0);
 // Expected permission denials are asserted below; avoid noisy SDK request logs.
 setLogLevel('silent');
 
 export const env = await initializeTestEnvironment({
-  projectId, firestore: { host: '127.0.0.1', port: 8080, rules: readFileSync('firestore.rules', 'utf8') },
+  projectId, firestore: { host: '127.0.0.1', port: 18080, rules: readFileSync('firestore.rules', 'utf8') },
 });
 export const db = (uid) => env.authenticatedContext(uid).firestore();
 export const anon = () => env.unauthenticatedContext().firestore();

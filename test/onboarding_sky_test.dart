@@ -105,7 +105,7 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(OnboardingSky), findsOneWidget);
-    expect(find.text('오늘의 운세를\n확인해볼까요?'), findsOneWidget);
+    expect(find.text('나의 오늘,\n우리의 궁합은?'), findsOneWidget);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.build(),

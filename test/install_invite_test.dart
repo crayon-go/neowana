@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neowana/core/install_invite.dart';
 import 'package:neowana/core/prefs.dart';
@@ -25,14 +27,17 @@ void main() {
     expect(referrerOf(link), 'utm_source=invite&invite=GHJKLM');
     expect(InstallInvite.parse(referrerOf(link)), 'GHJKLM');
     expect(
-        referrerOf(InstallInvite.storeLink(source: 'compat_share')),
-        'utm_source=compat_share');
+      referrerOf(InstallInvite.storeLink(source: 'compat_share')),
+      'utm_source=compat_share',
+    );
   });
 
   test('only well-formed codes survive parsing', () {
     expect(InstallInvite.parse(null), isNull);
-    expect(InstallInvite.parse('utm_source=google-play&utm_medium=organic'),
-        isNull);
+    expect(
+      InstallInvite.parse('utm_source=google-play&utm_medium=organic'),
+      isNull,
+    );
     expect(InstallInvite.parse('invite=ghjklm'), 'GHJKLM');
     expect(InstallInvite.parse('invite=GHJKL0'), isNull, reason: '0 excluded');
     expect(InstallInvite.parse('invite=GHJ'), isNull);
@@ -70,11 +75,35 @@ void main() {
 
   test('organic installs store an empty marker', () async {
     await invite.capture(
-        read: () async => 'utm_source=google-play&utm_medium=organic');
+      read: () async => 'utm_source=google-play&utm_medium=organic',
+    );
     expect(Prefs.instance.installInvite, '');
     expect(invite.pending.value, isNull);
     expect(invite.takeLanding(), isFalse);
   });
+
+  test(
+    'a newer direct invite wins over a late Play response and saved marker',
+    () async {
+      final read = Completer<String?>();
+      final capture = invite.capture(read: () => read.future);
+      invite.receiveLink('invite=ABCDEF');
+      read.complete('invite=GHJKLM');
+      await capture;
+      expect(invite.pending.value, 'ABCDEF');
+      expect(
+        Prefs.instance.installInvite,
+        'GHJKLM',
+        reason: 'Installation provenance retained',
+      );
+      await invite.capture();
+      expect(
+        invite.pending.value,
+        'ABCDEF',
+        reason: 'Saved install also cannot replace current link',
+      );
+    },
+  );
 
   test('an invited install lands on the Inyeon tab only once', () async {
     await invite.capture(read: () async => 'invite=GHJKLM');
@@ -87,8 +116,10 @@ void main() {
   test('share texts include an install link', () {
     final inviteText = inviteShareText('하늘', 'GHJKLM');
     expect(inviteText, contains('[GHJKLM]'));
-    expect(inviteText,
-        contains(InstallInvite.storeLink(source: 'invite', invite: 'GHJKLM')));
+    expect(
+      inviteText,
+      contains(InstallInvite.storeLink(source: 'invite', invite: 'GHJKLM')),
+    );
     final compat = compatShareText('하늘', '가람', 82);
     expect(compat, startsWith('하늘 · 가람 궁합 82점'));
     expect(compat, contains(InstallInvite.storeLink(source: 'compat_share')));

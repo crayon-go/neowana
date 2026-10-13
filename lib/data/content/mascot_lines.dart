@@ -18,24 +18,26 @@ String homeMascotLine(DailyFortune fortune, math.Random rng) {
   final best = sorted.first;
   final worst = sorted.last;
   final opener = rng.pick(_openers[tier]!);
+  final focus = tier == FortuneTier.caution ? worst : best;
+  final tip = rng.pick(
+    focus.score >= 65 ? _bestTips[focus.kind]! : _cautionTips[focus.kind]!,
+  );
   if (L.ja) {
-    final tip = rng.pick(switch (tier) {
-      FortuneTier.caution => _cautionTips[worst.kind]!,
-      _ => _bestTips[best.kind]!,
-    });
     return homeMascotLineJa(tier, best, worst, opener, tip);
   }
   // 분야 이름이 전부 '운'으로 끝나 받침이 있으므로 조사는 '이'로 고정된다.
   return switch (tier) {
     FortuneTier.great || FortuneTier.good =>
-      '$opener ${best.kind.label}이 ${best.score}점으로 제일 좋아요. '
-          '${rng.pick(_bestTips[best.kind]!)}',
+      best.score >= 65
+          ? '$opener ${best.kind.label}이 ${best.score}점으로 제일 좋아요. $tip'
+          : '$opener 네 분야 중 ${best.kind.label}이 ${best.score}점으로 가장 높아요. $tip',
     FortuneTier.fair =>
       '$opener ${best.kind.label}(${best.score}점)부터 챙겨 보세요. '
-          '${rng.pick(_bestTips[best.kind]!)}',
+          '$tip',
     FortuneTier.caution =>
-      '$opener ${worst.kind.label}만 살살 다뤄요. '
-          '${rng.pick(_cautionTips[worst.kind]!)}',
+      worst.score >= 65
+          ? '$opener 그래도 ${worst.kind.label}은 ${worst.score}점으로 괜찮은 편이에요. $tip'
+          : '$opener ${worst.kind.label}만 살살 다뤄요. $tip',
   };
 }
 
@@ -49,9 +51,9 @@ const _openersKo = <FortuneTier, List<String>>{
     '오늘 같은 날은 아껴 두지 마세요!',
   ],
   FortuneTier.good: [
-    '오늘 흐름이 순해요.',
+    '차근차근 해보기 좋은 날이에요.',
     '좋은 바람이 불어요.',
-    '웃을 일이 하나쯤은 꼭 있는 날이에요.',
+    '작은 즐거움 하나 챙겨 보세요.',
     '발걸음이 가벼운 날이에요.',
   ],
   FortuneTier.fair: [
@@ -64,7 +66,7 @@ const _openersKo = <FortuneTier, List<String>>{
     '오늘은 쉬어 가는 날이에요. 괜찮아요!',
     '살짝 흐린 날이지만 제가 같이 있을게요.',
     '나쁘기만 한 날은 없어요.',
-    '오늘은 조심조심, 대신 내일이 가벼워져요.',
+    '서두르지 않아도 괜찮아요. 하나씩 해봐요.',
   ],
 };
 
@@ -80,7 +82,7 @@ const _bestTipsKo = <CategoryKind, List<String>>{
   CategoryKind.money: [
     '미뤄 둔 정산·환불을 오늘 챙겨 보세요.',
     '가계부를 한 번 열어 보면 새는 돈이 보여요.',
-    '작게 모아 둔 돈이 기분 좋게 불어나는 날이에요.',
+    '모아 둔 돈으로 무엇을 하고 싶은지 적어 보세요.',
     '할인 쿠폰함을 한 번 열어 보세요.',
   ],
   CategoryKind.work: [
@@ -103,7 +105,7 @@ const _cautionTipsKo = <CategoryKind, List<String>>{
   CategoryKind.love: [
     '서운한 말은 내일로 미뤄 두세요.',
     '보내기 전에 한 번만 다시 읽어 봐요.',
-    '오늘은 듣는 쪽이 이기는 날이에요.',
+    '상대 이야기를 끝까지 듣고 내 마음도 전해요.',
   ],
   CategoryKind.money: [
     '결제 버튼 앞에서 한 번만 숨 고르기!',

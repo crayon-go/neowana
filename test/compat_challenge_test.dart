@@ -324,6 +324,36 @@ void main() {
       expect(find.textContaining('인연 탭의'), findsOneWidget);
     });
 
+    testWidgets('카카오 도전장에서 인연 맺기를 누르면 그 사람의 코드로 이어진다', (tester) async {
+      await tester.runAsync(() async {
+        await RecordStore.init();
+        await Prefs.instance.saveProfile(me);
+      });
+      // 이전에 받은 초대와 새 도전장의 초대가 달라도 선택한 상대를 따라간다.
+      invite.receiveLink('invite=ABCDEF');
+      invite.takeLinkLanding();
+      invite.receiveLink(
+        Uri(
+          queryParameters: {
+            ...CompatChallenge(card: SajuCard.of(sender)).query,
+            'invite': 'GHJKLM',
+          },
+        ).query,
+      );
+      await pump(tester, RootShell(onProfileChanged: () {}));
+      expect(find.byType(ChallengeScreen), findsOneWidget);
+      await tester.tap(find.text('지수님과 인연 맺기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChallengeScreen), findsNothing);
+      expect(invite.pending.value, 'GHJKLM');
+      expect(
+        tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        1,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    });
+
     testWidgets('초대코드가 없는 도전장에는 연결 버튼이 없다', (tester) async {
       await pump(
         tester,

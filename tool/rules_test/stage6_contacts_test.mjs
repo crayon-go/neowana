@@ -1,4 +1,4 @@
-// Standalone, guarded demo-neowana:8080 suite. Synthetic data only.
+// Standalone, guarded demo-neowana:18080 suite. Synthetic data only.
 import assert from 'node:assert/strict';
 import { doc, collection, getDocFromServer as getDoc, getDocsFromServer as getDocs,
   setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp, Timestamp, GeoPoint, runTransaction } from 'firebase/firestore';

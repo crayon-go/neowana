@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/analytics.dart';
 import '../core/auth_service.dart';
 import '../core/day_key.dart';
+import '../core/install_invite.dart';
 import '../core/lang.dart';
 import '../core/prefs.dart';
 import '../core/theme.dart';
@@ -19,8 +20,7 @@ import '../widgets/ui.dart';
 import 'compat_screen.dart';
 import 'profile_gate.dart';
 
-String get _linkNote =>
-    tr('링크에는 이름과 사주 요약(일간·띠·오행)만 담겨요.\n생년월일은 담기지 않아요.');
+String get _linkNote => tr('링크에는 이름과 사주 요약(일간·띠·오행)만 담겨요.\n생년월일은 담기지 않아요.');
 
 /// 로그인해 있으면 도전장에 초대코드를 붙여, 받은 사람이 바로 인연으로 연결할 수 있게 한다.
 /// 코드를 못 받아도 도전장은 보낸다 — 궁합 결과만으로도 설치할 이유가 된다.
@@ -137,6 +137,7 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
   );
 
   void _connect() {
+    InstallInvite.instance.useChallengeInvite(widget.challenge);
     Analytics.log('challenge_connect');
     Navigator.pop(context, true);
   }
@@ -169,23 +170,29 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                     child: Column(
                       children: [
                         Text(
-                          tr('💌 {sender}이 보낸 도전장',
-                              {'sender': widget.challenge.senderCall}),
+                          tr('💌 {sender}이 보낸 도전장', {
+                            'sender': widget.challenge.senderCall,
+                          }),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: t.labelLarge?.copyWith(color: AppTheme.gold),
                         ),
                         const SizedBox(height: Sp.sm),
                         Text(
-                          tr('{me} · {sender} 오늘 궁합',
-                              {'me': _me, 'sender': _sender}),
+                          tr('{me} · {sender} 오늘 궁합', {
+                            'me': _me,
+                            'sender': _sender,
+                          }),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: t.titleMedium,
                         ),
                         const SizedBox(height: Sp.xl),
                         ScoreRing(
-                            score: _r.score, label: tr('오늘 궁합'), size: 180),
+                          score: _r.score,
+                          label: tr('오늘 궁합'),
+                          size: 180,
+                        ),
                         const SizedBox(height: Sp.md),
                         Text(
                           compatTierLabel(_r.tier),
@@ -212,24 +219,28 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                       onPressed: _connect,
                       icon: const Icon(Icons.favorite_rounded, size: 20),
                       label: Text(
-                        tr('{sender}과 인연 맺기',
-                            {'sender': widget.challenge.senderCall}),
+                        tr('{sender}과 인연 맺기', {
+                          'sender': widget.challenge.senderCall,
+                        }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(height: Sp.sm),
                     Footnote(
-                      tr('연결하면 인연 지도에서 매일 궁합을 볼 수 있어요.\n'
-                          '로그인이 필요해요.'),
+                      tr(
+                        '연결하면 인연 지도에서 매일 궁합을 볼 수 있어요.\n'
+                        '로그인이 필요해요.',
+                      ),
                       center: true,
                     ),
                     const SizedBox(height: Sp.md),
                   ],
                   if (hasInvite && !canConnect) ...[
                     Footnote(
-                      tr("인연 탭의 '받은 초대'에서 {sender}과 연결할 수 있어요.",
-                          {'sender': widget.challenge.senderCall}),
+                      tr("인연 탭의 '받은 초대'에서 {sender}과 연결할 수 있어요.", {
+                        'sender': widget.challenge.senderCall,
+                      }),
                       center: true,
                     ),
                     const SizedBox(height: Sp.md),
@@ -277,8 +288,10 @@ class _ChallengeScreenState extends State<ChallengeScreen> {
                   ),
                   const SizedBox(height: Sp.md),
                   Footnote(
-                    tr('보낸 사람의 생년월일은 받지 않고, 링크에 담긴 사주 요약으로 계산해요. '
-                        '궁합 보기와 같은 방식이며, 결과는 오락용 콘텐츠로 실제 관계를 예측하지 않아요.'),
+                    tr(
+                      '보낸 사람의 생년월일은 받지 않고, 링크에 담긴 사주 요약으로 계산해요. '
+                      '궁합 보기와 같은 방식이며, 결과는 오락용 콘텐츠로 실제 관계를 예측하지 않아요.',
+                    ),
                   ),
                 ],
               ),
@@ -350,11 +363,15 @@ class ChallengeTeaserCard extends StatelessWidget {
             spacing: Sp.sm,
             runSpacing: Sp.sm,
             children: [
-              Pill(tr('{animal}띠', {'animal': card.animal}),
-                  color: AppTheme.goldSoft),
               Pill(
-                tr('{gan}{ohaeng} 일간',
-                    {'gan': card.gan.label, 'ohaeng': card.gan.ohaeng.label}),
+                tr('{animal}띠', {'animal': card.animal}),
+                color: AppTheme.goldSoft,
+              ),
+              Pill(
+                tr('{gan}{ohaeng} 일간', {
+                  'gan': card.gan.label,
+                  'ohaeng': card.gan.ohaeng.label,
+                }),
                 color: AppTheme.goldSoft,
               ),
             ],

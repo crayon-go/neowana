@@ -17,8 +17,8 @@ import 'ja/detail_text_ja.dart';
 enum DetailMood { bright, watch }
 
 /// 분야마다 오늘 생기기 쉬운 장면. 심층 해설의 "이를테면" 뒤에 붙는다.
-/// 가장 높은 분야는 [DetailMood.bright], 가장 낮은 분야는 [DetailMood.watch]에서
-/// 고른다 — 낮은 분야가 길 등급이어도 상대적인 약점이라 조심할 장면이 맞다.
+/// 상대 순위가 아닌 해당 분야 점수대로 고른다. 모두 높은 날의 최저 분야를
+/// 부정적으로, 모두 낮은 날의 최고 분야를 무조건 긍정적으로 설명하지 않는다.
 Map<CategoryKind, Map<DetailMood, List<String>>> get categoryScenes =>
     L.pick(ko: _categoryScenesKo, ja: categoryScenesJa);
 
