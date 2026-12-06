@@ -59,6 +59,25 @@ I단계는 **터미널에서 이미 전부 끝냈습니다.** Firebase 콘솔에
 `googleServerClientId`도 코드에 들어가 있고, 에뮬레이터에서 계정 2개로
 초대 → 연결 → 지도까지 실제로 확인했습니다. **I-3-①③④는 완료입니다.**
 
+### 🔒 Firebase API 키 앱 제한 (2026-12-06)
+
+레포가 public이라 클라이언트 API 키가 공개돼 있어서, Google Cloud에서 키마다
+**애플리케이션 제한**을 걸었습니다. 이제 앱 밖(curl 등)에서 보낸 요청은 `PERMISSION_DENIED`로 막힙니다.
+
+| 키 (앞 8자리) | GCP 키 이름 | 애플리케이션 제한 |
+| --- | --- | --- |
+| `AIzaSyAa` | Android key (auto created by Firebase) | Android 앱: `com.mintchoco.neowana` + 위 표의 SHA-1 4개 |
+| `AIzaSyDq` | iOS key (auto created by Firebase) | iOS 앱: `com.mintchoco.neowana` |
+
+- **API 제한**(Firebase용 API 27개)은 원래 있던 그대로 뒀습니다. 손대지 마세요.
+- ⚠️ **서명 키가 새로 생기면 Firebase SHA 등록과 함께 GCP 키 제한에도 SHA-1을 추가해야 합니다.**
+  Play 밖 APK 배포, 키 교체, 내부 앱 공유 등이 해당합니다. 빠뜨리면 그 서명으로 설치한 앱에서 로그인이 막힙니다.
+  `gcloud services api-keys update <키 ID> --project neowana-2b09b --allowed-application=sha1_fingerprint=XX:..,package_name=com.mintchoco.neowana`
+  (이 플래그는 목록 전체를 바꾸므로 **기존 4개도 같이** 넣을 것)
+- 되돌리기: `gcloud services api-keys update <키 ID> --project neowana-2b09b --clear-restrictions`는 API 제한까지 지우니 쓰지 말고,
+  콘솔 https://console.cloud.google.com/apis/credentials?project=neowana-2b09b 에서 해당 키의 "애플리케이션 제한사항"을 "없음"으로 바꾸세요.
+- 확인 (2026-12-06): 터미널에서 SHA-1 4개는 모두 통과하고, 헤더가 없거나 틀린 서명·패키지는 막혔습니다. 스토어 설치본에서 로그아웃 후 다시 로그인해 정상 동작했습니다.
+
 I-3에 남았던 **②(Play 앱 서명 키 SHA)** 도 2026-09-06에 끝냈습니다 — AAB를 올린 뒤
 Google이 만든 서명 키의 지문 4개를 추가해 지금은 **8개**입니다.
 기록은 [I-3-2](#i-3-2-play-앱-서명-키-sha-추가--완료-2026-09-06).
